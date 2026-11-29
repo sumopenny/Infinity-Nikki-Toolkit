@@ -387,6 +387,8 @@ export interface FullLocaleMessages {
     permissionRequired: string
     unsupportedBrowser: string
     mobileBrowserUnsupported: string
+    directoryTimeout: string
+    permissionQueryTimeout: string
     invalidX6GameDirectory: string
     restoreX6GamePermissionPrompt: string
     selectX6GameDirectoryPrompt: string

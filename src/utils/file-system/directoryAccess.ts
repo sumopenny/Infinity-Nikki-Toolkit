@@ -1,3 +1,4 @@
+import { directoryTimeout, readDirectoryStep, readDirectoryEntries } from './directoryRead'
 import { ensureReadWritePermission, getSupportedDirectoryPicker } from './directoryPermission'
 export { supportsDirectoryAuthorization } from './directoryPermission'
 // 目录访问：负责浏览器目录选择、读写权限、X6Game 授权复用和账号路径验证。
@@ -22,7 +23,7 @@ async function getRequiredNestedDirectory(
 ): Promise<FileSystemDirectoryHandle> {
   let current = root
   for (const segment of segments) {
-    current = await current.getDirectoryHandle(segment)
+    current = await readDirectoryStep(current.getDirectoryHandle(segment), 'directory-open')
   }
   return current
 }
@@ -31,7 +32,10 @@ export async function isSameOrNestedDirectory(
   parent: FileSystemDirectoryHandle,
   candidate: FileSystemDirectoryHandle
 ): Promise<boolean> {
-  return parent === candidate || (await parent.resolve(candidate)) !== null
+  return (
+    parent === candidate ||
+    (await readDirectoryStep(parent.resolve(candidate), 'directory-resolve')) !== null
+  )
 }
 
 /** 判断导出目标是否为相册本身、其子目录或 trash 目录。 */
@@ -41,7 +45,7 @@ export async function isProtectedAlbumDirectory(
 ): Promise<boolean> {
   if (await isSameOrNestedDirectory(album, candidate)) return true
   try {
-    const trash = await album.getDirectoryHandle('trash')
+    const trash = await readDirectoryStep(album.getDirectoryHandle('trash'), 'directory-open')
     return await isSameOrNestedDirectory(trash, candidate)
   } catch (error) {
     if (isMissingDirectoryError(error)) return false
@@ -61,7 +65,10 @@ export async function resolveX6GameAccountDirectory(
 
   if (albumDirectoryHandle.name !== HIGH_QUALITY_DIRECTORY_NAME && allowUnrelatedAlbum) return ''
 
-  const relativePath = await x6GameHandle.resolve(albumDirectoryHandle)
+  const relativePath = await readDirectoryStep(
+    x6GameHandle.resolve(albumDirectoryHandle),
+    'directory-resolve'
+  )
   const accountDirectoryName = relativePath?.[2] ?? ''
   const hasExpectedPath =
     relativePath?.length === 4 &&
@@ -123,7 +130,9 @@ async function getValidatedX6GameDirectory(
   messages: FileSystemMessages,
   options: X6GameDirectoryOptions = {}
 ): Promise<{ directoryHandle: FileSystemDirectoryHandle; accountDirectoryName: string }> {
-  const savedHandle = options.forcePick ? null : await getSavedX6GameDirectoryHandle()
+  const savedHandle = options.forcePick
+    ? null
+    : await readDirectoryStep(getSavedX6GameDirectoryHandle(), 'saved-directory-read')
 
   if (savedHandle) {
     let hasPermission = await ensureReadWritePermission(savedHandle, false)
@@ -147,7 +156,8 @@ async function getValidatedX6GameDirectory(
           options.allowUnrelatedAlbum
         )
         return { directoryHandle: savedHandle, accountDirectoryName }
-      } catch {
+      } catch (error) {
+        if (directoryTimeout(error)) throw error
         // 当前相册可能来自其他安装目录，重新选择前保留已保存的工具授权。
       }
     }
@@ -178,7 +188,9 @@ export async function pickStandaloneX6GameDirectory(
   messages: FileSystemMessages,
   options: X6GameDirectoryOptions = {}
 ): Promise<FileSystemDirectoryHandle> {
-  const savedHandle = options.forcePick ? null : await getSavedX6GameDirectoryHandle()
+  const savedHandle = options.forcePick
+    ? null
+    : await readDirectoryStep(getSavedX6GameDirectoryHandle(), 'saved-directory-read')
 
   if (savedHandle && savedHandle.name === 'X6Game') {
     let hasPermission = await ensureReadWritePermission(savedHandle, false)
@@ -242,7 +254,7 @@ export async function listGamePlayPhotoAccounts(
   }
 
   const accounts: string[] = []
-  for await (const [name, handle] of gamePlayPhotosHandle.entries()) {
+  for await (const [name, handle] of readDirectoryEntries(gamePlayPhotosHandle)) {
     if (handle.kind === 'directory') accounts.push(name)
   }
   return accounts.sort()
@@ -269,11 +281,12 @@ export async function listGameAlbumAccounts(
     throw error
   }
   const accounts: GameAlbumAccount[] = []
-  for await (const [uid, account] of photos.entries()) {
+  for await (const [uid, account] of readDirectoryEntries(photos)) {
     if (account.kind !== 'directory') continue
     try {
-      const directory = await (account as FileSystemDirectoryHandle).getDirectoryHandle(
-        HIGH_QUALITY_DIRECTORY_NAME
+      const directory = await readDirectoryStep(
+        (account as FileSystemDirectoryHandle).getDirectoryHandle(HIGH_QUALITY_DIRECTORY_NAME),
+        'directory-open'
       )
       accounts.push({ uid, directory })
     } catch (error) {

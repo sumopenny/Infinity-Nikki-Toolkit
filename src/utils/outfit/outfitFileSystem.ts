@@ -1,3 +1,9 @@
+import {
+  directoryTimeout,
+  readDirectoryStep,
+  readDirectoryEntries
+} from '../file-system/directoryRead'
+import { reportError } from '../errorReporting/errorReporter'
 // Game ShareCode/DIY inputs; collections live in IndexedDB.
 import {
   OUTFITS_STORE,
@@ -42,7 +48,11 @@ async function findOptionalNestedDirectory(
 ): Promise<FileSystemDirectoryHandle | null> {
   let currentHandle = rootHandle
   try {
-    for (const segment of segments) currentHandle = await currentHandle.getDirectoryHandle(segment)
+    for (const segment of segments)
+      currentHandle = await readDirectoryStep(
+        currentHandle.getDirectoryHandle(segment),
+        'directory-open'
+      )
     return currentHandle
   } catch (error) {
     if (isMissingEntryError(error)) return null
@@ -87,10 +97,13 @@ async function findLatestShareCode(shareCodeDirectory: FileSystemDirectoryHandle
   fileName: string
 } | null> {
   const candidates: Array<{ file: File; playerId: string }> = []
-  for await (const [name, handle] of shareCodeDirectory.entries()) {
+  for await (const [name, handle] of readDirectoryEntries(shareCodeDirectory)) {
     const playerId = playerIdFromShareCodeFileName(name)
     if (handle.kind !== 'file' || !isShareCodeFileName(name) || !playerId) continue
-    candidates.push({ file: await (handle as FileSystemFileHandle).getFile(), playerId })
+    candidates.push({
+      file: await readDirectoryStep((handle as FileSystemFileHandle).getFile(), 'file-read'),
+      playerId
+    })
   }
   candidates.sort(
     (left, right) =>
@@ -99,7 +112,10 @@ async function findLatestShareCode(shareCodeDirectory: FileSystemDirectoryHandle
   )
   for (const candidate of candidates) {
     try {
-      const code = parseLatestShareCode(await candidate.file.text(), candidate.playerId)
+      const code = parseLatestShareCode(
+        await readDirectoryStep(candidate.file.text(), 'file-text'),
+        candidate.playerId
+      )
       if (code)
         return {
           code,
@@ -108,7 +124,8 @@ async function findLatestShareCode(shareCodeDirectory: FileSystemDirectoryHandle
           file: candidate.file,
           fileName: candidate.file.name
         }
-    } catch {
+    } catch (error) {
+      if (directoryTimeout(error)) throw error
       // 损坏的历史文件会被跳过，继续尝试时间更早的候选文件。
     }
   }
@@ -120,9 +137,9 @@ async function findLatestDiyImage(
   diyDirectory: FileSystemDirectoryHandle
 ): Promise<{ file: File } | null> {
   let latest: { file: File } | null = null
-  for await (const [name, handle] of diyDirectory.entries()) {
+  for await (const [name, handle] of readDirectoryEntries(diyDirectory)) {
     if (handle.kind !== 'file' || !isSupportedImage(name)) continue
-    const file = await (handle as FileSystemFileHandle).getFile()
+    const file = await readDirectoryStep((handle as FileSystemFileHandle).getFile(), 'file-read')
     if (
       !latest ||
       file.lastModified > latest.file.lastModified ||
@@ -149,7 +166,9 @@ async function gameSourceState(directory: FileSystemDirectoryHandle): Promise<Ga
     'readonly',
     (store) => store.getAll()
   )
-  for (const source of sources) if (await directory.isSameEntry(source.directory)) return source
+  for (const source of sources)
+    if (await readDirectoryStep(directory.isSameEntry(source.directory), 'directory-compare'))
+      return source
   const next: GameSourceState = { id: createOutfitId(), directory, players: {} }
   await runStoreRequest(OUTFIT_GAME_SOURCES_STORE, 'readwrite', (store) => store.put(next))
   return next
@@ -262,7 +281,13 @@ async function importShared(source: SharedOutfitSource): Promise<SharedOutfitImp
           ? { failureStage: 'image-not-updated' as const }
           : {})
     }
-  } catch {
+  } catch (error) {
+    if (directoryTimeout(error)) throw error
+    reportError(error, {
+      module: 'directory',
+      action: 'scan-shared-outfit',
+      stage: failureStage ?? 'source-read'
+    })
     return {
       importedCount: 0,
       duplicateCount: 0,

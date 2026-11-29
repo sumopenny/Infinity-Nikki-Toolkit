@@ -82,3 +82,39 @@ it('falls back to the next readable share history when the newest file is corrup
   expect((await importLatestSharedOutfit(game.source)).importedCount).toBe(1)
   expect((await readOutfitSnapshot()).records[0].code).toBe('OLDER')
 })
+
+it('stops a stalled game read, ignores its late result and allows a fresh import', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const game = gameSource()
+  game.publish('101', 'TIMEOUT', 200)
+  let entered!: () => void
+  const started = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  let finish!: (directory: FileSystemDirectoryHandle) => void
+  const spy = vi
+    .spyOn(game.source.x6GameDirectory, 'getDirectoryHandle')
+    .mockImplementationOnce(() => {
+      entered()
+      return new Promise((resolve) => {
+        finish = resolve
+      })
+    })
+  try {
+    const failure = expect(importLatestSharedOutfit(game.source)).rejects.toMatchObject({
+      name: 'DirectoryReadTimeout',
+      stage: 'directory-open'
+    })
+    await started
+    await vi.advanceTimersByTimeAsync(10000)
+    await failure
+    spy.mockRestore()
+    finish(game.source.x6GameDirectory)
+    await vi.advanceTimersByTimeAsync(0)
+    expect((await readOutfitSnapshot()).records).toHaveLength(0)
+    expect((await importLatestSharedOutfit(game.source)).importedCount).toBe(1)
+  } finally {
+    spy.mockRestore()
+    vi.useRealTimers()
+  }
+})

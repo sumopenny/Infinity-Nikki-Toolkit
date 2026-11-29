@@ -222,6 +222,7 @@ import {
 } from './utils/file-system/albumFileSystem'
 import { listRecentlyDeleted } from './utils/file-system/trashFileSystem'
 import { ensureReadWritePermission } from './utils/file-system/directoryPermission'
+import { directoryTimeout } from './utils/file-system/directoryRead'
 import {
   listGamePlayPhotoAccounts,
   isProtectedAlbumDirectory,
@@ -1625,6 +1626,10 @@ async function ensureSharedOutfitSource(
     if (!suppressLocalPersistence) removeLocalStorage(X6GAME_AUTO_PROMPT_DISMISSED_KEY)
     return { x6GameDirectory: directoryHandle }
   } catch (error) {
+    if (directoryTimeout(error)) {
+      authorizedGameDirectory.value = null
+      throw error
+    }
     if (autoPrompt && (cancelledPrompt || isUserCancelledFilePicker(error)))
       dismissX6GameAutoPrompt()
     else if (prompt && !cancelledPrompt && !isUserCancelledFilePicker(error))

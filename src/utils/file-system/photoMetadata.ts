@@ -1,3 +1,4 @@
+import { directoryTimeout, readDirectoryStep } from './directoryRead'
 // 相片元数据：负责 album-metadata.json 的读取、校验及备注和收藏保存。
 import { reportError } from '../errorReporting/errorReporter'
 
@@ -56,9 +57,10 @@ async function inspect(name: string, get: GetFile): Promise<NoteFile> {
   try {
     const file = await get(name)
     if (!file) return result
-    result.text = await file.text()
+    result.text = await readDirectoryStep(file.text(), 'file-text')
     result.modified = file.lastModified
-  } catch {
+  } catch (error) {
+    if (directoryTimeout(error)) throw error
     result.state = 'unreadable'
     return result
   }
@@ -105,7 +107,8 @@ export function parseAlbumMetadata(text: string): AlbumMetadata {
 function filesIn(directory: FileSystemDirectoryHandle): GetFile {
   return async (name) => {
     try {
-      return await (await directory.getFileHandle(name)).getFile()
+      const handle = await readDirectoryStep(directory.getFileHandle(name), 'file-open')
+      return await readDirectoryStep(handle.getFile(), 'file-read')
     } catch (error) {
       if (error instanceof DOMException && error.name === 'NotFoundError') return undefined
       throw error

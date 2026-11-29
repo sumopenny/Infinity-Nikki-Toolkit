@@ -60,12 +60,12 @@ export const wardrobeOwnershipNotice: Record<
 > = {
   zh: {
     title: '收集状态说明',
-    body: '衣橱根据导入的共鸣记录及已集齐套装信息识别收集情况，可能遗漏散件及进化／焕新形态。“未拥有”仅表示当前导入数据中未识别到拥有记录，不代表游戏内实际未拥有，请以游戏内衣橱为准。',
+    body: '衣橱收集情况根据导入的共鸣记录及已集齐套装信息推算，可能存在遗漏或误判，散件及进化／焕新形态也可能识别不完整。“已拥有”和“未拥有”均为当前导入数据的识别结果，可能与游戏内实际情况不一致，请以游戏内衣橱为准。',
     close: '关闭收集状态说明'
   },
   en: {
     title: 'Collection status information',
-    body: 'Collection status is identified from imported resonance records and completed outfits. Individual pieces and evolution or glow-up variants may be missing. “Not owned” only means no ownership record was identified in the current import; it does not confirm that you lack the item in game. Refer to your in-game wardrobe.',
+    body: 'Wardrobe collection status is inferred from imported resonance records and completed outfit information and may contain omissions or incorrect classifications. Individual pieces and evolution or glow-up variants may also be incompletely identified. Both “Owned” and “Not owned” reflect the current imported data and may differ from your actual in-game collection. Please refer to your in-game wardrobe.',
     close: 'Dismiss collection status information'
   }
 }

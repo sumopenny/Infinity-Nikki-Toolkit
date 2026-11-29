@@ -1,8 +1,11 @@
+import { gameAlbumMessages } from './gameAlbum'
 // 文件系统文案：目录选择、浏览器权限、授权失败、目录校验和兼容性提示文字。
 import type { LocaleMessages } from '../types'
 
 export const fileSystemZh: LocaleMessages['fileSystem'] = {
   readFailed: '读取相册失败，请重试。',
+  permissionQueryTimeout: gameAlbumMessages.zh.restoreTimeout,
+  directoryTimeout: '读取目录超时，已停止本次操作。请重新选择目录后重试。',
   systemDirectory:
     '浏览器可能将所选文件夹识别为敏感或受保护目录，因此拒绝网页访问，比如文件夹放在 C 盘 Program Files 文件夹中。即使选择了正确的游戏相册文件夹，也可能出现此问题。\n相册可尝试菜单中的“兼容打开（只读）”；需要管理原文件时，可将文件夹复制到普通目录再选择。',
   abortSelection: '未完成文件夹选择。如果选择被浏览器拒绝，可尝试相册菜单中的“兼容打开（只读）”。',
@@ -20,6 +23,9 @@ export const fileSystemZh: LocaleMessages['fileSystem'] = {
 }
 export const fileSystemEn: LocaleMessages['fileSystem'] = {
   readFailed: 'Failed to read the album. Please try again.',
+  permissionQueryTimeout: gameAlbumMessages.en.restoreTimeout,
+  directoryTimeout:
+    'Reading the folder timed out. This operation has stopped. Select the folder again and retry.',
   systemDirectory:
     'The browser may identify the selected folder as sensitive or protected and deny access, for example if it is inside C:\\Program Files. This can happen even when you select the correct game album folder.\nFor albums, try “Compatibility open (read-only)” in the album menu. To manage files, copy the folder to a regular directory and select the copy.',
   abortSelection:

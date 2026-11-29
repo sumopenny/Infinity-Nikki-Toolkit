@@ -1,3 +1,4 @@
+import { directoryTimeout, readDirectoryStep, readDirectoryEntries } from './directoryRead'
 import { ensureReadWritePermission, getSupportedDirectoryPicker } from './directoryPermission'
 import { PHOTO_IMAGE_EXTENSIONS as IMAGE_EXTENSIONS } from './imageFormats'
 // 相册文件系统：负责相册目录读取、照片扫描和增量刷新。
@@ -198,10 +199,11 @@ async function createPhotoItem(
   let fileSize: number | undefined
   let lastModified: number | undefined
   try {
-    const file = await fileHandle.getFile()
+    const file = await readDirectoryStep(fileHandle.getFile(), 'file-read')
     fileSize = file.size
     lastModified = file.lastModified
-  } catch {
+  } catch (error) {
+    if (directoryTimeout(error)) throw error
     // 文件名不规范时必须读取文件时间；读取失败则无法可靠分组，跳过该文件。
   }
   const parsed =
@@ -234,15 +236,23 @@ async function scanAlbumPhotos(
   metadata: AlbumMetadata = { version: 1, photos: {} }
 ): Promise<PhotoItem[]> {
   const imageHandles: Array<{ name: string; handle: FileSystemFileHandle }> = []
-  for await (const [name, handle] of directoryHandle.entries()) {
+  for await (const [name, handle] of readDirectoryEntries(directoryHandle)) {
     if (handle.kind !== 'file' || !isImageFile(name)) continue
     imageHandles.push({ name, handle: handle as FileSystemFileHandle })
   }
 
+  const controller = new AbortController()
   const scannedPhotos = await runWithConcurrency(
     imageHandles,
-    ({ name, handle }) => createPhotoItem(name, handle, directoryHandle, metadata),
-    { concurrency: SCAN_CONCURRENCY }
+    async ({ name, handle }) => {
+      try {
+        return await createPhotoItem(name, handle, directoryHandle, metadata)
+      } catch (error) {
+        controller.abort()
+        throw error
+      }
+    },
+    { concurrency: SCAN_CONCURRENCY, signal: controller.signal }
   )
   const photos = scannedPhotos.filter((photo): photo is PhotoItem => Boolean(photo))
   return photos.sort((a, b) => b.timestamp - a.timestamp)

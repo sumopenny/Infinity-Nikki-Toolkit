@@ -1,3 +1,4 @@
+import { useOperationNotice } from '../../src/composables/useOperationNotice'
 // @vitest-environment jsdom
 import { computed, ref, shallowRef } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -34,7 +35,10 @@ beforeEach(() => {
   localStorage.clear()
   vi.mocked(getSavedX6GameDirectoryHandle).mockResolvedValue(null)
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 function setup(language: 'zh' | 'en' = 'zh') {
   const activeOperation = ref<ActiveOperation | null>(null)
@@ -51,7 +55,7 @@ function setup(language: 'zh' | 'en' = 'zh') {
     gameAlbum: shallowRef<GameAlbumBinding | null>(null),
     authorizedGameDirectory: shallowRef<FileSystemDirectoryHandle | null>(null),
     replaceAlbum,
-    createErrorStatus: () => ({ type: 'restoreFailed' })
+    createErrorStatus: useOperationNotice(computed(() => messages[language])).createErrorStatus
   })
   return { session, busy, publishStatus, replaceAlbum }
 }
@@ -137,3 +141,80 @@ it.each(['prompt', 'denied'] as const)(
     expect(vi.getTimerCount()).toBe(0)
   }
 )
+
+it('releases loading if saved directory storage never responds', async () => {
+  vi.mocked(getSavedX6GameDirectoryHandle).mockReturnValue(new Promise(() => {}))
+  const { session, busy, publishStatus } = setup()
+  const restoring = session.restoreSavedDirectory()
+  await vi.advanceTimersByTimeAsync(10000)
+  await restoring
+  expect(busy.value).toBe(false)
+  expect(publishStatus).toHaveBeenCalledWith({
+    type: 'custom',
+    message: messages.zh.fileSystem.directoryTimeout,
+    tone: 'info'
+  })
+})
+
+it.each(['wrong', 'cancel'] as const)(
+  'releases loading after %s folder selection',
+  async (kind) => {
+    const picker = vi.fn(async () => {
+      if (kind === 'cancel') throw new DOMException('cancelled', 'AbortError')
+      return { name: 'Wrong', queryPermission: async () => 'granted' }
+    })
+    vi.stubGlobal('window', { showDirectoryPicker: picker })
+    vi.stubGlobal('navigator', { userAgent: 'Chrome', platform: 'Win32', maxTouchPoints: 0 })
+    const { session, busy, replaceAlbum, publishStatus } = setup()
+    await session.chooseGameDirectory()
+    expect(busy.value).toBe(false)
+    expect(replaceAlbum).not.toHaveBeenCalled()
+    expect(publishStatus).toHaveBeenCalledOnce()
+  }
+)
+
+it('can select a fresh game directory after startup permission timed out', async () => {
+  vi.mocked(getSavedX6GameDirectoryHandle).mockResolvedValue({
+    name: 'X6Game',
+    queryPermission: () => new Promise(() => {})
+  } as unknown as FileSystemDirectoryHandle)
+  const album = { name: 'NikkiPhotos_HighQuality' } as FileSystemDirectoryHandle
+  const fresh = {
+    name: 'X6Game',
+    queryPermission: async () => 'granted',
+    getDirectoryHandle: async () => ({
+      getDirectoryHandle: async () => ({
+        async *entries() {
+          yield ['123', { kind: 'directory', getDirectoryHandle: async () => album }]
+        }
+      })
+    })
+  }
+  vi.stubGlobal('window', { showDirectoryPicker: vi.fn(async () => fresh) })
+  vi.stubGlobal('navigator', { userAgent: 'Chrome', platform: 'Win32', maxTouchPoints: 0 })
+  const { session, busy, replaceAlbum } = setup()
+  const restoring = session.restoreSavedDirectory()
+  await vi.advanceTimersByTimeAsync(3000)
+  await restoring
+  expect(busy.value).toBe(false)
+  await session.chooseGameDirectory()
+  expect(replaceAlbum).toHaveBeenCalledOnce()
+  expect(busy.value).toBe(false)
+})
+
+it('still opens an independent album when an unrelated game permission query times out', async () => {
+  vi.mocked(getSavedX6GameDirectoryHandle).mockResolvedValue({
+    name: 'X6Game',
+    queryPermission: () => new Promise(() => {})
+  } as unknown as FileSystemDirectoryHandle)
+  vi.mocked(getSavedAlbumDirectoryHandle).mockResolvedValue({
+    name: 'independent',
+    queryPermission: async () => 'granted'
+  } as unknown as FileSystemDirectoryHandle)
+  const { session, busy, replaceAlbum } = setup()
+  const restoring = session.restoreSavedDirectory()
+  await vi.advanceTimersByTimeAsync(3000)
+  await restoring
+  expect(replaceAlbum).toHaveBeenCalledOnce()
+  expect(busy.value).toBe(false)
+})

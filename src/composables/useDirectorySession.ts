@@ -1,3 +1,4 @@
+import { directoryTimeout, readDirectoryStep } from '../utils/file-system/directoryRead'
 import { computed, shallowRef } from 'vue'
 import {
   DirectoryAccessError,
@@ -141,45 +142,49 @@ export function useDirectorySession(options: DirectorySessionOptions) {
 
   async function restoreSavedDirectory() {
     activeOperation.value = 'loading'
-    const timedOut = new Set<FileSystemDirectoryHandle>()
-    const checkPermission = (handle: FileSystemDirectoryHandle) =>
-      ensureReadWritePermission(handle, false, () => {
-        timedOut.add(handle)
-      })
-    const savedRoot = getSavedX6GameDirectoryHandle()
-    const rootPermission = savedRoot
-      .then((root) => root?.name === 'X6Game' && checkPermission(root))
-      .catch(() => false)
     try {
-      if (readLocalStorage(ALBUM_ACCESS_MODE_KEY) === 'compatible') {
+      const compatible = readLocalStorage(ALBUM_ACCESS_MODE_KEY) === 'compatible'
+      const [saved, root] = await readDirectoryStep(
+        Promise.all([getSavedAlbumDirectoryHandle(), getSavedX6GameDirectoryHandle()]),
+        'saved-directory-read'
+      )
+      const uid =
+        root && saved && !compatible
+          ? await readDirectoryStep(getSavedGameAlbumUid(), 'saved-directory-read')
+          : undefined
+      const game = root && uid ? { root, uid } : undefined
+      let rootGranted = false
+      if (root?.name === 'X6Game') {
+        try {
+          rootGranted = await ensureReadWritePermission(root, false)
+        } catch (error) {
+          // An unrelated game authorization must not block an independent album.
+          if (game) throw error
+          publishStatus(createErrorStatus(error, { type: 'restoreFailed' }))
+        }
+      }
+      if (!gameAlbum.value && rootGranted) authorizedGameDirectory.value = root
+      if (compatible) {
         showInfo(compatibleAlbumMessages[options.language.value].restore)
         return
       }
-      const saved = await getSavedAlbumDirectoryHandle()
       if (!saved) return
       directoryState.value = { type: 'remembered', name: saved.name }
-      const root = await savedRoot
-      const uid = root ? await getSavedGameAlbumUid() : undefined
-      const game = root && uid ? { root, uid } : undefined
       const album = { directory: saved, game }
       remembered.value = album
-      const granted = game ? await rootPermission : await checkPermission(saved)
+      const granted = game ? rootGranted : await ensureReadWritePermission(saved, false)
       if (!granted) {
-        if (timedOut.has(game?.root ?? saved)) {
-          // 本次会话不再向失效句柄请求授权；持久化记录保留到用户重新选择成功。
-          remembered.value = null
-          showInfo(text.value.restoreTimeout)
-        } else {
-          showInfo(text.value.restoreHint)
-        }
+        showInfo(text.value.restoreHint)
         return
       }
       await openRememberedAlbum(album, 'startup')
     } catch (error) {
+      if (directoryTimeout(error)) {
+        remembered.value = null
+        authorizedGameDirectory.value = null
+      }
       publishStatus(createErrorStatus(error, { type: 'restoreFailed' }))
     } finally {
-      const granted = await rootPermission
-      if (!gameAlbum.value && granted) authorizedGameDirectory.value = (await savedRoot) ?? null
       finishLoading()
     }
   }

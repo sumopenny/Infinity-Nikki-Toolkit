@@ -1,3 +1,4 @@
+import { directoryTimeout } from '../utils/file-system/directoryRead'
 import { isDatabaseConnectionLost, isDatabaseVersionMismatch } from '../utils/file-system/database'
 import { reportError, diagnosticMetadata } from '../utils/errorReporting/errorReporter'
 import { isCancelledError } from '../utils/errorReporting/schema'
@@ -252,7 +253,20 @@ export function useOperationNotice(
   const createErrorStatus = (error: unknown, fallback: StatusState): StatusState => {
     if (isUserCancelledFilePicker(error))
       return { type: 'custom', message: locale.value.fileSystem.abortSelection, tone: 'info' }
-    reportError(error, { action: activeOperation.value ?? fallback.type })
+    const timeout = directoryTimeout(error)
+    reportError(error, {
+      action: activeOperation.value ?? fallback.type,
+      ...(timeout ? { module: 'directory', stage: timeout.stage, code: timeout.name } : {})
+    })
+    if (timeout)
+      return {
+        type: 'custom',
+        message:
+          timeout.stage === 'permission-query'
+            ? locale.value.fileSystem.permissionQueryTimeout
+            : locale.value.fileSystem.directoryTimeout,
+        tone: 'info'
+      }
     if (isDatabaseVersionMismatch(error))
       return {
         type: 'custom',

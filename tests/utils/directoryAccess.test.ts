@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import {
+  getSavedX6GameDirectoryHandle,
+  saveX6GameDirectoryHandle
+} from '../../src/utils/file-system/directoryStorage'
+import { pickStandaloneX6GameDirectory } from '../../src/utils/file-system/directoryAccess'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   isProtectedAlbumDirectory,
   isSameOrNestedDirectory,
@@ -94,4 +99,44 @@ describe('directoryAccess', () => {
     expect(error.code).toBe('cancelled')
     expect(error.message).toBe(msg.abortSelection)
   })
+})
+
+vi.mock('../../src/utils/file-system/directoryStorage', () => ({
+  getSavedX6GameDirectoryHandle: vi.fn(),
+  saveX6GameDirectoryHandle: vi.fn()
+}))
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+it('stops on a stale permission timeout and force-picks a fresh folder on retry', async () => {
+  vi.useFakeTimers()
+  const query = vi.fn(() => new Promise<PermissionState>(() => {}))
+  const old = { name: 'X6Game', queryPermission: query } as unknown as FileSystemDirectoryHandle
+  vi.mocked(getSavedX6GameDirectoryHandle).mockResolvedValue(old)
+  const fresh = {
+    name: 'X6Game',
+    queryPermission: vi.fn(async () => 'granted')
+  } as unknown as FileSystemDirectoryHandle
+  const picker = vi.fn(async () => fresh)
+  vi.stubGlobal('window', { showDirectoryPicker: picker })
+  vi.stubGlobal('navigator', { userAgent: 'Chrome', platform: 'Win32', maxTouchPoints: 0 })
+  const confirm = vi.fn(async () => true)
+  const failure = expect(
+    pickStandaloneX6GameDirectory(msg, {
+      beforeRequestX6GamePermission: confirm
+    })
+  ).rejects.toMatchObject({ name: 'DirectoryPermissionQueryTimeout' })
+  await vi.advanceTimersByTimeAsync(3000)
+  await failure
+  expect(query).toHaveBeenCalledOnce()
+  expect(confirm).not.toHaveBeenCalled()
+  expect(picker).not.toHaveBeenCalled()
+  expect(saveX6GameDirectoryHandle).not.toHaveBeenCalled()
+  expect(await pickStandaloneX6GameDirectory(msg, { forcePick: true })).toBe(fresh)
+  expect(picker).toHaveBeenCalledOnce()
+  expect(query).toHaveBeenCalledOnce()
+  expect(saveX6GameDirectoryHandle).toHaveBeenCalledWith(fresh)
 })
