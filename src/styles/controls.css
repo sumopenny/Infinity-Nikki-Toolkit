@@ -400,9 +400,15 @@ body .wardrobe-form-nav.is-horizontal button[aria-pressed='true'] strong {
 /* 档案背景预览复用视图菜单，选择后保持菜单展开以便比较。 */
 .archive-background-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   padding: 4px 8px 10px;
+}
+@media (min-width: 900px) {
+  .view-dropdown.has-background-preview {
+    width: 400px;
+    max-width: 400px;
+  }
 }
 .view-dropdown .archive-background-option {
   display: flex;

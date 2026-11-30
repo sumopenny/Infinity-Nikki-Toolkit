@@ -916,8 +916,8 @@
     color: var(--heading);
     font-size: 20px;
   }
-  /* 视图与工具菜单在当前可视区域居中。 */
-  .mobile-menu-sheet:is(.view-dropdown, .tools-dropdown) {
+  /* 工具菜单居中，视图菜单复用底部抽屉布局。 */
+  .mobile-menu-sheet.tools-dropdown {
     top: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) / 2);
     bottom: auto;
     transform: translateY(-50%);
@@ -925,8 +925,16 @@
   .mobile-menu-sheet.view-dropdown {
     display: flex;
     flex-direction: column;
+    right: 0;
+    bottom: max(0px, calc(100dvh - var(--visible-height, 100dvh) - var(--visible-top, 0px)));
+    left: 0;
     overflow: hidden;
-    padding: 0;
+    padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+    border-radius: var(--mobile-dialog-radius) var(--mobile-dialog-radius) 0 0;
+  }
+  /* 背景设置时留出上方服装预览，超出内容仍由原滚动区域承接。 */
+  .mobile-menu-sheet.view-dropdown.has-background-preview {
+    max-height: min(calc(var(--visible-height, 100dvh) * 0.4), var(--mobile-dialog-space));
   }
   .mobile-menu-sheet .view-menu-content {
     display: block;
@@ -1621,9 +1629,14 @@
     opacity: 0;
     transform: translateY(8px);
   }
-  .mobile-menu-sheet:is(.view-dropdown, .tools-dropdown).mobile-menu-enter-from,
-  .mobile-menu-sheet:is(.view-dropdown, .tools-dropdown).mobile-menu-leave-to {
+  .mobile-menu-sheet.tools-dropdown.mobile-menu-enter-from,
+  .mobile-menu-sheet.tools-dropdown.mobile-menu-leave-to {
     transform: translateY(calc(-50% + 8px));
+  }
+  .mobile-menu-sheet.view-dropdown.mobile-menu-enter-from,
+  .mobile-menu-sheet.view-dropdown.mobile-menu-leave-to {
+    opacity: 1;
+    transform: translateY(100%);
   }
   .mobile-menu-sheet.more-menu-panel.mobile-menu-enter-from,
   .mobile-menu-sheet.more-menu-panel.mobile-menu-leave-to {
@@ -1631,8 +1644,8 @@
     transform: translateX(100%);
   }
   @media (prefers-reduced-motion: reduce) {
-    .mobile-menu-sheet.more-menu-panel.mobile-menu-enter-active,
-    .mobile-menu-sheet.more-menu-panel.mobile-menu-leave-active {
+    .mobile-menu-sheet:is(.view-dropdown, .more-menu-panel).mobile-menu-enter-active,
+    .mobile-menu-sheet:is(.view-dropdown, .more-menu-panel).mobile-menu-leave-active {
       transition: none;
     }
   }

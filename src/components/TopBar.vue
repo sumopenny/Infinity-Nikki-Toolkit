@@ -721,7 +721,10 @@ function openDonate() {
               tabindex="-1"
               :aria-label="messages.view"
               class="header-dropdown view-dropdown"
-              :class="{ 'mobile-menu-sheet': compact }"
+              :class="{
+                'mobile-menu-sheet': compact,
+                'has-background-preview': activeView === 'resonance' || activeView === 'wardrobe'
+              }"
               :style="menuStyle"
               role="menu"
             >

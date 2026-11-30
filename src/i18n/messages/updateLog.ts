@@ -7,35 +7,65 @@ export const updateLogZh: FullLocaleMessages['updateLog'] = {
   helpAbout: '使用帮助',
   currentTitle: '当前版本',
   currentVersion,
-  currentDate: '2026.11.28 更新',
+  currentDate: '2026.11.30 更新',
   currentItems: [
     {
-      title: '完善星冕套装共鸣记录。',
-      text: '修复赠送部件合并与星冕抽数统计，优化套装名称和专属卡片样式。请重新获取并导入美鸭梨手帐数据，以更新已保存的部件记录和抽数统计。'
+      title: '支持查看自定义饰品参数。',
+      text: '解析搭配码或照片穿搭后，点击对应饰品即可查看各区域的缩放、位移和旋转等数值，如有参数无法展示清除缓存。具体内容以游戏内解析结果为准。'
     },
     {
-      title: '搭配码支持识别自定义饰品。',
-      text: '含自定义饰品的部分搭配码会在对应饰品卡片右上角显示圆形「自」标记，方便辨认。'
+      title: '各功能模块支持独立页面地址。',
+      text: '相册、搭配码、家园方案、相机参数、暖暖档案和数据备份等模块支持通过独立地址直接访问，刷新页面可保留当前位置，也可使用浏览器前进、后退切换。打开网站根地址 nikkicube.pages.dev 时，电脑端显示主页，手机端进入搭配码，不再恢复上次使用的模块。想要打开网站恢复上次使用模块，收藏对应模块网址即可。'
     },
     {
-      title: '美鸭梨脚本新增登录信息清理。',
-      text: '新增「登录信息过期时点我清理登录信息」按钮，遇到凭据过期或登录异常时，可点击清理页面的旧信息并重新登录，省去前往无痕浏览器重新获取凭据的步骤。'
+      title: '新增暖暖档案背景。',
+      text: '共鸣记录与个人衣橱新增「春曦」「云蓝」「桃雾」3 款背景，并更新部分原有背景。在「视图」菜单中选择「背景图风格」，即可切换喜欢的背景。'
     },
     {
-      title: '个人衣橱无需导入即可浏览。',
-      text: '未导入衣橱数据时，也可浏览、搜索和筛选套装与部件。收集状态显示为「未知」，导入后即可查看自己的拥有情况和收集进度。'
+      title: '优化视图菜单与背景选择体验。',
+      text: '手机端视图菜单改为底部抽屉，设置档案背景时为上方服装预览留出空间，方便对比效果。电脑端拓宽背景选择菜单，背景缩略图调整为每行 4 款，浏览更方便。'
     },
     {
-      title: '补充游戏 3.0 资源。',
-      text: '更新服装、套装、妆容、拍照动作及头像框相关资源，完善新增服装的部件分类和进化形态识别。'
+      title: '完善个人衣橱收集状态说明。',
+      text: '明确衣橱收集情况由导入数据推算，可能存在遗漏或误判；「已拥有」和「未拥有」均可能与游戏内实际情况不一致，散件及进化、焕新形态也可能识别不完整，请以游戏内衣橱为准。'
     },
     {
-      title: '完善跨设备、跨浏览器数据迁移指引。',
-      text: '手机端模块为空时，新增数据迁移说明。可在原设备或浏览器中通过「更多」→「导出全部数据」导出备份，再在新浏览器中通过「更多」→「导入全部数据」完成迁移。'
+      title: '补充美鸭梨数据导入指引。',
+      text: '新增手机端 Chrome 运行书签的方法说明。'
     }
   ],
   historyTitle: '历史版本记录',
   history: [
+    {
+      version: 'v3.0.1',
+      date: '2026.11.28',
+      items: [
+        {
+          title: '完善星冕套装共鸣记录。',
+          text: '修复赠送部件合并与星冕抽数统计，优化套装名称和专属卡片样式。请重新获取并导入美鸭梨手帐数据，以更新已保存的部件记录和抽数统计。'
+        },
+        {
+          title: '搭配码支持识别自定义饰品。',
+          text: '含自定义饰品的部分搭配码会在对应饰品卡片右上角显示圆形「自」标记，方便辨认。'
+        },
+        {
+          title: '美鸭梨脚本新增登录信息清理。',
+          text: '新增「登录信息过期时点我清理登录信息」按钮，遇到凭据过期或登录异常时，可点击清理页面的旧信息并重新登录，省去前往无痕浏览器重新获取凭据的步骤。'
+        },
+        {
+          title: '个人衣橱无需导入即可浏览。',
+          text: '未导入衣橱数据时，也可浏览、搜索和筛选套装与部件。收集状态显示为「未知」，导入后即可查看自己的拥有情况和收集进度。'
+        },
+        {
+          title: '补充游戏 3.0 资源。',
+          text: '更新服装、套装、妆容、拍照动作及头像框相关资源，完善新增服装的部件分类和进化形态识别。'
+        },
+        {
+          title: '完善跨设备、跨浏览器数据迁移指引。',
+          text: '手机端模块为空时，新增数据迁移说明。可在原设备或浏览器中通过「更多」→「导出全部数据」导出备份，再在新浏览器中通过「更多」→「导入全部数据」完成迁移。'
+        }
+      ]
+    },
     {
       version: 'v3.0',
       date: '2026.11.27',
@@ -90,35 +120,65 @@ export const updateLogEn: FullLocaleMessages['updateLog'] = {
   helpAbout: 'Help',
   currentTitle: 'Current version',
   currentVersion,
-  currentDate: 'Updated 2026.11.28',
+  currentDate: 'Updated 2026.11.30',
   currentItems: [
     {
-      title: 'Improved Crown outfit Resonance records.',
-      text: 'Fixed gift piece merging and Crown pull statistics, and refined outfit names and exclusive card styling. Please fetch and import your Pear-Pal journal data again to update saved piece records and pull statistics.'
+      title: 'View customized accessory parameters.',
+      text: 'After decoding an outfit code or a photo outfit, click an accessory to view values such as scale, position, and rotation for each region. If any parameters do not appear, clear the cache. Refer to the decoded in-game results for the specific details.'
     },
     {
-      title: 'Outfit codes now recognize customized accessories.',
-      text: 'For supported outfit codes containing customized accessories, a circular “自” badge appears at the top right of the corresponding accessory card for easy identification.'
+      title: 'Individual page URLs for each module.',
+      text: 'Albums, Outfit Codes, Home Schemes, Camera Parameters, Nikki Archive, Data Backup, and other modules now have individual URLs for direct access. Refreshing keeps your current page, and browser back and forward navigation is supported. Opening the root address, nikkicube.pages.dev, shows Home on desktop and Outfit Codes on mobile, without restoring the last module. Bookmark a module’s URL to return directly to that module when opening the site.'
     },
     {
-      title: 'The Pear-Pal userscript now supports clearing sign-in information.',
-      text: 'Added a “Sign-in expired? Click to clear sign-in information” button. If your credentials expire or you encounter sign-in issues, click it to clear old information on the page and sign in again, saving you the step of opening a private browsing window to obtain new credentials.'
+      title: 'New Nikki Archive backgrounds.',
+      text: 'Added Spring dawn, Cloud blue, and Peach mist backgrounds for Resonance Records and Personal Wardrobe, and updated some existing backgrounds. Choose your preferred background under “Background style” in the View menu.'
     },
     {
-      title: 'Browse your personal wardrobe without importing data.',
-      text: 'Browse, search, and filter outfits and pieces even before importing wardrobe data. Collection status is shown as “Unknown”; import your data to view ownership and collection progress.'
+      title: 'Improved the View menu and background selection.',
+      text: 'On mobile, the View menu now opens as a bottom drawer, leaving space above for the outfit preview when choosing an archive background so you can compare the results. On desktop, the background selection menu is wider, with four thumbnails per row for easier browsing.'
     },
     {
-      title: 'Added more game version 3.0 resources.',
-      text: 'Updated clothing, outfits, makeup, photo actions, and avatar frame resources, with improved part classification and evolution form recognition for newly added clothing.'
+      title: 'Clearer wardrobe collection status information.',
+      text: 'Wardrobe collection status is inferred from imported data and may contain omissions or incorrect classifications. Both “Owned” and “Not owned” may differ from your actual in-game collection, and individual pieces and evolution or glow-up variants may be incompletely identified. Please refer to your in-game wardrobe.'
     },
     {
-      title: 'Improved guidance for transferring data between devices and browsers.',
-      text: 'Empty modules on mobile now include data transfer instructions. On your original device or browser, select “More” → “Export all data” to export a backup, then select “More” → “Import all data” in the new browser to complete the transfer.'
+      title: 'More guidance for importing Pear-Pal data.',
+      text: 'Added instructions for running the bookmark in Chrome on mobile.'
     }
   ],
   historyTitle: 'Previous releases',
   history: [
+    {
+      version: 'v3.0.1',
+      date: '2026.11.28',
+      items: [
+        {
+          title: 'Improved Crown outfit Resonance records.',
+          text: 'Fixed gift piece merging and Crown pull statistics, and refined outfit names and exclusive card styling. Please fetch and import your Pear-Pal journal data again to update saved piece records and pull statistics.'
+        },
+        {
+          title: 'Outfit codes now recognize customized accessories.',
+          text: 'For supported outfit codes containing customized accessories, a circular “自” badge appears at the top right of the corresponding accessory card for easy identification.'
+        },
+        {
+          title: 'The Pear-Pal userscript now supports clearing sign-in information.',
+          text: 'Added a “Sign-in expired? Click to clear sign-in information” button. If your credentials expire or you encounter sign-in issues, click it to clear old information on the page and sign in again, saving you the step of opening a private browsing window to obtain new credentials.'
+        },
+        {
+          title: 'Browse your personal wardrobe without importing data.',
+          text: 'Browse, search, and filter outfits and pieces even before importing wardrobe data. Collection status is shown as “Unknown”; import your data to view ownership and collection progress.'
+        },
+        {
+          title: 'Added more game version 3.0 resources.',
+          text: 'Updated clothing, outfits, makeup, photo actions, and avatar frame resources, with improved part classification and evolution form recognition for newly added clothing.'
+        },
+        {
+          title: 'Improved guidance for transferring data between devices and browsers.',
+          text: 'Empty modules on mobile now include data transfer instructions. On your original device or browser, select “More” → “Export all data” to export a backup, then select “More” → “Import all data” in the new browser to complete the transfer.'
+        }
+      ]
+    },
     {
       version: 'v3.0',
       date: '2026.11.27',

@@ -444,7 +444,7 @@
 /* 视图菜单顶部的主题 / 语言胶囊：一行并排，内部选项分别可点。 */
 .view-toggle-row {
   display: flex;
-  gap: 6px;
+  gap: 12px;
   padding: 4px 3px 0;
 }
 
