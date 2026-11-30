@@ -11,19 +11,19 @@ export const updateLogZh: FullLocaleMessages['updateLog'] = {
   currentItems: [
     {
       title: '支持查看自定义饰品参数。',
-      text: '解析搭配码或照片穿搭后，点击对应饰品即可查看各区域的缩放、位移和旋转等数值，如有参数无法展示清除缓存。具体内容以游戏内解析结果为准。'
+      text: '解析搭配码或照片后，点击对应自定义饰品即可查看各区域的缩放、位移和旋转等数值，但具体数值还以游戏内解析结果为准。如有参数字段不准确欢迎反馈帮助完善自定义饰品参数解析。'
     },
     {
       title: '各功能模块支持独立页面地址。',
-      text: '相册、搭配码、家园方案、相机参数、暖暖档案和数据备份等模块支持通过独立地址直接访问，刷新页面可保留当前位置，也可使用浏览器前进、后退切换。打开网站根地址 nikkicube.pages.dev 时，电脑端显示主页，手机端进入搭配码，不再恢复上次使用的模块。想要打开网站恢复上次使用模块，收藏对应模块网址即可。'
+      text: '各模块支持通过独立地址直接访问，刷新页面可保留当前位置，也可使用浏览器前进、后退切换。打开网站根地址 nikkicube.pages.dev 时，电脑端显示主页，手机端进入搭配码，不再恢复上次使用的模块。想要打开网站恢复上次使用模块，收藏对应模块的网址即可。'
     },
     {
       title: '新增暖暖档案背景。',
-      text: '共鸣记录与个人衣橱新增「春曦」「云蓝」「桃雾」3 款背景，并更新部分原有背景。在「视图」菜单中选择「背景图风格」，即可切换喜欢的背景。'
+      text: '共鸣记录与个人衣橱新增「春曦」「云蓝」「桃雾」3 款背景。'
     },
     {
       title: '优化视图菜单与背景选择体验。',
-      text: '手机端视图菜单改为底部抽屉，设置档案背景时为上方服装预览留出空间，方便对比效果。电脑端拓宽背景选择菜单，背景缩略图调整为每行 4 款，浏览更方便。'
+      text: '手机端视图菜单改为底部抽屉，设置背景时为上方服装展示区留出空间，方便对比效果。电脑端拓宽背景选择菜单，背景图调整为每行 4 款。'
     },
     {
       title: '完善个人衣橱收集状态说明。',
@@ -124,19 +124,19 @@ export const updateLogEn: FullLocaleMessages['updateLog'] = {
   currentItems: [
     {
       title: 'View customized accessory parameters.',
-      text: 'After decoding an outfit code or a photo outfit, click an accessory to view values such as scale, position, and rotation for each region. If any parameters do not appear, clear the cache. Refer to the decoded in-game results for the specific details.'
+      text: 'After decoding an outfit code or a photo, click a customized accessory to view values such as scale, position, and rotation for each region. Please refer to the decoded in-game results for the actual values. If any parameter fields are inaccurate, please send feedback to help improve customized accessory parameter decoding.'
     },
     {
       title: 'Individual page URLs for each module.',
-      text: 'Albums, Outfit Codes, Home Schemes, Camera Parameters, Nikki Archive, Data Backup, and other modules now have individual URLs for direct access. Refreshing keeps your current page, and browser back and forward navigation is supported. Opening the root address, nikkicube.pages.dev, shows Home on desktop and Outfit Codes on mobile, without restoring the last module. Bookmark a module’s URL to return directly to that module when opening the site.'
+      text: 'Each module supports direct access through its own URL. Refreshing keeps your current page, and browser back and forward navigation is supported. Opening the root address, nikkicube.pages.dev, shows Home on desktop and Outfit Codes on mobile, without restoring the last module. Bookmark a module’s URL to return directly to that module when opening the site.'
     },
     {
       title: 'New Nikki Archive backgrounds.',
-      text: 'Added Spring dawn, Cloud blue, and Peach mist backgrounds for Resonance Records and Personal Wardrobe, and updated some existing backgrounds. Choose your preferred background under “Background style” in the View menu.'
+      text: 'Added Spring dawn, Cloud blue, and Peach mist backgrounds for Resonance Records and Personal Wardrobe.'
     },
     {
       title: 'Improved the View menu and background selection.',
-      text: 'On mobile, the View menu now opens as a bottom drawer, leaving space above for the outfit preview when choosing an archive background so you can compare the results. On desktop, the background selection menu is wider, with four thumbnails per row for easier browsing.'
+      text: 'On mobile, the View menu now opens as a bottom drawer, leaving space above for the outfit display when choosing a background so you can compare the results. On desktop, the background selection menu is wider, with four backgrounds per row.'
     },
     {
       title: 'Clearer wardrobe collection status information.',

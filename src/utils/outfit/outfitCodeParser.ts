@@ -136,7 +136,7 @@ const isCachedParseResult = (value: unknown, code: string): value is LookbookDec
     (result.customizationVersion !== undefined &&
       result.customizationVersion !== 1 &&
       result.customizationVersion !== 2 &&
-      result.customizationVersion !== 3 && result.customizationVersion !== 4) ||
+      result.customizationVersion !== 3 && result.customizationVersion !== 4 && result.customizationVersion !== 5 && result.customizationVersion !== 6) ||
     (result.customizationVersion !== undefined && !Array.isArray(result.customizations)) ||
     !Array.isArray(result.wearingClothes) ||
     !Array.isArray(result.dyeItems) ||
@@ -408,7 +408,7 @@ async function readParseCacheWithTimeout(code: string): Promise<LookbookDecodeRe
 }
 
 function needsCustomizationRefresh(result: LookbookDecodeResult): boolean {
-  return Boolean(result.customizedItemIds?.length && result.customizationVersion !== 4)
+  return Boolean(result.customizedItemIds?.length && result.customizationVersion !== 6)
 }
 
 /** 解析搭配码；成功结果持久化到 IndexedDB，存储不可用时回退到在线请求。 */
