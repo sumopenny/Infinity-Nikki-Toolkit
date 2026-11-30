@@ -65,6 +65,7 @@ export interface ResonanceMessages {
   sourceAttributionLabel: string
   sourceAttribution: string
   cookieStepsTitle: string
+  credentialRetryHint: string
   bookmarkStep1: string
   bookmarkStep2: string
   bookmarkStep3: { text: string; emphasis: string }
@@ -192,7 +193,8 @@ export const resonanceZh: ResonanceMessages = {
   mobileBookmarkStep2: '在浏览器中将任意网页添加为书签。',
   mobileBookmarkStep3:
     '编辑该书签，将网址（URL）替换为刚复制的完整代码，确认开头保留 javascript:，然后保存。',
-  mobileBookmarkStep5: '在美鸭梨页面运行书签。书签可从书签列表打开。',
+  mobileBookmarkStep5:
+    '在美鸭梨页面运行书签。书签可从书签列表打开。谷歌浏览器（Chrome）请在地址栏输入书签名称，再滑动找到对应书签并点击。',
   userscriptMethod: '脚本法（油猴推荐）',
   mobileUserscriptMethod: '脚本法（安卓推荐）',
   bookmarkMethod: '书签法（推荐）',
@@ -201,6 +203,8 @@ export const resonanceZh: ResonanceMessages = {
   sourceAttributionLabel: '方法来源',
   sourceAttribution: '以下书签法、控制台法获取登录凭据的方法来自暖暖共鸣录。',
   cookieStepsTitle: '获取凭据后粘贴到下方：',
+  credentialRetryHint:
+    '如果导入报错，请尝试在无痕窗口中重新登录美鸭梨，获取新凭据，再返回本页粘贴重试。',
   bookmarkStep1: '将「美鸭梨 Cookie」书签拖到书签栏（仅需设置一次）：',
   bookmarkStep2: '切换到已登录的美鸭梨页面。',
   bookmarkStep3: {
@@ -343,7 +347,7 @@ export const resonanceEn: ResonanceMessages = {
   mobileBookmarkStep3:
     'Edit the bookmark and replace its URL with the copied code. Keep the javascript: prefix, then save.',
   mobileBookmarkStep5:
-    'Run the bookmark on the Pear-Pal page. You can open it from your bookmarks list.',
+    'Run the bookmark on the Pear-Pal page. You can open it from your bookmarks list. In Chrome, type the bookmark name in the address bar, then scroll to find the matching bookmark and tap it.',
   userscriptMethod: 'Userscript (Tampermonkey recommended)',
   mobileUserscriptMethod: 'Userscript (recommended for Android)',
   bookmarkMethod: 'Bookmark (recommended)',
@@ -353,6 +357,8 @@ export const resonanceEn: ResonanceMessages = {
   sourceAttribution:
     'The bookmark and console methods below for getting sign-in credentials come from Resonance Recorder.',
   cookieStepsTitle: 'Paste the copied credentials below:',
+  credentialRetryHint:
+    'If importing fails, try signing in to Pear-Pal again in a private browser window, get fresh credentials, then return to this page to paste them and retry.',
   bookmarkStep1: 'Drag the "Pear-Pal Cookie" bookmark to your bookmarks bar (once only):',
   bookmarkStep2: 'Switch to a signed-in Pear-Pal page.',
   bookmarkStep3: {

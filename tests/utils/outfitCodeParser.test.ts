@@ -527,3 +527,30 @@ it('retains customized accessory IDs in persisted results, excluding empty entri
   await vi.waitFor(() => expect(save).toHaveBeenCalledWith('1tARmUbRRuR#', result))
   await clearOutfitCodeParseCache()
 })
+
+it.each([undefined, 1, 2, 3])('refreshes customization cache version %s once', async (version) => {
+  await clearOutfitCodeParseCache()
+  vi.spyOn(directoryStorage, 'getSavedOutfitParseResult').mockResolvedValue({
+    code: normalizedCode,
+    wearingClothes: [{ itemId: 1023710355, clothType: 71, outfitId: null }],
+    dyeItems: [],
+    customizedItemIds: [1023710355],
+    customizationVersion: version,
+    customizations: []
+  })
+  const save = vi.spyOn(directoryStorage, 'saveOutfitParseResult').mockResolvedValue()
+  const fetchMock = vi.fn().mockResolvedValue(
+    jsonResponse({
+      Content: { Content: { wearingClothes: [1023710355] } }
+    })
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  const result = await parseOutfitCode(validCode)
+  expect(result.customizationVersion).toBe(4)
+  expect(result.customizations).toEqual([])
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  await expect(parseOutfitCode(validCode)).resolves.toEqual(result)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  await vi.waitFor(() => expect(save).toHaveBeenCalledWith(normalizedCode, result))
+  await clearOutfitCodeParseCache()
+})

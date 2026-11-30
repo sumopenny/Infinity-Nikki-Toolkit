@@ -3,7 +3,7 @@ import {
   decodeLookbookShareCodePathId,
   decodeLookbookPayload
 } from './lookbookWasmClient'
-import { parseNativeOutfitPayload } from './nativePayload'
+import { isCustomizationList, type OutfitCustomization } from './customization'
 import { throwIfSignalAborted } from '../abortSignal'
 import { annotateDiagnosticError } from '../errorReporting/errorReporter'
 import {
@@ -76,6 +76,8 @@ export interface LookbookCloth {
 export interface LookbookDecodeResult {
   code: string
   customizedItemIds?: number[]
+  customizationVersion?: number
+  customizations?: OutfitCustomization[]
   wearingClothes: LookbookCloth[]
   dyeItems: LookbookDyeItem[]
 }
@@ -130,6 +132,12 @@ const isCachedParseResult = (value: unknown, code: string): value is LookbookDec
   const result = value as Partial<LookbookDecodeResult>
   if (
     result.code !== code ||
+    (result.customizations !== undefined && !isCustomizationList(result.customizations)) ||
+    (result.customizationVersion !== undefined &&
+      result.customizationVersion !== 1 &&
+      result.customizationVersion !== 2 &&
+      result.customizationVersion !== 3 && result.customizationVersion !== 4) ||
+    (result.customizationVersion !== undefined && !Array.isArray(result.customizations)) ||
     !Array.isArray(result.wearingClothes) ||
     !Array.isArray(result.dyeItems) ||
     (result.customizedItemIds !== undefined &&
@@ -365,28 +373,6 @@ async function normalizeLookbookPayload(
     throw new OutfitCodeParseError('unavailable', 'Lookbook result failed validation', 'data')
   lookbookTiming('source_success', performance.now(), { source: 'proxy' })
 
-  if (payload.includes('"attachmentData"')) {
-    let attachments
-    try {
-      attachments = parseNativeOutfitPayload(payload)?.Content?.Content?.attachmentData
-    } catch {
-      throw new OutfitCodeParseError(
-        'unavailable',
-        'Lookbook attachment data could not be parsed',
-        'data'
-      )
-    }
-    decoded.value.customizedItemIds = Object.entries(attachments ?? {})
-      .filter(
-        ([id, value]) =>
-          Number.isSafeInteger(Number(id)) &&
-          Number(id) > 0 &&
-          value !== null &&
-          typeof value === 'object' &&
-          Object.keys(value).length > 0
-      )
-      .map(([id]) => Number(id))
-  }
   return normalizeLookbookResult(decoded.value)
 }
 
@@ -421,13 +407,17 @@ async function readParseCacheWithTimeout(code: string): Promise<LookbookDecodeRe
   }
 }
 
+function needsCustomizationRefresh(result: LookbookDecodeResult): boolean {
+  return Boolean(result.customizedItemIds?.length && result.customizationVersion !== 4)
+}
+
 /** 解析搭配码；成功结果持久化到 IndexedDB，存储不可用时回退到在线请求。 */
 export async function parseOutfitCode(rawCode: string): Promise<LookbookDecodeResult> {
   const code = normalizeLookbookCode(rawCode)
   if (!code) throw new OutfitCodeParseError('invalid', `Invalid lookbook code: ${rawCode}`)
 
   const memoryCached = parsedResultCache.get(code)
-  if (memoryCached) {
+  if (memoryCached && !needsCustomizationRefresh(memoryCached)) {
     lookbookTiming('memory_cache_hit', performance.now())
     return memoryCached
   }
@@ -441,7 +431,7 @@ export async function parseOutfitCode(rawCode: string): Promise<LookbookDecodeRe
     localGeneration === parseCacheGeneration && isCurrentCacheGeneration(generation)
   const request = (async () => {
     const resultFromCache = await readParseCacheWithTimeout(code)
-    if (resultFromCache) {
+    if (resultFromCache && !needsCustomizationRefresh(resultFromCache)) {
       if (isCurrent()) parsedResultCache.set(code, resultFromCache)
       lookbookTiming('indexeddb_cache_hit', performance.now())
       return resultFromCache

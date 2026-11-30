@@ -1349,7 +1349,7 @@
 .outfit-detail-panel {
   display: flex;
   flex-direction: column;
-  width: min(960px, 100%);
+  width: min(840px, 100%);
   max-height: min(720px, calc(100vh - 36px));
   overflow: hidden;
 }
@@ -1361,7 +1361,7 @@
 
 .outfit-detail-content {
   display: grid;
-  grid-template-columns: minmax(250px, 0.85fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(250px, 408px) minmax(0, 1fr);
   flex: 1 1 auto;
   min-height: 360px;
   overflow: hidden;
@@ -1379,7 +1379,8 @@
 
 .outfit-detail-dyes {
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 
@@ -1425,7 +1426,7 @@
   margin-inline: auto;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 20px;
   background: var(--frame-bg);
   overflow: hidden;
 }
@@ -1510,12 +1511,10 @@
 }
 
 .outfit-detail-table-wrap {
-  max-height: min(580px, 70vh);
-  min-height: 0;
-  scrollbar-gutter: stable;
   overflow-x: auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
 }
 
 .outfit-detail-table-wrap table {
@@ -1533,15 +1532,14 @@
   white-space: nowrap;
 }
 
+.outfit-detail-table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+
 .outfit-detail-table-wrap th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   background: color-mix(in srgb, var(--frame-bg) 75%, transparent);
-  backdrop-filter: blur(6px);
   color: var(--muted);
   font-size: 11px;
-  text-align: center;
 }
 
 @supports not (color: color-mix(in srgb, black, white)) {
@@ -1602,16 +1600,6 @@
 @media (max-width: 680px), (max-height: 760px) {
   .outfit-detail-content {
     min-height: 0;
-    overflow: hidden;
-  }
-
-  .outfit-detail-dyes {
-    overflow: hidden;
-  }
-
-  .outfit-detail-table-wrap {
-    max-height: min(580px, 70vh);
-    overflow-y: auto;
   }
 }
 
@@ -1624,10 +1612,6 @@
 
   .outfit-detail-dyes {
     overflow: visible;
-  }
-
-  .outfit-detail-table-wrap {
-    max-height: none;
   }
 }
 
@@ -1658,7 +1642,7 @@
 @media (min-width: 900px) {
   .outfit-detail-panel.has-form-navigation {
     display: grid;
-    width: min(1110px, 100%);
+    width: min(990px, 100%);
     grid-template-columns: 150px minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
@@ -1674,7 +1658,6 @@
     grid-row: 2;
     min-width: 0;
     min-height: 0;
-    overflow: auto;
     border-left: 1px solid var(--line-soft);
   }
 }

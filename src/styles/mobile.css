@@ -1379,9 +1379,6 @@
     overflow: visible;
     border-top: 1px solid var(--line);
   }
-  .outfit-detail-panel .outfit-detail-table-wrap {
-    max-height: none;
-  }
   .outfit-editor-panel > header,
   .outfit-editor-panel > footer {
     flex-shrink: 0;

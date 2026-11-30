@@ -1,7 +1,74 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import PhotoParamsDialog from '../../src/components/PhotoParamsDialog.vue'
 import { photoParamsEn, photoParamsZh as messages } from '../../src/i18n/messages/photoParams'
+import * as outfitParser from '../../src/utils/outfit/outfitCodeParser'
+
+it('shows photo customization badges and parameter details without parsing a share code', async () => {
+  const parseCode = vi.spyOn(outfitParser, 'parseOutfitCode')
+  const itemId = 1023710355
+  const wrapper = mount(PhotoParamsDialog, {
+    props: {
+      visible: true,
+      language: 'zh',
+      photo: { name: 'photo.jpeg' },
+      uidRequired: false,
+      progress: { stage: 'ready', percent: 100, message: '' },
+      error: null,
+      messages,
+      result: {
+        environmentFields: [],
+        cameraFields: [],
+        imageFields: [],
+        resourceGroups: [],
+        rawCameraParams: 'raw',
+        outfit: {
+          code: '',
+          wearingClothes: [{ itemId, clothType: 71, outfitId: null }],
+          dyeItems: [],
+          customizedItemIds: [itemId],
+          customizationVersion: 1,
+          customizations: [
+            {
+              itemId,
+              regions: [
+                {
+                  pattern: 0,
+                  region: 2,
+                  hidden: false,
+                  clothMatch: null,
+                  groups: [
+                    {
+                      key: 'position',
+                      parameters: [{ key: 'leftRight', display: '-9', ratio: 0.18 }]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    global: { stubs: { Teleport: true, Transition: true } }
+  })
+  try {
+    await flushPromises()
+    await vi.waitFor(() => expect(wrapper.find('.outfit-parse-custom-badge').exists()).toBe(true), {
+      timeout: 5000
+    })
+    expect(wrapper.get('.outfit-parse-custom-badge').text()).toBe('自')
+    await wrapper.get('.outfit-parse-item-button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.outfit-custom-parameters').text()).toContain('区域 2')
+    expect(wrapper.get('.custom-parameter strong').text()).toBe('-9')
+    expect(wrapper.get('.photo-params-slider').attributes('style')).toContain('0.18')
+    expect(parseCode).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+    parseCode.mockRestore()
+  }
+})
 
 describe('PhotoParamsDialog', () => {
   it('keeps the UID form during retries and announces repeated failures', async () => {

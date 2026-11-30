@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ShareImageDialog from './ShareImageDialog.vue'
+import OutfitCustomParameters from './OutfitCustomParameters.vue'
 import { reportError as captureDiagnosticError } from '../utils/errorReporting/errorReporter'
 import { buildParseItems, type ParseItemView } from '../utils/outfit/parseItemView'
 import CatalogImage from './CatalogImage.vue'
@@ -7,14 +8,7 @@ import WardrobeFormNav from './WardrobeFormNav.vue'
 import { wardrobeSourceLabel } from '../utils/wardrobe/wardrobeFilters'
 import { wardrobeFamilyKey } from '../utils/wardrobe/wardrobeFamilies'
 // 搭配码与照片共用部件列表和详情；照片传入解码结果时不请求搭配码服务。
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  ref,
-  shallowRef,
-  watch
-} from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Share2, ExternalLink, RefreshCw, X } from 'lucide-vue-next'
 import type { Language, OutfitMessages } from '../i18n'
 import { loadItemCatalog, type ItemCatalogEntry } from '../utils/outfit/itemCatalog'
@@ -90,6 +84,12 @@ const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detailRequest = useLatestRequest()
 const selectedDetail = ref<OutfitDetail | null>(null)
+const selectedCustomization = computed(() =>
+  decoded.value?.customizations?.find((item) => item.itemId === selectedDetail.value?.itemId)
+)
+const hasDetailParameters = computed(() =>
+  Boolean(selectedDetail.value?.dyes.length || selectedCustomization.value?.regions.length)
+)
 const makeupData = shallowRef<MakeupCatalogData | null>(null)
 const makeupPreview = shallowRef<MakeupEntry | null>(null)
 const associatedMakeups = computed(() => {
@@ -572,7 +572,7 @@ onBeforeUnmount(() => {
           ref="detailPanelRef"
           class="outfit-editor-panel outfit-detail-panel"
           :class="{
-            'is-single-column': !selectedDetail?.dyes.length,
+            'is-single-column': !hasDetailParameters,
             'has-form-navigation': hasDetailForms
           }"
         >
@@ -605,7 +605,7 @@ onBeforeUnmount(() => {
             <div
               v-if="selectedDetail"
               class="outfit-detail-content"
-              :class="{ 'is-single-column': !selectedDetail.dyes.length }"
+              :class="{ 'is-single-column': !hasDetailParameters }"
             >
               <section class="outfit-detail-summary">
                 <div
@@ -704,37 +704,48 @@ onBeforeUnmount(() => {
                   >
                 </p>
               </section>
-              <section v-if="selectedDetail.dyes.length" class="outfit-detail-dyes">
-                <h3>{{ messages.detailDyes }}</h3>
-                <div class="outfit-detail-table-wrap">
-                  <table>
-                    <thead
-                      ><tr
-                        ><th>{{ messages.detailArea }}</th
-                        ><th>{{ messages.detailPalette }}</th
-                        ><th>{{ messages.detailSlot }}</th
-                        ><th>{{ messages.detailColor }}</th></tr
-                      ></thead
-                    >
-                    <tbody>
-                      <tr v-for="(dye, index) in selectedDetail.dyes" :key="`${dye.area}-${index}`">
-                        <td>{{ dye.area }}</td
-                        ><td>{{
-                          dye.paletteId < 0
-                            ? dye.paletteName
-                            : `${dye.paletteId} ${dye.paletteName}`
-                        }}</td
-                        ><td>{{ dye.slot ?? '—' }}</td>
-                        <td
-                          ><span class="outfit-detail-color"
-                            ><i :style="{ backgroundColor: dye.color }"></i
-                            ><code>{{ dye.color }}</code></span
-                          ></td
+              <section v-if="hasDetailParameters" class="outfit-detail-dyes">
+                <template v-if="selectedDetail.dyes.length">
+                  <h3>{{ messages.detailDyes }}</h3>
+                  <div class="outfit-detail-table-wrap">
+                    <table>
+                      <thead
+                        ><tr
+                          ><th>{{ messages.detailArea }}</th
+                          ><th>{{ messages.detailPalette }}</th
+                          ><th>{{ messages.detailSlot }}</th
+                          ><th>{{ messages.detailColor }}</th></tr
+                        ></thead
+                      >
+                      <tbody>
+                        <tr
+                          v-for="(dye, index) in selectedDetail.dyes"
+                          :key="`${dye.area}-${index}`"
                         >
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                          <td>{{ dye.area }}</td
+                          ><td>{{
+                            dye.paletteId < 0
+                              ? dye.paletteName
+                              : `${dye.paletteId} ${dye.paletteName}`
+                          }}</td
+                          ><td>{{ dye.slot ?? '—' }}</td>
+                          <td
+                            ><span class="outfit-detail-color"
+                              ><i :style="{ backgroundColor: dye.color }"></i
+                              ><code>{{ dye.color }}</code></span
+                            ></td
+                          >
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </template>
+                <OutfitCustomParameters
+                  v-if="selectedCustomization?.regions.length"
+                  :customization="selectedCustomization"
+                  :language="language"
+                  :class="{ 'custom-after-dyes': selectedDetail.dyes.length }"
+                />
               </section>
             </div>
           </div>
@@ -774,6 +785,9 @@ onBeforeUnmount(() => {
 
 <style scoped src="../styles/wardrobe-detail-tokens.css"></style>
 <style scoped>
+.custom-after-dyes {
+  margin-top: 24px;
+}
 .outfit-parse-item {
   position: relative;
 }

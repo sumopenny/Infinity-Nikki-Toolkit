@@ -209,6 +209,7 @@ const VIDEO_TUTORIALS = [
 
               <div class="parse-tools-section resonance-cookie-guide">
                 <h4>{{ t.cookieStepsTitle }}</h4>
+                <p class="resonance-hint resonance-credential-retry">{{ t.credentialRetryHint }}</p>
                 <div v-if="cookieMethod === 'userscript'" class="resonance-via-script">
                   <p v-if="!compact" class="resonance-script-install-tip">
                     <Info :size="18" aria-hidden="true" />
@@ -379,6 +380,11 @@ const VIDEO_TUTORIALS = [
   </Teleport>
 </template>
 <style scoped>
+.resonance-hint.resonance-credential-retry {
+  color: var(--pink-deep);
+  font-weight: 700;
+}
+
 .resonance-choice-row.resonance-import-methods {
   margin: 0;
 }

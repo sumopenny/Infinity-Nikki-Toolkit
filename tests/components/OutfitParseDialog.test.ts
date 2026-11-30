@@ -71,6 +71,60 @@ const detail = {
   loadError: false
 }
 
+it('keeps the detail column for custom parameters even without dyes', async () => {
+  const itemId = 1023710355
+  loadItemCatalogMock
+    .mockReset()
+    .mockResolvedValue(
+      new Map([[itemId, { id: itemId, zh: '自定义头饰', en: 'Custom accessory', makeup: false }]])
+    )
+  loadOutfitDetailMock.mockReset().mockResolvedValue({ ...detail, itemId, dyes: [] })
+  const wrapper = mount(OutfitParseDialog, {
+    props: {
+      visible: true,
+      embedded: true,
+      code: '',
+      language: 'zh',
+      messages: getOutfitMessages('zh'),
+      suppliedResult: {
+        code: '',
+        wearingClothes: [{ itemId, clothType: 71, outfitId: null }],
+        dyeItems: [],
+        customizationVersion: 1,
+        customizedItemIds: [itemId],
+        customizations: [
+          {
+            itemId,
+            regions: [
+              {
+                pattern: 0,
+                region: 1,
+                hidden: false,
+                clothMatch: null,
+                groups: [
+                  { key: 'scale', parameters: [{ key: 'size', display: '0.8', ratio: 0.27 }] }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    global: { stubs: { Teleport: true, Transition: true } }
+  })
+  try {
+    await flushPromises()
+    await wrapper.get('.outfit-parse-item-button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.outfit-detail-panel').classes()).not.toContain('is-single-column')
+    expect(wrapper.get('.outfit-detail-dyes').text()).toContain('自定义参数')
+    expect(wrapper.get('.outfit-detail-dyes').text()).toContain('0.8')
+    expect(wrapper.find('.outfit-detail-table-wrap').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 describe('OutfitParseDialog', () => {
   it.each([
     { id: 1020840001, outfitId: null, full: true },
@@ -792,18 +846,22 @@ it('marks only customized accessories, including when an image is unavailable', 
   }
 })
 
-it.each(['zh', 'en'] as const)('shows classified parse failures in %s', async language => {
+it.each(['zh', 'en'] as const)('shows classified parse failures in %s', async (language) => {
   const { OutfitCodeParseError } = await import('../../src/utils/outfit/outfitCodeParser')
   const messages = getOutfitMessages(language)
-  for (const reason of ['network','timeout','service','wasm','data'] as const) {
-    parseOutfitCodeMock.mockRejectedValueOnce(new OutfitCodeParseError('unavailable','test',reason))
+  for (const reason of ['network', 'timeout', 'service', 'wasm', 'data'] as const) {
+    parseOutfitCodeMock.mockRejectedValueOnce(
+      new OutfitCodeParseError('unavailable', 'test', reason)
+    )
     const wrapper = mount(OutfitParseDialog, {
-      props: {visible:true, code:'1tARmUbRRuR#', language, messages},
-      global: {stubs:{Teleport:true, Transition:true}}
+      props: { visible: true, code: '1tARmUbRRuR#', language, messages },
+      global: { stubs: { Teleport: true, Transition: true } }
     })
     try {
       await flushPromises()
       expect(wrapper.get('[role="alert"]').text()).toContain(messages.parseFailures[reason])
-    } finally { wrapper.unmount() }
+    } finally {
+      wrapper.unmount()
+    }
   }
 })
