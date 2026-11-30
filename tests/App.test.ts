@@ -1,13 +1,24 @@
+import { createMemoryHistory } from 'vue-router'
+import { createAppRouter } from '../src/router'
 import * as albumNotesApi from '../src/utils/file-system/photoMetadata'
 import { useModuleOperation } from '../src/composables/useOperationCoordinator'
 import { useArchiveCloud, type ArchiveCloudSync } from '../src/composables/useArchiveCloudSync'
 import * as cameraStorage from '../src/utils/photo-params/favorites'
 import { Blob as NodeBlob } from 'node:buffer'
 import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
 import { runStoreRequest } from '../src/utils/file-system/database'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount as vueMount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
+
+function mount(component: typeof App, options: any = {}) {
+  const router = createAppRouter(createMemoryHistory())
+  return vueMount(component, {
+    ...options,
+    global: { ...options.global, plugins: [...(options.global?.plugins ?? []), router] }
+  })
+}
 
 enableAutoUnmount(afterEach)
 import App from '../src/App.vue'
@@ -165,6 +176,8 @@ function gameAlbumFixture(...uids: string[]) {
 }
 
 beforeEach(() => {
+  // 每个用例使用独立数据库，避免之前的收藏和备份日志改变重置确认流程。
+  vi.stubGlobal('indexedDB', new IDBFactory())
   // jsdom 不提供浏览器广播通道；不能混用 Node 通道与 jsdom MessageEvent。
   // 跨标签页协调由独立真实浏览器测试覆盖，挂载测试不连接其他测试的通道。
   vi.stubGlobal('BroadcastChannel', undefined)
@@ -178,6 +191,13 @@ beforeEach(() => {
     }
   )
 })
+
+// 相册生命周期用例通过导航进入工作区，不依赖已移除的模块记忆。
+function mountAlbum(options = {}) {
+  const wrapper = mount(App, options)
+  wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'all')
+  return wrapper
+}
 
 describe('App lifecycle coordination', () => {
   it.each([true, false, undefined])(
@@ -210,7 +230,7 @@ describe('App lifecycle coordination', () => {
       const snapshot = await albumNotesApi.inspectAlbumNotes(async () => undefined)
       const inspect = vi.spyOn(albumNotesApi, 'inspectAlbumNotes').mockResolvedValue(snapshot)
       const save = vi.spyOn(albumNotesApi, 'savePhotoFavorites')
-      const wrapper = mount(App, {
+      const wrapper = mountAlbum({
         attachTo: document.body,
         global: { stubs: { PhotoGrid: true } }
       })
@@ -242,7 +262,7 @@ describe('App lifecycle coordination', () => {
   it('reads JSON favorites in read-only mode without changing them or writing the folder', async () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
     const save = vi.spyOn(albumNotesApi, 'savePhotoFavorites')
-    const wrapper = mount(App, { attachTo: document.body, global: { stubs: { PhotoGrid: true } } })
+    const wrapper = mountAlbum({ attachTo: document.body, global: { stubs: { PhotoGrid: true } } })
     try {
       await flushPromises()
       const image = new File(['image'], '2026_11_26_12_00_00.png', { lastModified: 1 })
@@ -272,8 +292,6 @@ describe('App lifecycle coordination', () => {
 
   beforeEach(() => {
     localStorage.clear()
-    // Existing lifecycle cases exercise the album workspace explicitly.
-    localStorage.setItem('infinity-nikki-active-view', 'all')
     vi.clearAllMocks()
     getSavedX6GameDirectoryHandleMock.mockResolvedValue(null)
     vi.mocked(getSavedGameAlbumUid).mockResolvedValue(undefined)
@@ -312,7 +330,7 @@ describe('App lifecycle coordination', () => {
       getSavedX6GameDirectoryHandleMock.mockResolvedValue(gameAlbumFixture('100128456').root)
     }
 
-    const wrapper = mount(App)
+    const wrapper = mountAlbum()
     await flushPromises()
     const page = wrapper.get('.empty-album-start')
     const labels = gameAlbumMessages[language]
@@ -362,7 +380,7 @@ describe('App lifecycle coordination', () => {
       directoryName: directoryHandle.name,
       photos: []
     }))
-    const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
+    const wrapper = mountAlbum({ global: { stubs: { Teleport: true } } })
     const topBar = wrapper.getComponent({ name: 'TopBar' })
     const dialog = wrapper.getComponent({ name: 'ConfirmDialog' })
     try {
@@ -404,7 +422,7 @@ describe('App lifecycle coordination', () => {
       expect(listRecentlyDeletedMock).toHaveBeenLastCalledWith(albums[firstUid], undefined)
 
       const accountTrigger = accountPicker.get('button[aria-haspopup="menu"]')
-      expect(accountTrigger.text()).toBe('相册昵称')
+      expect(accountTrigger.text()).toBe(`相册昵称 · ${gameAlbumMessages.zh.switchAccount}`)
       await accountTrigger.trigger('click')
       expect(accountPicker.get('[role="menuitemradio"][aria-checked="true"]').text()).toContain(
         firstUid
@@ -424,7 +442,7 @@ describe('App lifecycle coordination', () => {
       expect(dialog.props('visible')).toBe(false)
       expect(topBar.props('gameAlbumUid')).toBe(secondUid)
       expect(topBar.props('gameAlbumProfile')).toBeUndefined()
-      expect(accountTrigger.text()).toBe(`UID ${secondUid}`)
+      expect(accountTrigger.text()).toBe(`UID ${secondUid} · ${gameAlbumMessages.zh.switchAccount}`)
       expect(topBar.get('.album-name-button').text()).toBe(`UID ${secondUid}`)
       await topBar.get('.album-name-button').trigger('click')
       expect(topBar.get('.album-profile-name > span').text()).toBe(`UID ${secondUid}`)
@@ -456,7 +474,7 @@ describe('App lifecycle coordination', () => {
         directoryName: directoryHandle.name,
         photos: []
       }))
-      const wrapper = mount(App)
+      const wrapper = mountAlbum()
       const topBar = wrapper.getComponent({ name: 'TopBar' })
       try {
         await flushPromises()
@@ -504,7 +522,7 @@ describe('App lifecycle coordination', () => {
         new DOMException('missing', 'NotFoundError')
       )
     )
-    const wrapper = mount(App)
+    const wrapper = mountAlbum()
     try {
       await flushPromises()
       await vi.waitFor(() =>
@@ -564,7 +582,7 @@ describe('App lifecycle coordination', () => {
         stage: 'create-trash-directory'
       })
     )
-    const wrapper = mount(App, { global: { stubs: { PhotoGrid: true } } })
+    const wrapper = mountAlbum({ global: { stubs: { PhotoGrid: true } } })
     try {
       await flushPromises()
       await vi.waitFor(() =>
@@ -628,42 +646,59 @@ describe('App lifecycle coordination', () => {
     expect(wrapper.getComponent({ name: 'ParseToolsDialog' }).props('visible')).toBe(true)
     wrapper.getComponent({ name: 'ParseToolsDialog' }).vm.$emit('close')
     await home.get('[data-view="all"]').trigger('click')
+    await flushPromises()
     expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe('all')
     expect(wrapper.findComponent({ name: 'DesktopHome' }).exists()).toBe(false)
     expect(wrapper.get('.app-shell').classes()).not.toContain('is-homepage-shell')
     expect(wrapper.find('#home-wallpaper-layer').exists()).toBe(false)
     expect(wrapper.find('.home-sidebar-material').exists()).toBe(false)
     wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'landing')
-    await nextTick()
+    await flushPromises()
     expect(wrapper.findComponent({ name: 'DesktopHome' }).exists()).toBe(true)
   })
 
-  it.each([
-    [null, 'outfits'],
-    ['landing', 'outfits'],
-    ['all', 'outfits'],
-    ['trash', 'outfits'],
-    ['home', 'home'],
-    ['favorites', 'favorites'],
-    ['wardrobe', 'wardrobe']
-  ])('normalizes saved module %s to %s on compact startup', async (saved, expected) => {
+  it.each(['all', 'outfits', 'home', 'wardrobe', 'removed-module'])(
+    'ignores the obsolete saved module %s on desktop startup',
+    async (saved) => {
+      localStorage.setItem('infinity-nikki-active-view', saved)
+      getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
+      const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
+      await flushPromises()
+      expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe('landing')
+    }
+  )
+
+  it('opens outfits on compact startup regardless of the obsolete saved module', async () => {
     vi.stubGlobal('matchMedia', (media: string) => ({
       matches: media === '(max-width: 899px)',
       addEventListener() {},
       removeEventListener() {}
     }))
+    localStorage.setItem('infinity-nikki-active-view', 'wardrobe')
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    if (saved) localStorage.setItem('infinity-nikki-active-view', saved)
     const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
     try {
-      expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe(expected)
       await flushPromises()
-      expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe(expected)
-      expect(localStorage.getItem('infinity-nikki-active-view')).toBe(expected)
+      expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe('outfits')
+      expect(localStorage.getItem('infinity-nikki-active-view')).toBe('wardrobe')
     } finally {
       wrapper.unmount()
       vi.unstubAllGlobals()
     }
+  })
+
+  it('does not persist navigation or restore it on a fresh mount', async () => {
+    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
+    const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
+    await flushPromises()
+    wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'home')
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe('home')
+    expect(localStorage.getItem('infinity-nikki-active-view')).toBeNull()
+    wrapper.unmount()
+    const reloaded = mount(App, { global: { stubs: { Teleport: true } } })
+    await flushPromises()
+    expect(reloaded.getComponent({ name: 'TopBar' }).props('activeView')).toBe('landing')
   })
 
   it.each([
@@ -679,11 +714,12 @@ describe('App lifecycle coordination', () => {
       removeEventListener: (_: string, fn: () => void) => listeners.delete(fn)
     }
     vi.stubGlobal('matchMedia', (media: string) =>
-      media === '(max-width: 899px)' ? query : { matches: false }
+      media === '(max-width: 899px)'
+        ? query
+        : { matches: false, addEventListener() {}, removeEventListener() {} }
     )
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    localStorage.setItem('infinity-nikki-active-view', saved)
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       global: {
         stubs: {
           Teleport: true,
@@ -692,6 +728,8 @@ describe('App lifecycle coordination', () => {
       }
     })
     try {
+      await flushPromises()
+      wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', saved)
       await flushPromises()
       const top = wrapper.getComponent({ name: 'TopBar' })
       if (busy) {
@@ -718,73 +756,9 @@ describe('App lifecycle coordination', () => {
     }
   })
 
-  it.each(['outfits', 'home', 'resonance', 'wardrobe', 'makeup', 'favorites'])(
-    'restores the saved module %s after mounting',
-    async (view) => {
-      getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-      localStorage.setItem('infinity-nikki-active-view', view)
-      const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
-      await flushPromises()
-      expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe(view)
-    }
-  )
-
-  it.each(['home', 'favorites'])('mounts the restored %s controls into the page', async (view) => {
-    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    localStorage.setItem('infinity-nikki-active-view', view)
-    const wrapper = mount(App, { attachTo: document.body })
-    await flushPromises()
-    expect(wrapper.find('#album-sidebar-column .outfit-sidebar').exists()).toBe(true)
-    if (view === 'favorites') {
-      expect(wrapper.find('.camera-header .collection-actions').exists()).toBe(true)
-    }
-  })
-
-  it('persists navigation and restores it on a fresh app mount', async () => {
-    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
-    await flushPromises()
-    wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'home')
-    await nextTick()
-    expect(localStorage.getItem('infinity-nikki-active-view')).toBe('home')
-    wrapper.unmount()
-    const reloaded = mount(App, { global: { stubs: { Teleport: true } } })
-    await flushPromises()
-    expect(reloaded.getComponent({ name: 'TopBar' }).props('activeView')).toBe('home')
-  })
-
-  it('uses the default module when the saved module no longer exists', async () => {
-    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    localStorage.setItem('infinity-nikki-active-view', 'removed-module')
-    const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
-    await flushPromises()
-    expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe('landing')
-  })
-
-  it.each(['wardrobe', null])(
-    'ignores legacy view links with saved module %s',
-    async (savedView) => {
-      getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-      if (savedView) localStorage.setItem('infinity-nikki-active-view', savedView)
-      else localStorage.removeItem('infinity-nikki-active-view')
-      const previousUrl = window.location.href
-      try {
-        window.history.replaceState(null, '', '?view=home')
-        const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
-        await flushPromises()
-        expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe(
-          savedView ?? 'landing'
-        )
-        wrapper.unmount()
-      } finally {
-        window.history.replaceState(null, '', previousUrl)
-      }
-    }
-  )
-
   it('returns to the update log after closing help opened from it', async () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       global: {
         stubs: {
           Teleport: true,
@@ -818,7 +792,7 @@ describe('App lifecycle coordination', () => {
       ReturnType<typeof decodeCameraParams>
     >)
     const save = vi.fn().mockResolvedValue(undefined)
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       global: {
         stubs: {
           Teleport: true,
@@ -868,7 +842,7 @@ describe('App lifecycle coordination', () => {
 
   it('places photo favorites after auto-parse actions and filters the current album', async () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       global: { stubs: { PhotoGrid: true, CameraFavorites: true } }
     })
     await flushPromises()
@@ -901,19 +875,22 @@ describe('App lifecycle coordination', () => {
     expect(visiblePhotos()).toHaveLength(2)
     const saved = visiblePhotos()[0]!
     await favorites.trigger('click')
+    await flushPromises()
     expect(favorites.attributes('aria-pressed')).toBe('true')
     expect(visiblePhotos().map((photo) => photo.id)).toEqual([saved.id])
     expect(wrapper.getComponent({ name: 'SelectionBar' }).props('mode')).toBe('favorites')
     expect(wrapper.getComponent({ name: 'AlbumViewSwitcher' }).props('favoriteCount')).toBe(0)
     await favorites.trigger('click')
+    await flushPromises()
     expect(visiblePhotos()).toHaveLength(2)
 
     await favorites.trigger('click')
+    await flushPromises()
     wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'all')
-    await nextTick()
+    await flushPromises()
     expect(favorites.attributes('aria-pressed')).toBe('false')
     wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'outfits')
-    await nextTick()
+    await flushPromises()
     expect(wrapper.find('.photo-favorites-button').exists()).toBe(false)
     const summary = wrapper
       .findAll('.is-outfit-header button')
@@ -923,7 +900,7 @@ describe('App lifecycle coordination', () => {
 
   it('opens compatible files without migration or persisted handles, preserves state on cancel/error and supports switching back', async () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       attachTo: document.body,
       global: { stubs: { CameraFavorites: true, PhotoGrid: true, Lightbox: true } }
     })
@@ -1008,13 +985,13 @@ describe('App lifecycle coordination', () => {
 
   it('asks to reselect a compatible album after reload without accessing the retained directory', async () => {
     localStorage.setItem('infinity-nikki-album-access-mode', 'compatible')
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       attachTo: document.body,
       global: { stubs: { CameraFavorites: true } }
     })
     try {
       await flushPromises()
-      expect(getSavedAlbumDirectoryHandleMock).not.toHaveBeenCalled()
+      expect(getSavedAlbumDirectoryHandleMock).toHaveBeenCalledOnce()
       expect(readAlbumDirectoryMock).not.toHaveBeenCalled()
       expect(document.body.textContent).toContain('重新选择文件夹')
     } finally {
@@ -1031,7 +1008,11 @@ describe('App lifecycle coordination', () => {
     }
     vi.stubGlobal(
       'matchMedia',
-      vi.fn((media: string) => (media === '(max-width: 899px)' ? query : { matches: false }))
+      vi.fn((media: string) =>
+        media === '(max-width: 899px)'
+          ? query
+          : { matches: false, addEventListener() {}, removeEventListener() {} }
+      )
     )
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
     const keys = [
@@ -1040,7 +1021,7 @@ describe('App lifecycle coordination', () => {
       'infinity-nikki-home-thumbnail-mode'
     ]
     keys.forEach((key) => localStorage.setItem(key, 'half'))
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       attachTo: document.body,
       global: { stubs: { CameraFavorites: true } }
     })
@@ -1090,7 +1071,7 @@ describe('App lifecycle coordination', () => {
 
   it('waits for startup dialogs before reminding, remembers dismissal, and reopens from the menu', async () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
+    const wrapper = mountAlbum({ global: { stubs: { Teleport: true } } })
     try {
       await flushPromises()
       const reminder = wrapper.getComponent({ name: 'DataStorageReminder' })
@@ -1132,7 +1113,7 @@ describe('App lifecycle coordination', () => {
         removeEventListener() {}
       }))
       getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-      const wrapper = mount(App, {
+      const wrapper = mountAlbum({
         attachTo: document.body,
         global: {
           stubs: {
@@ -1151,7 +1132,7 @@ describe('App lifecycle coordination', () => {
         await flushPromises()
         vi.useFakeTimers()
         navigation.vm.$emit('changeView', 'resonance')
-        await nextTick()
+        await flushPromises()
         if (!reducedMotion) {
           expect(navigation.props('activeView')).toBe('wardrobe')
           expect(wrapper.find('.archive-main-toolbar.is-category-closing').exists()).toBe(true)
@@ -1159,11 +1140,11 @@ describe('App lifecycle coordination', () => {
           expect(navigation.props('activeView')).toBe('wardrobe')
           // A newer click cancels the pending return rather than running it later.
           navigation.vm.$emit('changeView', 'makeup')
-          await nextTick()
+          await flushPromises()
           await vi.advanceTimersByTimeAsync(120)
           expect(navigation.props('activeView')).toBe('makeup')
           navigation.vm.$emit('changeView', 'resonance')
-          await nextTick()
+          await flushPromises()
           await vi.advanceTimersByTimeAsync(120)
         }
         await nextTick()
@@ -1186,7 +1167,7 @@ describe('App lifecycle coordination', () => {
       )
       getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
       localStorage.setItem('infinity-nikki-thumbnail-mode', 'wide')
-      const wrapper = mount(App, {
+      const wrapper = mountAlbum({
         attachTo: document.body,
         global: { stubs: { ResonanceRecords: true, CameraFavorites: true } }
       })
@@ -1222,7 +1203,7 @@ describe('App lifecycle coordination', () => {
         navigation.vm.$emit('changeView', 'all')
         await flushPromises()
         expect(topBar.props('thumbnailModeDisabled')).toBe(false)
-        expect(topBar.props('thumbnailMode')).toBe('wide')
+        expect(topBar.props('thumbnailMode')).toBe(compact ? 'portrait-standard' : 'wide')
       } finally {
         wrapper.unmount()
         vi.unstubAllGlobals()
@@ -1239,10 +1220,14 @@ describe('App lifecycle coordination', () => {
     }
     vi.stubGlobal(
       'matchMedia',
-      vi.fn((media: string) => (media === '(max-width: 899px)' ? query : { matches: false }))
+      vi.fn((media: string) =>
+        media === '(max-width: 899px)'
+          ? query
+          : { matches: false, addEventListener() {}, removeEventListener() {} }
+      )
     )
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    const wrapper = mount(App, { attachTo: document.body })
+    const wrapper = mountAlbum({ attachTo: document.body })
     try {
       await flushPromises()
       await wrapper.findAll('.mobile-navigation button')[2]!.trigger('click')
@@ -1336,7 +1321,7 @@ describe('App lifecycle coordination', () => {
     await runStoreRequest('local-state', 'readwrite', (store) =>
       store.put('cache', 'home-scheme-parse:one')
     )
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       attachTo: document.body,
       global: { stubs: { CameraFavorites: true, ResonanceRecords: true } }
     })
@@ -1373,7 +1358,7 @@ describe('App lifecycle coordination', () => {
     vi.stubGlobal('location', { reload })
     localStorage.setItem('reset-cancel', 'saved')
     await runStoreRequest('local-state', 'readwrite', (store) => store.put('saved', 'reset-cancel'))
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       attachTo: document.body,
       global: { stubs: { CameraFavorites: true } }
     })
@@ -1399,7 +1384,7 @@ describe('App lifecycle coordination', () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
     const reload = vi.fn()
     vi.stubGlobal('location', { reload })
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       attachTo: document.body,
       global: { stubs: { CameraFavorites: true } }
     })
@@ -1432,7 +1417,8 @@ describe('App lifecycle coordination', () => {
   it('locks directory selection while the saved directory lookup is pending', async () => {
     const savedDirectoryLookup = deferred<FileSystemDirectoryHandle | null>()
     getSavedAlbumDirectoryHandleMock.mockReturnValue(savedDirectoryLookup.promise)
-    const wrapper = mount(App)
+    const wrapper = mountAlbum()
+    await flushPromises()
 
     await wrapper.get(`[aria-label="${messages.zh.topBar.albumMenuAria}"]`).trigger('click')
     await nextTick()
@@ -1450,7 +1436,7 @@ describe('App lifecycle coordination', () => {
 
   it('allows navigation without an album and opens resonance independently', async () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       attachTo: document.body,
       global: {
         stubs: { ResonanceRecords: { template: '<div class="resonance-workspace-stub" />' } }
@@ -1509,6 +1495,7 @@ describe('App lifecycle coordination', () => {
     await wrapper.findAll('.album-view-button')[5].trigger('click')
     expect(wrapper.find('.resonance-workspace-stub').exists()).toBe(false)
     await wrapper.get('.resonance-nav-menu [role=menuitem]').trigger('click')
+    await flushPromises()
     expect(wrapper.find('.resonance-workspace-stub').exists()).toBe(true)
     expect(wrapper.find('.empty-album-start').exists()).toBe(false)
     expect(wrapper.get('.album-layout').classes()).not.toContain('without-album')
@@ -1531,7 +1518,7 @@ describe('App lifecycle coordination', () => {
     })
     readOutfitCollectionMock.mockResolvedValue({ outfits: [outfit], tags: [], unreadableCount: 0 })
 
-    const wrapper = mount(App)
+    const wrapper = mountAlbum()
     await flushPromises()
     await vi.waitFor(
       () =>
@@ -1558,7 +1545,7 @@ describe('App lifecycle coordination', () => {
         failedCount: 0
       }
     })
-    const wrapper = mount(App)
+    const wrapper = mountAlbum()
     await flushPromises()
     await vi.waitFor(() =>
       expect(wrapper.findComponent({ name: 'AlbumViewSwitcher' }).props('disabled')).toBe(false)
@@ -1613,7 +1600,7 @@ describe('App lifecycle coordination', () => {
       directoryHandle: directory,
       photos: []
     })
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       global: {
         stubs: {
           CameraFavorites: true,
@@ -1688,7 +1675,7 @@ describe('App lifecycle coordination', () => {
       configurable: true,
       value: device.picker ? picker : undefined
     })
-    const wrapper = mount(App, { global: { stubs: { CameraFavorites: true } } })
+    const wrapper = mountAlbum({ global: { stubs: { CameraFavorites: true } } })
     try {
       await flushPromises()
       await wrapper.findAll('.album-view-button')[2].trigger('click')
@@ -1715,7 +1702,7 @@ describe('App lifecycle coordination', () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(handle)
     const reading = deferred<Awaited<ReturnType<typeof readAlbumDirectory>>>()
     readAlbumDirectoryMock.mockReturnValueOnce(reading.promise)
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       global: { stubs: { CameraFavorites: true, HomeSchemeWorkspace: true } }
     })
     try {
@@ -1733,11 +1720,10 @@ describe('App lifecycle coordination', () => {
   })
 
   it.each([false, true])(
-    'offers X6Game authorization on initial outfits view unless dismissed (%s)',
+    'offers X6Game authorization on entering outfits unless dismissed (%s)',
     async (dismissed) => {
       getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
       localStorage.setItem('infinity-nikki-data-reminder-dismissed', 'true')
-      localStorage.setItem('infinity-nikki-active-view', 'outfits')
       localStorage.setItem(
         'infinity-nikki-about-state',
         JSON.stringify({ version: '0.0.0', dismissedForever: true })
@@ -1746,8 +1732,10 @@ describe('App lifecycle coordination', () => {
       const originalPicker = window.showDirectoryPicker
       const picker = vi.fn()
       vi.stubGlobal('showDirectoryPicker', picker)
-      const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
+      const wrapper = mountAlbum({ global: { stubs: { Teleport: true } } })
       try {
+        await flushPromises()
+        wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'outfits')
         await flushPromises()
         const confirm = wrapper.getComponent({ name: 'ConfirmDialog' })
         expect(confirm.props('visible')).toBe(!dismissed)
@@ -1765,7 +1753,6 @@ describe('App lifecycle coordination', () => {
     const album = { name: 'Independent' } as FileSystemDirectoryHandle
     const root = { kind: 'directory', name: 'X6Game' } as FileSystemDirectoryHandle
     vi.stubGlobal('showDirectoryPicker', vi.fn())
-    localStorage.setItem('infinity-nikki-active-view', 'outfits')
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(album)
     getSavedX6GameDirectoryHandleMock.mockResolvedValue(root)
     readAlbumDirectoryMock.mockResolvedValue({
@@ -1773,8 +1760,10 @@ describe('App lifecycle coordination', () => {
       directoryName: album.name,
       photos: []
     })
-    const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
+    const wrapper = mountAlbum({ global: { stubs: { Teleport: true } } })
     try {
+      await flushPromises()
+      wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'outfits')
       await flushPromises()
       const actions = wrapper.get('.outfit-header-actions')
       expect(actions.text()).not.toContain(gameAlbumMessages.zh.authorizeTools)
@@ -1800,7 +1789,7 @@ describe('App lifecycle coordination', () => {
       requestPermission
     } as unknown as FileSystemDirectoryHandle
     getSavedX6GameDirectoryHandleMock.mockResolvedValue(game)
-    const wrapper = mount(App, { global: { stubs: { CameraFavorites: true } } })
+    const wrapper = mountAlbum({ global: { stubs: { CameraFavorites: true } } })
     try {
       await flushPromises()
       expect(readOutfitLibraryMock).not.toHaveBeenCalled()
@@ -1832,7 +1821,7 @@ describe('App lifecycle coordination', () => {
       directoryHandle,
       photos: []
     })
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       global: {
         stubs: {
           Teleport: true,
@@ -1892,7 +1881,7 @@ describe('App lifecycle coordination', () => {
     decodeCameraParamsMock.mockResolvedValue({ ok: true, value: {} } as Awaited<
       ReturnType<typeof decodeCameraParams>
     >)
-    const wrapper = mount(App, {
+    const wrapper = mountAlbum({
       global: {
         stubs: {
           Teleport: true,
@@ -1944,7 +1933,7 @@ it('blocks desktop and mobile navigation until a child operation settles', async
   getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
   readOutfitCollectionMock.mockResolvedValue({ outfits: [], tags: [], unreadableCount: 0 })
   let finish!: () => void
-  const wrapper = mount(App, {
+  const wrapper = mountAlbum({
     global: {
       stubs: {
         CameraFavorites: {
@@ -1991,7 +1980,7 @@ it('shows logout notices before and after opening the cloud dialog', async () =>
   let cloud!: ArchiveCloudSync
   localStorage.clear()
   getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
-  const wrapper = mount(App, {
+  const wrapper = mountAlbum({
     global: {
       stubs: {
         Teleport: true,
@@ -2046,7 +2035,7 @@ it('warns after cloud restore if wardrobe refresh reports a failure', async () =
   getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
   readOutfitCollectionMock.mockResolvedValue({ outfits: [], tags: [], unreadableCount: 0 })
   const reload = vi.fn().mockResolvedValue(false)
-  const wrapper = mount(App, {
+  const wrapper = mountAlbum({
     global: {
       stubs: {
         ArchiveCloudDialog: true,
@@ -2121,7 +2110,7 @@ it('locks note editing and duplicate saves until the pending write settles', asy
     .mockResolvedValue({ version: 1, photos: {} } as never)
   const pending = deferred<string>()
   const save = vi.spyOn(albumNotesApi, 'savePhotoNote').mockReturnValue(pending.promise)
-  const wrapper = mount(App, { global: { stubs: { CameraFavorites: true, PhotoGrid: true } } })
+  const wrapper = mountAlbum({ global: { stubs: { CameraFavorites: true, PhotoGrid: true } } })
   try {
     await flushPromises()
     const nav = wrapper.getComponent({ name: 'AlbumViewSwitcher' })

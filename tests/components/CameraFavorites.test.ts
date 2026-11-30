@@ -977,6 +977,18 @@ it('does not read saved covers while the favorites page is inactive', async () =
   await flushPromises()
   expect(view.find('.stored-image').exists()).toBe(true)
   expect(mocks.readCover).not.toHaveBeenCalled()
+  // jsdom 没有布局；让可见性兜底与当前激活封面的测试前提一致。
+  vi.spyOn(view.get('.stored-image').element, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 100,
+    bottom: 100,
+    width: 100,
+    height: 100,
+    toJSON: () => ({})
+  })
   await view.setProps({ active: true })
   await flushPromises()
   expect(mocks.readCover).toHaveBeenCalledOnce()

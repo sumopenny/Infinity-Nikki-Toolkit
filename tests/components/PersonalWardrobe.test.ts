@@ -388,11 +388,12 @@ describe('personal wardrobe interactions', () => {
   })
 
   it('remembers dismissal and allows the ownership explanation to be reopened', async () => {
-    expect(wrapper.get('.wardrobe-collection-notice').text()).toContain('不代表游戏内实际未拥有')
+    expect(wrapper.get('.wardrobe-collection-notice').text()).toContain('请以游戏内衣橱为准')
     await wrapper.get('.wardrobe-collection-notice-close').trigger('click')
     expect(wrapper.find('.wardrobe-collection-notice').exists()).toBe(false)
     wrapper.unmount()
-    wrapper = mount(PersonalWardrobe, { attachTo: document.body })
+    // 本用例验证提示的持久化与恢复，限制列表范围，避免重绘整份图鉴。
+    wrapper = mount(PersonalWardrobe, { attachTo: document.body, props: { searchQuery: '10347' } })
     await vi.waitFor(() =>
       expect(wrapper.find('.content-loaded-layer .wardrobe-grid').exists()).toBe(true)
     )

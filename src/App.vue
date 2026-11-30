@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
+import { viewPaths } from './router'
+const router = useRouter()
+
 const DataBackup = lazyFeature(
   () => import('./components/DataBackup.vue'),
   () => language.value
@@ -419,48 +423,25 @@ const mobileCollectionPicker = computed(
 const topBarRef = ref<InstanceType<typeof TopBar> | null>(null)
 // 筛选栏提供当前位置，顶栏保留唯一点赞实例。
 provide('mobileLikeTarget', ref<HTMLElement | null>(null))
-const ACTIVE_VIEW_STORAGE_KEY = 'infinity-nikki-active-view'
-function isAlbumView(value: string | null): value is AlbumView {
-  return (
-    value !== null &&
-    [
-      'landing',
-      'all',
-      'outfits',
-      'home',
-      'resonance',
-      'wardrobe',
-      'makeup',
-      'animations',
-      'favorites',
-      'backup',
-      'trash'
-    ].includes(value)
-  )
-}
 function viewForLayout(view: AlbumView): AlbumView {
   return compactLayout.value &&
     (view === 'all' || view === 'trash' || view === 'landing' || view === 'backup')
     ? 'outfits'
     : view
 }
-const storedView = readLocalStorage(ACTIVE_VIEW_STORAGE_KEY)
-const activeView = ref<AlbumView>(viewForLayout(isAlbumView(storedView) ? storedView : 'landing'))
-watch(
-  activeView,
-  (view) => {
-    if (!suppressLocalPersistence) writeLocalStorage(ACTIVE_VIEW_STORAGE_KEY, view)
-  },
-  { immediate: true, flush: 'sync' }
-)
+const activeView = computed<AlbumView>({
+  get: () => (router.currentRoute.value.meta.view as AlbumView) ?? 'landing',
+  set: (view) => {
+    void router.push(viewPaths[view])
+  }
+})
+const routeNotFound = computed(() => router.currentRoute.value.name === 'not-found')
 const isArchiveView = computed(() =>
   ['resonance', 'wardrobe', 'makeup', 'animations'].includes(activeView.value)
 )
 const archiveToolbarClosing = ref(false)
 const archiveToolbarMotionDeadline = ref(0)
 provide(archiveMotionDeadlineKey, archiveToolbarMotionDeadline)
-let archiveToolbarExitTimer: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(archiveToolbarExitTimer))
 const sidebarMode = ref<'date' | 'action'>('date')
 const actionSort = ref<ActionSort>('id')
 const currentPreview = ref<PhotoDisplayItem | null>(null)
@@ -516,7 +497,12 @@ const compatibleAlbumInput = ref<HTMLInputElement | null>(null)
 const appShellRef = ref<HTMLElement | null>(null)
 let topBarResizeObserver: ResizeObserver | null = null
 // 派生视图状态
-const photoFavoritesOnly = ref(false)
+const photoFavoritesOnly = computed({
+  get: () => router.currentRoute.value.meta.photoFavorites === true,
+  set: (favorites) => {
+    if (activeView.value === 'all') void router.push(favorites ? '/album/favorites' : '/album')
+  }
+})
 const cameraFavoritesRef = ref<InstanceType<typeof CameraFavorites> | null>(null)
 const allDataBackupRef = ref<InstanceType<typeof AllDataBackup> | null>(null)
 const wardrobeRef = ref<InstanceType<typeof PersonalWardrobe> | null>(null)
@@ -871,7 +857,6 @@ function changeMobileFilter(key: string) {
 }
 watch(activeView, (view) => setDiagnosticModule(view), { immediate: true })
 watch(activeView, () => {
-  photoFavoritesOnly.value = false
   mobileFiltersOpen.value = false
   topBarRef.value?.closeMenus()
 })
@@ -1763,57 +1748,64 @@ async function updateOutfitLibrary(announce = true, promptSharedAccess = announc
 }
 
 /** 切换相册视图并清空上个视图的选中状态（重复点击当前视图不清空）。参数：view 为目标视图；电脑端进入搭配码时按用户偏好显示操作指南。 */
-function changeAlbumView(view: AlbumView, afterArchiveExit = false) {
-  if (compactLayout.value && view === 'backup') view = 'outfits'
-  if (navigationBusy.value) return
-  clearTimeout(archiveToolbarExitTimer)
-  archiveToolbarExitTimer = undefined
-  archiveToolbarClosing.value = false
-  if (!afterArchiveExit) {
-    const animateArchive =
-      compactLayout.value &&
-      view !== activeView.value &&
-      ['resonance', 'wardrobe', 'makeup', 'animations'].includes(view) &&
-      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    archiveToolbarMotionDeadline.value = animateArchive ? Date.now() + archiveMotionLoadDelay : 0
-  }
-  // Keep the source module mounted until its teleported controls have faded out.
-  if (
-    !afterArchiveExit &&
-    compactLayout.value &&
-    view === 'resonance' &&
-    (activeView.value === 'wardrobe' || activeView.value === 'makeup') &&
-    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  ) {
-    archiveToolbarClosing.value = true
-    archiveToolbarExitTimer = setTimeout(() => changeAlbumView(view, true), 120)
-    return
-  }
+function changeAlbumView(view: AlbumView) {
+  void router.push(viewPaths[view])
+}
+
+// 导航与浏览器历史共用边界检查；页面位置只由路由保存。
+const removeRouteGuard = router.beforeEach(async (to, from) => {
+  if (navigationBusy.value) return false
+  const view = to.meta.view as AlbumView | undefined
+  if (view && viewForLayout(view) !== view)
+    return { path: viewPaths[viewForLayout(view)], replace: true }
   if (view === 'trash' && isCompatibleAlbum.value) {
     showStatus({ message: compatibleMessages.value.trash, tone: 'info' })
-    return
+    return false
   }
-  const isViewChanged = view !== activeView.value
-  const isEnteringOutfits = view === 'outfits' && isViewChanged
-  if (view === 'all' && photoFavoritesOnly.value) {
-    photoFavoritesOnly.value = false
-    selectedIds.value = new Set()
+  if (
+    compactLayout.value &&
+    view &&
+    ['resonance', 'wardrobe', 'makeup', 'animations'].includes(view) &&
+    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ) {
+    archiveToolbarMotionDeadline.value = Date.now() + archiveMotionLoadDelay
+    if (view === 'resonance' && ['wardrobe', 'makeup'].includes(String(from.meta.view))) {
+      archiveToolbarClosing.value = true
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      archiveToolbarClosing.value = false
+      if (navigationBusy.value) return false
+    }
   }
-  if (isViewChanged && view !== 'animations') loadAnimationOnEntry.value = false
-  activeView.value = view
+})
+const removeRouteEffects = router.afterEach((to, from, failure) => {
+  if (failure || to.path === from.path) return
+  const view = to.meta.view as AlbumView | undefined
   currentPreview.value = null
-  // 视图真正变化时清空所有选中状态，避免上个视图的选中残留；重复点击当前视图不受影响
-  if (isViewChanged) {
-    selectedIds.value = new Set()
-    selectedOutfitIds.value = new Set()
-    trashSelectedIds.value = new Set()
-  }
+  selectedIds.value = new Set()
+  selectedOutfitIds.value = new Set()
+  trashSelectedIds.value = new Set()
   activeOutfitFilter.value = 'all'
-  if (view === 'trash') void refreshAlbum(false)
-  if (view === 'outfits') void updateOutfitLibrary(false, true)
+  if (view !== 'animations') loadAnimationOnEntry.value = false
   isOutfitGuideVisible.value =
-    isEnteringOutfits && !compactLayout.value && !isOutfitGuideDismissed.value
-}
+    view === 'outfits' && !compactLayout.value && !isOutfitGuideDismissed.value
+  if (view === 'trash') void refreshAlbum(false)
+  if (view === 'outfits') {
+    if (initialOutfitScanStarted) void updateOutfitLibrary(false, true)
+    else {
+      promptX6GameOnInitialOutfitScan = true
+      void ensureInitialOutfitScan()
+    }
+  } else promptX6GameOnInitialOutfitScan = false
+})
+onBeforeUnmount(() => {
+  removeRouteGuard()
+  removeRouteEffects()
+})
+onMounted(() => {
+  const view = router.currentRoute.value.meta.view as AlbumView | undefined
+  if (view && viewForLayout(view) !== view) void router.replace(viewPaths[viewForLayout(view)])
+  else if (view === 'trash') void refreshAlbum(false)
+})
 
 /** 关闭搭配码操作指南。参数：dontShowAgain 表示后续进入模块时是否不再显示；同时同步本地偏好。 */
 function closeOutfitGuide(dontShowAgain: boolean) {
@@ -2338,10 +2330,7 @@ async function ensureInitialOutfitScan() {
   initialOutfitScanStarted = true
   await updateOutfitLibrary(false, prompt)
 }
-watch(activeView, (view) => {
-  if (view === 'outfits') void ensureInitialOutfitScan()
-  else promptX6GameOnInitialOutfitScan = false
-})
+
 watch(
   [isStartupNoticeVisible, isAnyFileOperationBusy, () => confirmDialog.value.visible],
   () => {
@@ -2695,7 +2684,7 @@ function importAllDataFromMenu() {
       </div>
 
       <section
-        v-if="activeView === 'landing'"
+        v-if="activeView === 'landing' && !routeNotFound"
         class="album-content"
         :aria-label="mobileText('主页', 'Home')"
       >
@@ -2713,6 +2702,12 @@ function importAllDataFromMenu() {
           @open-help="openHelpAbout"
           @status="(message, tone) => showStatus({ message, tone })"
         />
+      </section>
+      <section v-else-if="routeNotFound" class="album-content">
+        <h1>{{ mobileText('找不到页面', 'Page not found') }}</h1>
+        <button type="button" @click="changeAlbumView('landing')">{{
+          mobileText('返回首页', 'Go home')
+        }}</button>
       </section>
       <section v-else-if="activeView === 'backup'" class="album-content"
         ><DataBackup :language="language"

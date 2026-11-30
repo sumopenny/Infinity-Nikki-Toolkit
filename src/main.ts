@@ -1,3 +1,4 @@
+import { createAppRouter } from './router'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { installErrorReporting } from './utils/errorReporting/install'
@@ -19,7 +20,9 @@ import './styles/scrollbars.css'
 
 const app = createApp(App)
 const disposeErrorReporting = installErrorReporting(app)
-app.mount('#app')
+const router = createAppRouter()
+app.use(router)
+void router.isReady().then(() => app.mount('#app'))
 // PWA standalone installability; network-only worker, never caches user data or API results.
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   window.addEventListener('load', () => {

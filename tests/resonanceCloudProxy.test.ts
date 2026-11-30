@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createServer as createHttpServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { createServer, loadConfigFromFile, type ViteDevServer } from 'vite'
+import { createServer, type ViteDevServer } from 'vite'
+import viteConfig from '../vite.config'
 
 let upstream: Server
 let local: Server
@@ -140,14 +141,12 @@ it('forwards archive uploads to the same remote service with the existing accoun
 it('defaults development and preview to the Pages API without a remote mode flag', async () => {
   vi.stubEnv('REMOTE_API_ORIGIN', '')
   try {
-    const loaded = await loadConfigFromFile(
-      { command: 'serve', mode: 'development' },
-      'vite.config.ts'
-    )
-    expect(loaded?.config.server?.proxy?.['/api']).toMatchObject({
+    if (typeof viteConfig !== 'function') throw new Error('Expected a Vite config factory')
+    const config = await viteConfig({ command: 'serve', mode: 'development' })
+    expect(config.server?.proxy?.['/api']).toMatchObject({
       target: 'https://nikkicube.pages.dev'
     })
-    expect(loaded?.config.preview?.proxy).toEqual(loaded?.config.server?.proxy)
+    expect(config.preview?.proxy).toEqual(config.server?.proxy)
   } finally {
     vi.stubEnv('REMOTE_API_ORIGIN', target)
   }

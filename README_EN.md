@@ -28,6 +28,8 @@ Use the toolkit here: [https://nikkicube.pages.dev/](https://nikkicube.pages.dev
 
 Open it directly without downloading anything. Local features need no sign-in. Outfits, home schemes, camera parameters, and Nikki Archive need no album selection; choose an album only for browsing game photos, and sign in only for resonance and wardrobe cloud sync.
 
+Page URLs select the module and support direct access, reload, and browser back/forward. The root opens Home on desktop and Outfits on mobile; the last module is no longer restored.
+
 For local use, see [Local installation](#local-installation).
 
 | Feature | Phone / tablet | Desktop |
