@@ -497,12 +497,42 @@ const compatibleAlbumInput = ref<HTMLInputElement | null>(null)
 const appShellRef = ref<HTMLElement | null>(null)
 let topBarResizeObserver: ResizeObserver | null = null
 // 派生视图状态
+const mobileText = (zh: string, en: string) => (language.value === 'zh' ? zh : en)
 const photoFavoritesOnly = computed({
   get: () => router.currentRoute.value.meta.photoFavorites === true,
   set: (favorites) => {
     if (activeView.value === 'all') void router.push(favorites ? '/album/favorites' : '/album')
   }
 })
+watch(
+  () => {
+    const nav = locale.value.viewNav
+    const titles: Record<AlbumView, string> = {
+      landing: mobileText('主页', 'Home'),
+      all: photoFavoritesOnly.value ? mobileText('相册收藏', 'Photo favorites') : nav.allPhotos,
+      outfits: locale.value.outfit.viewName,
+      home: nav.homeSchemes,
+      favorites: nav.favorites,
+      resonance: nav.resonanceRecords,
+      wardrobe: nav.wardrobe,
+      makeup: nav.makeup,
+      animations: nav.animations,
+      backup: mobileText('数据备份', 'Data backup'),
+      trash: nav.recentlyDeleted
+    }
+    const title = routeNotFound.value
+      ? mobileText('找不到页面', 'Page not found')
+      : titles[activeView.value]
+    const siteTitle = mobileText('暖立方-无限暖暖工具集', 'NikkiCube-Infinity Nikki Toolkit')
+    return activeView.value === 'landing' && !routeNotFound.value
+      ? siteTitle
+      : `${title} · ${siteTitle}`
+  },
+  (title) => {
+    document.title = title
+  },
+  { immediate: true }
+)
 const cameraFavoritesRef = ref<InstanceType<typeof CameraFavorites> | null>(null)
 const allDataBackupRef = ref<InstanceType<typeof AllDataBackup> | null>(null)
 const wardrobeRef = ref<InstanceType<typeof PersonalWardrobe> | null>(null)
@@ -811,7 +841,6 @@ const {
   actionInfo,
   actionSort
 })
-const mobileText = (zh: string, en: string) => (language.value === 'zh' ? zh : en)
 const mobileFilterCount = computed(() =>
   activeView.value === 'outfits'
     ? visibleOutfits.value.length

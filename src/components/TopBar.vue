@@ -728,14 +728,6 @@ function openDonate() {
               :style="menuStyle"
               role="menu"
             >
-              <header v-if="compact" class="mobile-menu-heading"
-                ><h2>{{ messages.view }}</h2
-                ><button
-                  type="button"
-                  :aria-label="language === 'zh' ? '关闭菜单' : 'Close menu'"
-                  @click="closeMenus"
-                  ><X :size="20" /></button
-              ></header>
               <div
                 ref="scrollableMenuContent"
                 class="view-menu-content"
@@ -1287,6 +1279,7 @@ function openDonate() {
         ><div
           v-if="compact && openMenu"
           class="mobile-menu-backdrop"
+          :class="{ 'is-view-menu': openMenu === 'view' }"
           @click="closeMenus"
         ></div></Transition
     ></Teleport>

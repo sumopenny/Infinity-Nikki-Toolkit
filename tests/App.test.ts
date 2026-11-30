@@ -668,6 +668,33 @@ describe('App lifecycle coordination', () => {
     }
   )
 
+  it('updates the tab title for direct links, navigation, history, language and missing pages', async () => {
+    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/album/favorites')
+    const wrapper = vueMount(App, {
+      global: { plugins: [router], stubs: { Teleport: true, CameraFavorites: true } }
+    })
+    await flushPromises()
+    expect(document.title).toBe('相册收藏 · 暖立方-无限暖暖工具集')
+    await router.push('/')
+    await flushPromises()
+    expect(document.title).toBe('暖立方-无限暖暖工具集')
+    await router.push('/album/favorites')
+    await router.push('/camera')
+    await flushPromises()
+    expect(document.title).toBe('相机参数 · 暖立方-无限暖暖工具集')
+    wrapper.getComponent({ name: 'TopBar' }).vm.$emit('toggleLanguage')
+    await flushPromises()
+    expect(document.title).toBe('Camera parameters · NikkiCube-Infinity Nikki Toolkit')
+    router.back()
+    await flushPromises()
+    expect(document.title).toBe('Photo favorites · NikkiCube-Infinity Nikki Toolkit')
+    await router.push('/missing-page')
+    await flushPromises()
+    expect(document.title).toBe('Page not found · NikkiCube-Infinity Nikki Toolkit')
+  })
+
   it('opens outfits on compact startup regardless of the obsolete saved module', async () => {
     vi.stubGlobal('matchMedia', (media: string) => ({
       matches: media === '(max-width: 899px)',

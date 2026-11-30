@@ -72,6 +72,9 @@
   inset: 0;
   background: var(--overlay-bg, rgba(24, 21, 21, 0.4));
 }
+.mobile-menu-backdrop.is-view-menu {
+  background: rgba(24, 21, 21, 0.08);
+}
 .mobile-filter-overlay {
   display: flex;
   align-items: flex-end;
@@ -934,7 +937,7 @@
   }
   /* 背景设置时留出上方服装预览，超出内容仍由原滚动区域承接。 */
   .mobile-menu-sheet.view-dropdown.has-background-preview {
-    max-height: min(calc(var(--visible-height, 100dvh) * 0.4), var(--mobile-dialog-space));
+    max-height: min(calc(var(--visible-height, 100dvh) * 0.45), var(--mobile-dialog-space));
   }
   .mobile-menu-sheet .view-menu-content {
     display: block;
