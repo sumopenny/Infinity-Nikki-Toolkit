@@ -28,7 +28,7 @@ export async function loadWardrobe(
   if (!snapshot.unknownSuitIds.length) return snapshot
   onStage?.('load-catalog')
   const { loadWardrobeCatalog } = await import('./wardrobeCatalog')
-  const catalog = await loadWardrobeCatalog()
+  const catalog = await loadWardrobeCatalog({ names: 'none' })
   onStage?.('resolve-suits')
   if (resolveUnknownWardrobeSuits(snapshot, catalog) === snapshot) return snapshot
   // Re-read inside the transaction so another tab's import is never overwritten.
@@ -100,7 +100,9 @@ export async function mergeWardrobe(
 ): Promise<{ saved: number; skipped: number }> {
   const data = validateWardrobe(incoming)
   const catalog = data.unknownSuitIds.length
-    ? await import('./wardrobeCatalog').then((module) => module.loadWardrobeCatalog())
+    ? await import('./wardrobeCatalog').then((module) =>
+        module.loadWardrobeCatalog({ names: 'none' })
+      )
     : null
   let saved = 0,
     skipped = 0

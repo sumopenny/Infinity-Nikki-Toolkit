@@ -80,10 +80,10 @@ beforeEach(async () => {
       setup() {
         sync = useArchiveCloudSync()
         provide(archiveCloudKey, sync)
-        return { showEntry: ref(true) }
+        return { showEntry: ref(true), language: ref('zh') }
       },
       template:
-        '<div><ArchiveCloudActions v-if="showEntry" language="zh"/><ArchiveCloudActions v-else language="zh"/><ArchiveCloudDialog language="zh"/></div>'
+        '<div><ArchiveCloudActions v-if="showEntry" :language="language"/><ArchiveCloudActions v-else :language="language"/><ArchiveCloudDialog :language="language"/></div>'
     })
   )
   await settle()
@@ -374,4 +374,18 @@ describe('shared archive cloud window', () => {
       read.mockRestore()
     }
   })
+})
+
+it('translates a persistent cloud error without reopening the dialog or repeating requests', async () => {
+  await open('upload')
+  sync.error.value = 'NETWORK'
+  await flushPromises()
+  const zh = panel().querySelector('.archive-cloud-error')!.textContent
+  const requests = vi.mocked(getArchiveHead).mock.calls.length
+  ;(wrapper.vm as unknown as { language: string }).language = 'en'
+  await flushPromises()
+  expect(panel().querySelector('.archive-cloud-error')!.textContent).not.toBe(zh)
+  expect(sync.visible.value).toBe(true)
+  expect(sync.error.value).toBe('NETWORK')
+  expect(getArchiveHead).toHaveBeenCalledTimes(requests)
 })

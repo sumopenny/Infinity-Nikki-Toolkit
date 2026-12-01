@@ -316,3 +316,29 @@ it.each(['opaque', 'frosted', 'glass'] as const)(
     restored.wrapper.unmount()
   }
 )
+
+it('keeps language, document lang, persisted preference and confirmation in sync', async () => {
+  const { preferences, onStatus, wrapper } = setup()
+  try {
+    preferences.toggleLanguage()
+    await nextTick()
+    expect(preferences.language.value).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+    expect(localStorage.getItem('infinity-nikki-language')).toBe('en')
+    expect(onStatus.mock.calls.at(-1)?.[0].message).toBe(
+      preferences.locale.value.app.languageUpdated
+    )
+    preferences.toggleLanguage()
+    preferences.toggleLanguage()
+    preferences.toggleLanguage()
+    await nextTick()
+    expect(preferences.language.value).toBe('zh')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    expect(localStorage.getItem('infinity-nikki-language')).toBe('zh')
+    expect(onStatus.mock.calls.at(-1)?.[0].message).toBe(
+      preferences.locale.value.app.languageUpdated
+    )
+  } finally {
+    wrapper.unmount()
+  }
+})

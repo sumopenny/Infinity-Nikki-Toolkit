@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLatestRequest } from '../composables/useLatestRequest'
+import { CATALOG_LOAD_TIMEOUT_MS } from '../utils/resourceRecovery'
 import CatalogQuality from './CatalogQuality.vue'
 import CrownOutfitName from './CrownOutfitName.vue'
 import { vSegmentedIndicator } from '../utils/segmentedIndicator'
@@ -126,9 +128,10 @@ let finishArchiveMotion!: () => void
 const archiveReady = new Promise<void>((resolve) => {
   finishArchiveMotion = resolve
 })
-const loaded = ref(false),
-  busy = ref(false)
-const loadFailed = ref(false)
+const busy = ref(false)
+const loadState = ref<'loading' | 'ready' | 'error'>('loading')
+const loaded = computed(() => loadState.value === 'ready')
+const loadFailed = computed(() => loadState.value === 'error')
 let loadVersion = 0
 let cancelLoad: (() => void) | undefined
 onBeforeUnmount(() => {
@@ -384,8 +387,9 @@ function reportError(cause: unknown) {
 async function reload(): Promise<boolean> {
   const version = ++loadVersion
   cancelLoad?.()
-  loaded.value = false
-  loadFailed.value = false
+  detailRequest.invalidate()
+  mobileFiltersOpen.value = false
+  loadState.value = 'loading'
   const loadStarted = performance.now()
   let stageStarted = loadStarted
   let loadStage = 'read-storage'
@@ -400,7 +404,7 @@ async function reload(): Promise<boolean> {
   let timeout: ReturnType<typeof setTimeout> | undefined
   // 限制等待时间；重试或离开页面后，旧请求不得覆盖当前状态。
   const deadline = new Promise<never>((_, reject) => {
-    timeout = setTimeout(() => reject(new Error('WARDROBE_LOAD_TIMEOUT')), 15000)
+    timeout = setTimeout(() => reject(new Error('WARDROBE_LOAD_TIMEOUT')), CATALOG_LOAD_TIMEOUT_MS)
     cancelLoad = () => {
       clearTimeout(timeout)
       reject(new Error('WARDROBE_LOAD_CANCELLED'))
@@ -409,20 +413,23 @@ async function reload(): Promise<boolean> {
   try {
     // 图鉴始终可浏览；个人存档仅决定收集状态和区服。
     const prepare = async () => {
-      const saved = await loadWardrobe(advance)
-      if (version !== loadVersion) throw new Error('WARDROBE_LOAD_CANCELLED')
-      advance('wait-animation')
-      await archiveReady
-      if (version !== loadVersion) throw new Error('WARDROBE_LOAD_CANCELLED')
-      advance('load-catalog')
-      const data = await loadWardrobeCatalog()
+      // 存档和图鉴并行准备，未知套装补全复用同一结构请求。
+      const [saved, data] = await Promise.all([
+        loadWardrobe(advance),
+        (async () => {
+          await archiveReady
+          if (version !== loadVersion) throw new Error('WARDROBE_LOAD_CANCELLED')
+          advance('load-catalog')
+          return loadListCatalog()
+        })()
+      ])
       return { data, saved }
     }
     const { data, saved } = await Promise.race([prepare(), deadline])
     if (version !== loadVersion) return false
     fullCatalog.value = data
     snapshot.value = saved
-    loaded.value = true
+    loadState.value = 'ready'
     return true
   } catch (cause) {
     if (version !== loadVersion) return false
@@ -439,13 +446,44 @@ async function reload(): Promise<boolean> {
         stageTimes
       }
     })
-    loadFailed.value = true
+    loadState.value = 'error'
     return false
   } finally {
     clearTimeout(timeout)
     if (version === loadVersion) cancelLoad = undefined
   }
 }
+function loadListCatalog() {
+  // 详情打开期间保留跨分类名称，切换语言不降回局部视图。
+  if (dialog.value === 'detail' || itemPreview.value) return loadWardrobeCatalog()
+  return loadWardrobeCatalog({
+    names: { kind: tab.value, languages: query.value.trim() ? ['zh', 'en'] : [props.language] }
+  })
+}
+// 切换只补名称，不重读存档或清空列表；过期响应不得覆盖新的分类/语言。
+watch([tab, () => props.language, () => Boolean(query.value.trim())], async () => {
+  // 首次加载/存档刷新才重读存档；名称切换复用现有图鉴结构。
+  if (!fullCatalog.value || cancelLoad) {
+    await reload()
+    return
+  }
+  // 已打开的详情具有完整双语名称，无需再次加载。
+  if (dialog.value === 'detail' || itemPreview.value) return
+  const version = ++loadVersion
+  loadState.value = 'loading'
+  try {
+    const data = await loadListCatalog()
+    if (version === loadVersion) {
+      fullCatalog.value = data
+      loadState.value = 'ready'
+    }
+  } catch (cause) {
+    if (version === loadVersion) {
+      loadState.value = 'error'
+      reportError(cause)
+    }
+  }
+})
 onMounted(reload)
 useAfterArchiveMotion(finishArchiveMotion)
 defineExpose({ reload })
@@ -471,7 +509,26 @@ const itemOutfits = computed(() => {
     (entry) => entry.kind === 'outfit' && entry.parts.includes(item.id)
   )
 })
-function openDetail(entry: WardrobeEntry) {
+const detailRequest = useLatestRequest()
+async function openDetail(entry: WardrobeEntry) {
+  if (blocked.value) return
+  busy.value = true
+  const request = detailRequest.begin()
+  try {
+    // 详情涉及另一分类及部件名称，点击后才补齐完整图鉴。
+    const data = await loadWardrobeCatalog()
+    if (!request.isCurrent()) return
+    // 完整双语视图胜出，失效尚未完成的局部名称请求。
+    ++loadVersion
+    fullCatalog.value = data
+    loadState.value = 'ready'
+    entry = catalog.value?.byId.get(entry.id) ?? entry
+  } catch (cause) {
+    if (request.isCurrent()) reportError(cause)
+    return
+  } finally {
+    busy.value = false
+  }
   selectedForms.value[wardrobeFamilyKey(entry)] = entry.id
   if (entry.kind === 'item') {
     itemPreview.value = entry
@@ -519,9 +576,6 @@ const importText = computed(() => ({
 const showClearConfirm = ref(false),
   clearBase = ref('')
 const hasRecords = computed(() => hasWardrobeSnapshot(snapshot.value))
-watch(loaded, (ready) => {
-  if (!ready) mobileFiltersOpen.value = false
-})
 async function requestClear() {
   if (blocked.value || !hasRecords.value) return
   busy.value = true
@@ -559,7 +613,7 @@ async function clearRecords() {
       <div class="wardrobe-heading">
         <div class="wardrobe-title-row">
           <h2 id="wardrobe-title">{{ text('个人衣橱', 'Personal wardrobe') }}</h2>
-          <div v-if="loaded && hasRecords" class="wardrobe-summary">
+          <div v-if="catalog && hasRecords" class="wardrobe-summary">
             <span>
               {{ text('已拥有', 'Owned') }}
               <strong>{{ stats.items.toLocaleString(language) }}</strong>
@@ -591,7 +645,7 @@ async function clearRecords() {
             <span>{{ text('显示进化形态', 'Show evolution forms') }}</span>
             <input v-model="showEvolutions" type="checkbox" role="switch" />
           </label>
-          <button v-if="loaded && hasRecords" type="button" @click="showOwnershipNotice"
+          <button v-if="catalog && hasRecords" type="button" @click="showOwnershipNotice"
             ><Info :size="16" aria-hidden="true" />{{ ownershipNoticeText.title }}</button
           >
         </template>
@@ -622,7 +676,7 @@ async function clearRecords() {
       <span class="wardrobe-mobile-summary">
         {{ tab === 'outfit' ? text('已集齐', 'Complete') : text('已拥有', 'Owned') }}
         <strong>{{
-          loaded && hasRecords
+          catalog && hasRecords
             ? (tab === 'outfit' ? stats.outfits : stats.items).toLocaleString(language)
             : '—'
         }}</strong>
@@ -646,7 +700,7 @@ async function clearRecords() {
       >
     </Teleport>
     <AdaptiveFilterPanel
-      v-if="compact && loaded"
+      v-if="compact && catalog"
       :compact="compact"
       top-aligned
       :open="mobileFiltersOpen"

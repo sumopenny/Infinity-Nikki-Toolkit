@@ -86,18 +86,15 @@ function catalogRows(data: unknown, kind: WardrobeKind): CatalogRow[] {
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value : [value]).map(String)
 
 export { itemVariant } from './wardrobeVariants'
-let pending: Promise<WardrobeCatalog> | null = null
-export function loadWardrobeCatalog(): Promise<WardrobeCatalog> {
-  pending ??= Promise.all([
+let structure: Promise<WardrobeCatalog> | null = null
+/** 编号、家族和套装部件关系不依赖名称，供统计、导入及推断共用。 */
+function loadWardrobeStructure(): Promise<WardrobeCatalog> {
+  structure ??= Promise.all([
     catalogResources.items(),
     catalogResources.outfits(),
-    catalogResources.outfitItems(),
-    loadCatalogNames('item', 'zh'),
-    loadCatalogNames('item', 'en'),
-    loadCatalogNames('outfit', 'zh'),
-    loadCatalogNames('outfit', 'en')
+    catalogResources.outfitItems()
   ])
-    .then(([items, outfits, outfitParts, zhItems, enItems, zhOutfits, enOutfits]) => {
+    .then(([items, outfits, outfitParts]) => {
       const entries: WardrobeEntry[] = []
       const outfitIds = new Set((outfits as OutfitRow[]).flatMap(([value]) => ids(value)))
       const outfitMap = new Map(
@@ -106,24 +103,6 @@ export function loadWardrobeCatalog(): Promise<WardrobeCatalog> {
           ids(parts)
         ])
       )
-      const nameFor = (
-        id: string,
-        root: string,
-        kind: WardrobeKind,
-        language: Language
-      ): string => {
-        const dict = (
-          kind === 'outfit'
-            ? language === 'zh'
-              ? zhOutfits
-              : enOutfits
-            : language === 'zh'
-              ? zhItems
-              : enItems
-        ) as Record<string, string>
-        const prefix = kind === 'outfit' ? 'outfit' : 'item'
-        return dict[`${prefix}.${id}.name`] || dict[`${prefix}.${root}.name`] || id
-      }
       for (const [data, kind] of [
         [items, 'item'],
         [outfits, 'outfit']
@@ -147,7 +126,7 @@ export function loadWardrobeCatalog(): Promise<WardrobeCatalog> {
             entries.push({
               id,
               kind,
-              name: { zh: nameFor(id, root, kind, 'zh'), en: nameFor(id, root, kind, 'en') },
+              name: { zh: id, en: id },
               quality: row.quality,
               variant,
               category: row.category,
@@ -173,8 +152,58 @@ export function loadWardrobeCatalog(): Promise<WardrobeCatalog> {
       return { entries, byId: new Map(entries.map((entry) => [entry.id, entry])) }
     })
     .catch((error) => {
-      pending = null
+      structure = null
       throw error
     })
-  return pending
+  return structure
+}
+
+interface WardrobeCatalogOptions {
+  /** none 用于纯编号计算；列表声明分类和语言；省略时加载完整双语图鉴。 */
+  names?: 'none' | { kind: WardrobeKind; languages: readonly Language[] }
+}
+const namedCatalogs = new Map<string, Promise<WardrobeCatalog>>()
+
+/** 名称只装配到独立视图，不修改共用结构，避免切换语言影响其他调用方。 */
+export function loadWardrobeCatalog(
+  options: WardrobeCatalogOptions = {}
+): Promise<WardrobeCatalog> {
+  if (options.names === 'none') return loadWardrobeStructure()
+  const kinds: WardrobeKind[] = options.names ? [options.names.kind] : ['item', 'outfit']
+  const languages: Language[] = options.names
+    ? [...new Set(options.names.languages)].sort()
+    : ['en', 'zh']
+  const key = `${kinds.join(',')}:${languages.join(',')}`
+  const existing = namedCatalogs.get(key)
+  if (existing) return existing
+  const request = (async () => {
+    const [base, dictionaries] = await Promise.all([
+      loadWardrobeStructure(),
+      Promise.all(
+        kinds.flatMap((kind) =>
+          languages.map(async (language) => ({
+            kind,
+            language,
+            names: await loadCatalogNames(kind, language)
+          }))
+        )
+      )
+    ])
+    const entries = base.entries.map((entry) => ({ ...entry, name: { ...entry.name } }))
+    for (const { kind, language, names } of dictionaries) {
+      for (const entry of entries) {
+        if (entry.kind !== kind) continue
+        entry.name[language] =
+          names[`${kind}.${entry.id}.name`] ||
+          names[`${kind}.${entry.familyRootId}.name`] ||
+          entry.id
+      }
+    }
+    return { entries, byId: new Map(entries.map((entry) => [entry.id, entry])) }
+  })()
+  namedCatalogs.set(key, request)
+  void request.catch(() => {
+    if (namedCatalogs.get(key) === request) namedCatalogs.delete(key)
+  })
+  return request
 }

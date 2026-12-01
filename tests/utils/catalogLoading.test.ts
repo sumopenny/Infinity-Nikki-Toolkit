@@ -121,3 +121,47 @@ it('round trips a standard resonance backup without importing its full catalog',
     vi.doUnmock('../../src/utils/resonance/resonanceCatalog')
   }
 })
+
+it('loads structure without names and assembles isolated language views on demand', async () => {
+  const resources = await import('../../src/utils/gongeo/catalogResources')
+  const names = vi.spyOn(resources, 'loadCatalogNames')
+  const parts = vi.spyOn(resources.catalogResources, 'outfitItems')
+  const { loadWardrobeCatalog } = await import('../../src/utils/wardrobe/wardrobeCatalog')
+  const structure = await loadWardrobeCatalog({ names: 'none' })
+  expect(names).not.toHaveBeenCalled()
+  const outfit = structure.byId.get('10347')!
+  expect(outfit.parts.length).toBeGreaterThan(0)
+  expect(outfit.name).toEqual({ zh: outfit.id, en: outfit.id })
+  const request = loadWardrobeCatalog({ names: { kind: 'outfit', languages: ['zh'] } })
+  expect(loadWardrobeCatalog({ names: { kind: 'outfit', languages: ['zh'] } })).toBe(request)
+  const zh = await request
+  expect(names.mock.calls).toEqual([['outfit', 'zh']])
+  expect(zh.byId.get(outfit.id)!.name.zh).not.toBe(outfit.id)
+  expect(zh.byId.get(outfit.id)!.name.en).toBe(outfit.id)
+  const bilingual = await loadWardrobeCatalog({
+    names: { kind: 'outfit', languages: ['zh', 'en'] }
+  })
+  expect(bilingual.byId.get(outfit.id)!.name.en).not.toBe(outfit.id)
+  expect(zh.byId.get(outfit.id)!.name.en).toBe(outfit.id)
+  const full = await loadWardrobeCatalog()
+  expect(full.entries.map((e) => [e.id, e.parts, e.familyRootId])).toEqual(
+    structure.entries.map((e) => [e.id, e.parts, e.familyRootId])
+  )
+  expect(parts).toHaveBeenCalledTimes(1)
+})
+
+it('retries a failed name view without rebuilding structure', async () => {
+  const resources = await import('../../src/utils/gongeo/catalogResources')
+  const original = resources.loadCatalogNames
+  const names = vi
+    .spyOn(resources, 'loadCatalogNames')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementation(original)
+  const items = vi.spyOn(resources.catalogResources, 'items')
+  const { loadWardrobeCatalog } = await import('../../src/utils/wardrobe/wardrobeCatalog')
+  const options = { names: { kind: 'item' as const, languages: ['zh' as const] } }
+  await expect(loadWardrobeCatalog(options)).rejects.toThrow('offline')
+  expect((await loadWardrobeCatalog(options)).entries.length).toBeGreaterThan(0)
+  expect(names).toHaveBeenCalledTimes(2)
+  expect(items).toHaveBeenCalledTimes(1)
+})

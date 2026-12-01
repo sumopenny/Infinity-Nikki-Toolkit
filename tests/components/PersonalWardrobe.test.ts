@@ -11,6 +11,7 @@ vi.mock('../../src/components/ArchiveCloudActions.vue', () => ({
   default: { template: '<span />' }
 }))
 import { clearAllBrowserData, runStoreRequest } from '../../src/utils/file-system/database'
+import { CATALOG_LOAD_TIMEOUT_MS } from '../../src/utils/resourceRecovery'
 import { messages } from '../../src/i18n'
 import { loadWardrobe } from '../../src/utils/wardrobe/wardrobeStorage'
 import * as storage from '../../src/utils/wardrobe/wardrobeStorage'
@@ -27,13 +28,15 @@ const choose = async (key: string, label: string | RegExp) => {
     return typeof label === 'string' ? value === label : label.test(value)
   })!
   await new DOMWrapper(option).trigger('click')
+  await flushPromises()
   return option.textContent?.trim() ?? ''
 }
 const buttonFilter = (key: string) =>
   document.querySelector<HTMLButtonElement>('#wardrobe-filter-' + key)!
 const openSuit = async (id = '1029402') => {
-  await wrapper.setProps({ searchQuery: id })
+  await setProps({ searchQuery: id })
   await wrapper.get('.wardrobe-card-open').trigger('click')
+  await flushPromises()
   return new DOMWrapper(document.querySelector<HTMLElement>('.wardrobe-dialog')!)
 }
 const reload = async () => {
@@ -41,6 +44,11 @@ const reload = async () => {
   await flushPromises()
 }
 
+// 名称按需加载后，属性切换需要等候异步视图完成再检查 DOM。
+const setProps = async (props: Parameters<VueWrapper['setProps']>[0]) => {
+  await wrapper.setProps(props)
+  await flushPromises()
+}
 let wrapper: VueWrapper
 const button = (label: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -79,7 +87,7 @@ beforeEach(async () => {
     expect(wrapper.find('.content-loaded-layer .wardrobe-grid').exists()).toBe(true)
   )
   await choose('ownership', '已拥有')
-  await wrapper.setProps({ searchQuery: '' })
+  await setProps({ searchQuery: '' })
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -121,7 +129,7 @@ describe('personal wardrobe interactions', () => {
     expect(wrapper.get('.wardrobe-mobile-summary strong').text()).not.toBe('—')
   })
   it('keeps the English name and expansion controls separate and opens details from the name', async () => {
-    await wrapper.setProps({ searchQuery: '10347', language: 'en' })
+    await setProps({ searchQuery: '10347', language: 'en' })
     await wrapper.get('input[role="switch"]').setValue(false)
     const heading = wrapper.get('.wardrobe-card-heading')
     expect(wrapper.get('.wardrobe-mobile-form-toggle').attributes('aria-label')).toBe(
@@ -144,7 +152,7 @@ describe('personal wardrobe interactions', () => {
   })
 
   it('centers the form popover on its card and only shifts it at viewport edges', async () => {
-    await wrapper.setProps({ searchQuery: '10347' })
+    await setProps({ searchQuery: '10347' })
     await wrapper.get('input[role="switch"]').setValue(false)
     const box = {
       left: 500,
@@ -176,7 +184,7 @@ describe('personal wardrobe interactions', () => {
   })
 
   it('merges matching forms without changing totals and keeps dialog/card selection in sync', async () => {
-    await wrapper.setProps({ searchQuery: '10347' })
+    await setProps({ searchQuery: '10347' })
     const originalCount = wrapper.findAll('.wardrobe-card').length
     expect(originalCount).toBeGreaterThan(1)
     const summary = wrapper.get('.wardrobe-summary').text()
@@ -374,7 +382,7 @@ describe('personal wardrobe interactions', () => {
     vi.useFakeTimers()
     try {
       const pending = (wrapper.vm as unknown as { reload: () => Promise<boolean> }).reload()
-      await vi.advanceTimersByTimeAsync(15000)
+      await vi.advanceTimersByTimeAsync(CATALOG_LOAD_TIMEOUT_MS)
       await pending
       expect(wrapper.text()).toContain('衣橱加载失败或超时')
       await reload()
@@ -441,7 +449,7 @@ describe('personal wardrobe interactions', () => {
     expect(wrapper.get('.wardrobe-mobile-filter-bar .collection-tag-select').text()).toContain(
       '限定卡池'
     )
-    await wrapper.setProps({ searchQuery: '1020100347' })
+    await setProps({ searchQuery: '1020100347' })
     document
       .querySelector<HTMLButtonElement>(
         '#wardrobe-mobile-category-target .wardrobe-mobile-category-switch'
@@ -468,7 +476,7 @@ describe('personal wardrobe interactions', () => {
   }, 15000)
 
   it('keeps every filter per tab and resets only the current tab', async () => {
-    await wrapper.setProps({ searchQuery: '花' })
+    await setProps({ searchQuery: '花' })
     await choose('rarity', '5 ★')
     await choose('variant', '焕新')
     const outfitVersion = await choose('version', /^2\.10\b/)
@@ -647,7 +655,7 @@ describe('personal wardrobe interactions', () => {
     const host = document.createElement('aside')
     host.id = 'wardrobe-test-sidebar'
     document.body.append(host)
-    await wrapper.setProps({
+    await setProps({
       sidebarTarget: '#wardrobe-test-sidebar',
       searchQuery: '如果爱上一朵花'
     })
@@ -658,11 +666,11 @@ describe('personal wardrobe interactions', () => {
     expect(
       wrapper.findAll('.wardrobe-card h3').every((node) => node.text().includes('如果爱上一朵花'))
     ).toBe(true)
-    await wrapper.setProps({ searchQuery: 'no-such-clothing-xyz' })
+    await setProps({ searchQuery: 'no-such-clothing-xyz' })
     expect(wrapper.find('.wardrobe-empty').exists()).toBe(true)
     await wrapper.find('.wardrobe-empty button').trigger('click')
     expect(wrapper.emitted('update-search')?.at(-1)).toEqual([''])
-    await wrapper.setProps({ searchQuery: '' })
+    await setProps({ searchQuery: '' })
     expect(wrapper.find('.content-loaded-layer .wardrobe-grid').exists()).toBe(true)
   })
   it('mounts mobile actions after the asynchronous wardrobe toolbar becomes available', async () => {
@@ -759,7 +767,7 @@ describe('personal wardrobe interactions', () => {
     expect(await loadWardrobe()).toEqual(saved)
     await dialog.get('header button').trigger('click')
     // 聚焦预览交互，避免部件默认全部时渲染整个图鉴。
-    await wrapper.setProps({ searchQuery: '1020100347' })
+    await setProps({ searchQuery: '1020100347' })
     button('部件').click()
     await flushPromises()
     expect(wrapper.get('.wardrobe-card-open').element.tagName).toBe('BUTTON')
@@ -895,7 +903,7 @@ describe('scheme A outfit detail', () => {
     pending[1].resolve({ id: 1034701, description: '当前形态描述' })
     await flushPromises()
     expect(second.get('.wardrobe-suit-description').text()).toContain('当前形态描述')
-    await wrapper.setProps({ language: 'en' })
+    await setProps({ language: 'en' })
     expect(second.get('.wardrobe-suit-description').text()).toContain('Loading outfit description')
     expect(pending[2].url).toContain('1034701?lang=en')
     pending[2].resolve({ id: 1034701, description: '<b>English description</b>' })
@@ -954,7 +962,7 @@ it('includes partially collected outfits in owned and partial but not unowned', 
     entries: { '1020100347': { owned: true, source: 'pearpal' } }
   }))
   await reload()
-  await wrapper.setProps({ searchQuery: '10347' })
+  await setProps({ searchQuery: '10347' })
   expect(
     wrapper.findAll('.wardrobe-card h3').some((n) => n.text().includes('如果爱上一朵花'))
   ).toBe(true)
@@ -1003,7 +1011,7 @@ it('separates unknown pieces from unowned and preserves positive ownership', asy
 })
 
 it('restores automatically changed ownership but preserves a manual choice', async () => {
-  await wrapper.setProps({ searchQuery: '1020100347' })
+  await setProps({ searchQuery: '1020100347' })
   button('部件').click()
   await flushPromises()
   await choose('ownership', '已拥有')
@@ -1039,7 +1047,7 @@ it('retries a failed catalog load without importing personal data', async () => 
 
 it('keeps browsing available before import and after clearing, and distinguishes an empty import', async () => {
   await choose('ownership', '全部')
-  await wrapper.setProps({ searchQuery: '10347' })
+  await setProps({ searchQuery: '10347' })
   await storage.updateWardrobe(() => storage.emptyWardrobe())
   const read = vi.spyOn(storage, 'loadWardrobe')
   const catalog = vi.spyOn(catalogModule, 'loadWardrobeCatalog')
@@ -1115,7 +1123,7 @@ it.each([false, true])(
 it('filters crown quality and shows only its crown in outfit cards and details', async () => {
   await choose('ownership', '全部')
   await choose('rarity', '星冕')
-  await wrapper.setProps({ searchQuery: '10529' })
+  await setProps({ searchQuery: '10529' })
   expect(wrapper.findAll('.wardrobe-card')).toHaveLength(5)
   expect(wrapper.findAll('.wardrobe-cover.is-crown-quality')).toHaveLength(5)
   expect(wrapper.findAll('.crown-outfit-name')).toHaveLength(5)
@@ -1139,14 +1147,14 @@ it('filters crown quality and shows only its crown in outfit cards and details',
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   await flushPromises()
   await choose('rarity', '全部')
-  await wrapper.setProps({ searchQuery: '致久候的你' })
+  await setProps({ searchQuery: '致久候的你' })
   expect(wrapper.findAll('.wardrobe-card').length).toBeGreaterThan(0)
   expect(wrapper.find('.wardrobe-cover.is-crown-quality').exists()).toBe(false)
   expect(wrapper.find('.crown-outfit-name').exists()).toBe(false)
   button('部件').click()
   await flushPromises()
   await choose('rarity', '星冕')
-  await wrapper.setProps({ searchQuery: '' })
+  await setProps({ searchQuery: '' })
   expect(wrapper.findAll('.wardrobe-card').length).toBeGreaterThan(0)
   expect(wrapper.findAll('.wardrobe-cover.is-crown-quality')).toHaveLength(
     wrapper.findAll('.wardrobe-card').length
@@ -1154,4 +1162,74 @@ it('filters crown quality and shows only its crown in outfit cards and details',
   expect(wrapper.findAll('.crown-outfit-name')).toHaveLength(
     wrapper.findAll('.wardrobe-card').length
   )
+})
+
+it('loads language names without rereading storage, ignores stale views and exposes retry', async () => {
+  const full = await catalogModule.loadWardrobeCatalog()
+  const read = vi.spyOn(storage, 'loadWardrobe')
+  let release!: (value: catalogModule.WardrobeCatalog) => void
+  const load = vi
+    .spyOn(catalogModule, 'loadWardrobeCatalog')
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve
+      })
+    )
+    .mockResolvedValue(full)
+  await setProps({ language: 'en' })
+  expect(wrapper.get('[aria-busy]').attributes('aria-busy')).toBe('true')
+  expect(read).not.toHaveBeenCalled()
+  await setProps({ language: 'zh' })
+  release({ entries: [], byId: new Map() })
+  await flushPromises()
+  expect(wrapper.findAll('.content-loaded-layer .wardrobe-card').length).toBeGreaterThan(0)
+  expect(load).toHaveBeenCalledWith({ names: { kind: 'outfit', languages: ['en'] } })
+  load.mockRejectedValueOnce(new Error('offline names'))
+  await setProps({ language: 'en' })
+  expect(wrapper.text()).toContain('Wardrobe loading failed or timed out')
+  load.mockResolvedValue(full)
+  await new DOMWrapper(button('Retry')).trigger('click')
+  await flushPromises()
+  await vi.waitFor(() =>
+    expect(wrapper.find('.content-loaded-layer .wardrobe-grid').exists()).toBe(true)
+  )
+})
+
+it('keeps cross-category names available when changing language inside outfit details', async () => {
+  const dialog = await openSuit('10347')
+  expect(dialog.exists()).toBe(true)
+  const load = vi.spyOn(catalogModule, 'loadWardrobeCatalog')
+  await setProps({ language: 'en' })
+  expect(load).not.toHaveBeenCalled()
+  const catalog = wrapper
+    .findComponent({ name: 'WardrobeOutfitDialog' })
+    .props('catalog') as catalogModule.WardrobeCatalog
+  const outfit = catalog.byId.get('10347')!
+  const item = catalog.byId.get(outfit.parts[0])!
+  expect(item.name.en).not.toBe(item.id)
+})
+
+it('opens pending details in the latest language even if language changes during loading', async () => {
+  const full = await catalogModule.loadWardrobeCatalog()
+  let resolveDetail!: (value: catalogModule.WardrobeCatalog) => void
+  const load = vi
+    .spyOn(catalogModule, 'loadWardrobeCatalog')
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveDetail = resolve
+      })
+    )
+    .mockResolvedValue(full)
+  await wrapper.get('.wardrobe-card-open').trigger('click')
+  await setProps({ language: 'en' })
+  resolveDetail(full)
+  await flushPromises()
+  const dialog = wrapper.findComponent({ name: 'WardrobeOutfitDialog' })
+  expect(dialog.props('detail')).not.toBeNull()
+  expect(dialog.props('language')).toBe('en')
+  expect(document.querySelector('.wardrobe-dialog')).not.toBeNull()
+  load.mockClear()
+  await setProps({ language: 'zh' })
+  expect(load).not.toHaveBeenCalled()
+  expect(dialog.props('language')).toBe('zh')
 })

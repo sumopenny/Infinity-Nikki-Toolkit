@@ -84,7 +84,9 @@ const cookieInput = ref(''),
   fileName = ref('')
 const importing = ref(false),
   confirming = ref(false),
-  error = ref('')
+  errorKey = ref<'pasteFailed' | 'fileRequired' | null>(null)
+// 持续显示的校验提示按当前语言求值，不保存已翻译的旧文案。
+const error = computed(() => (errorKey.value ? t.value[errorKey.value] : ''))
 const panel = ref<HTMLElement | null>(null)
 const preview = ref<DataPreview | null>(null)
 type ImportStage = 'source' | DataPreviewStage | 'preview'
@@ -155,7 +157,7 @@ function invalidate() {
   request.invalidate()
   importing.value = false
   preview.value = null
-  error.value = ''
+  errorKey.value = null
   progress.value = null
 }
 function reset() {
@@ -194,7 +196,7 @@ function changeCookie(value: string) {
     openid.value = parsed.id
     emit('notice', t.value.pasteSuccess, 'success')
   } catch {
-    error.value = t.value.pasteFailed
+    errorKey.value = 'pasteFailed'
   }
 }
 function changeMethod(value: typeof method.value) {
@@ -289,7 +291,9 @@ async function createPreview() {
       [t.value.roleId, roleid.value],
       [t.value.token, token.value],
       [t.value.openId, openid.value]
-    ].filter(([, value]) => !value.trim()).map(([label]) => label)
+    ]
+      .filter(([, value]) => !value.trim())
+      .map(([label]) => label)
     if (missing.length) {
       emit(
         'notice',
@@ -300,12 +304,12 @@ async function createPreview() {
     }
   }
   if (method.value === 'file' && !fileBytes) {
-    error.value = t.value.fileRequired
+    errorKey.value = 'fileRequired'
     return
   }
   const current = request.begin()
   importing.value = true
-  error.value = ''
+  errorKey.value = null
 
   preview.value = null
   const bytes = fileBytes
@@ -381,7 +385,7 @@ async function createPreview() {
 async function confirm() {
   if (!canConfirm.value || confirming.value || props.disabled) return
   confirming.value = true
-  error.value = ''
+  errorKey.value = null
   try {
     const data = JSON.parse(JSON.stringify(preview.value)) as DataPreview
     await track(() =>

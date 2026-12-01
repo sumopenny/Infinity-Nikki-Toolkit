@@ -679,7 +679,7 @@ describe('App lifecycle coordination', () => {
     expect(document.title).toBe('相册收藏 · 暖立方-无限暖暖工具集')
     await router.push('/')
     await flushPromises()
-    expect(document.title).toBe('暖立方-无限暖暖工具集')
+    expect(document.title).toBe('无限暖暖工具集｜相册、搭配码与共鸣衣橱 - 暖立方')
     await router.push('/album/favorites')
     await router.push('/camera')
     await flushPromises()

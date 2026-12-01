@@ -478,3 +478,25 @@ describe('makeup catalog', () => {
     wrapper.unmount()
   })
 })
+
+it('switches list and open detail names without reloading data or losing search', async () => {
+  const wrapper = mount(MakeupCatalog, {
+    props: { searchQuery: '10001001' },
+    global: { stubs: { teleport: true } }
+  })
+  try {
+    await flushPromises()
+    await wrapper.get('.makeup-card').trigger('click')
+    const count = resources.names.mock.calls.length
+    const rowCount = resources.rows.mock.calls.length
+    await wrapper.setProps({ language: 'en' })
+    expect(wrapper.get('.makeup-detail-dialog h2').text()).toBe('Dawn')
+    expect(wrapper.props('searchQuery')).toBe('10001001')
+    await wrapper.setProps({ language: 'zh' })
+    expect(wrapper.get('.makeup-detail-dialog h2').text()).toBe('绽响黎明前·妆')
+    expect(resources.names).toHaveBeenCalledTimes(count)
+    expect(resources.rows).toHaveBeenCalledTimes(rowCount)
+  } finally {
+    wrapper.unmount()
+  }
+})

@@ -179,34 +179,22 @@ export function useAppPreferences({ compactLayout, canPersist, onStatus }: AppPr
     if (canPersist()) writeLocalStorage(AUTO_PARSE_ACTIONS_STORAGE_KEY, String(value))
   })
 
-  /** 立即应用偏好，并使用更新后的语言显示完成提示。 */
-  function applyPreference(preference: 'language' | 'theme', mode?: ThemeMode) {
-    if (preference === 'language') {
-      language.value = language.value === 'zh' ? 'en' : 'zh'
-    } else {
-      themeMode.value = mode ?? (resolvedTheme.value === 'light' ? 'dark' : 'light')
-      if (canPersist()) writeLocalStorage(THEME_STORAGE_KEY, themeMode.value)
-    }
-
-    onStatus({
-      type: 'custom',
-      message:
-        preference === 'language'
-          ? locale.value.app.languageUpdated
-          : locale.value.app.themeUpdated[themeMode.value],
-      tone: 'success'
-    })
-  }
-
-  /** 切换中英文。参数：无。 */
+  /** 语言只有一个切换入口；lang 和持久化由上面的监听统一同步。 */
   function toggleLanguage() {
-    return applyPreference('language')
+    language.value = language.value === 'zh' ? 'en' : 'zh'
+    onStatus({ type: 'custom', message: locale.value.app.languageUpdated, tone: 'success' })
   }
 
   /** 应用指定主题偏好；省略参数时切换当前实际显示的亮暗主题。 */
   function toggleTheme(mode?: ThemeMode) {
     if (mode !== undefined && !isThemeMode(mode)) return
-    return applyPreference('theme', mode)
+    themeMode.value = mode ?? (resolvedTheme.value === 'light' ? 'dark' : 'light')
+    if (canPersist()) writeLocalStorage(THEME_STORAGE_KEY, themeMode.value)
+    onStatus({
+      type: 'custom',
+      message: locale.value.app.themeUpdated[themeMode.value],
+      tone: 'success'
+    })
   }
 
   function setSurfaceStyle(style: SurfaceStyle) {

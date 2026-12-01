@@ -82,7 +82,7 @@ export async function parseDataPreview(
   // 单独的共鸣清单不能证明完整衣橱；至少需要手账套装或直接服装字段。
   if (Array.isArray(raw.info_from_self?.suit_list) || Array.isArray(raw.info_from_gm?.clothes)) {
     await report('wardrobe')
-    const catalog = await loadWardrobeCatalog()
+    const catalog = await loadWardrobeCatalog({ names: 'none' })
     checkCurrent()
     result.wardrobe = parseWardrobePearpal(raw, catalog, options.regionScope).snapshot
   }

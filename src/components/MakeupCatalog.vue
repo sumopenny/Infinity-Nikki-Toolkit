@@ -3,14 +3,15 @@ import { reportError } from '../utils/errorReporting/errorReporter'
 import CatalogQuality from './CatalogQuality.vue'
 import { catalogQualityLabel } from '../utils/catalogQuality'
 import { vSegmentedIndicator } from '../utils/segmentedIndicator'
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
+import { useLatestRequest } from '../composables/useLatestRequest'
 import { useAfterArchiveMotion } from '../composables/useAfterArchiveMotion'
 import { ArrowLeftRight } from 'lucide-vue-next'
 import CatalogImage from './LoadingCatalogImage.vue'
 import ContentLoadingSurface from './ContentLoadingSurface.vue'
 import MakeupFilters from './MakeupFilters.vue'
 import MakeupDetailDialog from './MakeupDetailDialog.vue'
-import type { MakeupEntry, MakeupRelations, MakeupRelatedOutfit } from '../utils/makeupCatalog'
+import type { MakeupEntry } from '../utils/makeupCatalog'
 import { useCompactLayout } from '../composables/useCompactLayout'
 import {
   wardrobeGameVersionOptions,
@@ -18,7 +19,7 @@ import {
   matchesWardrobeGameVersion,
   matchesWardrobeSource
 } from '../utils/wardrobe/wardrobeFilters'
-import { loadMakeupCatalog } from '../utils/loadMakeupCatalog'
+import { loadMakeupCatalog, type MakeupCatalogData } from '../utils/loadMakeupCatalog'
 import { catalogImagePlaceholder } from '../utils/gongeo/catalogImage'
 import { vCardReveal } from '../utils/cardReveal'
 import { wardrobeVariantLabels } from '../utils/wardrobe/wardrobePresentation'
@@ -73,11 +74,13 @@ function resetFilters() {
   source.value = 'all'
 }
 const text = (zh: string, en: string) => (props.language === 'zh' ? zh : en)
-const entries = shallowRef<MakeupEntry[]>([])
-const parts = shallowRef<MakeupEntry[]>([])
+// 图鉴作为一个整体提交，语言切换直接读取已有双语名称。
+const catalog = shallowRef<MakeupCatalogData | null>(null)
+const entries = computed(() => catalog.value?.entries ?? [])
+const parts = computed(() => catalog.value?.parts ?? [])
 const selectedMakeup = shallowRef<MakeupEntry | null>(null)
-const relations = shallowRef(new Map<string, MakeupRelations>())
-const relatedOutfits = shallowRef<MakeupRelatedOutfit[]>([])
+const relations = computed(() => catalog.value?.relations ?? new Map())
+const relatedOutfits = computed(() => catalog.value?.relatedOutfits ?? [])
 // 版本按主版本、次版本比较，避免将 2.10 当作小数 2.1。
 function versionOrder(value: string | null) {
   if (value === null) return -1
@@ -103,29 +106,23 @@ const categoryOptions = computed(() => [
   { value: '5', label: text('唇妆', 'Lips') }
 ])
 const unit = computed(() => (tab.value === 'full' ? text('款', 'looks') : text('件', 'pieces')))
-const loading = ref(true)
-const failed = ref(false)
-let disposed = false
-onBeforeUnmount(() => {
-  disposed = true
-})
+const state = ref<'loading' | 'ready' | 'error'>('loading')
+const loading = computed(() => state.value === 'loading')
+const failed = computed(() => state.value === 'error')
+const loadRequest = useLatestRequest()
 async function load() {
-  loading.value = true
-  failed.value = false
+  const request = loadRequest.begin()
+  state.value = 'loading'
   try {
     const data = await loadMakeupCatalog()
-    if (disposed) return
-    entries.value = data.entries
-    parts.value = data.parts
-    relations.value = data.relations
-    relatedOutfits.value = data.relatedOutfits
+    if (!request.isCurrent()) return
+    catalog.value = data
+    state.value = 'ready'
   } catch (error) {
-    if (!disposed) {
+    if (request.isCurrent()) {
+      state.value = 'error'
       reportError(error, { module: 'makeup', action: 'load-catalog' })
-      failed.value = true
     }
-  } finally {
-    if (!disposed) loading.value = false
   }
 }
 useAfterArchiveMotion(load)

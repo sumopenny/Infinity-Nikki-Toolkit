@@ -38,23 +38,26 @@ afterEach(() => {
 const submit = () =>
   document.querySelector<HTMLButtonElement>('.resonance-import-footer .primary-button')!
 
-it.each(['zh', 'en'] as const)('warns about empty credentials before starting an import (%s)', async (language) => {
-  await wrapper.setProps({ language })
-  const dialog = wrapper.getComponent({ name: 'ResonanceImportDialog' })
-  dialog.vm.$emit('update:roleid', '123456789')
-  dialog.vm.$emit('update:token', '   ')
-  dialog.vm.$emit('update:openid', '')
-  await flushPromises()
-  const fetchSnapshot = vi.spyOn(resonanceImport, 'fetchPearpalSnapshot')
-  submit().click()
-  await flushPromises()
-  expect(wrapper.emitted('notice')?.at(-1)).toEqual([
-    language === 'zh' ? 'Momo Token、Momo ID不能为空。' : 'Please fill in: Momo Token, Momo ID.',
-    'warning'
-  ])
-  expect(fetchSnapshot).not.toHaveBeenCalled()
-  expect(document.querySelector('.data-import-progress')).toBeNull()
-})
+it.each(['zh', 'en'] as const)(
+  'warns about empty credentials before starting an import (%s)',
+  async (language) => {
+    await wrapper.setProps({ language })
+    const dialog = wrapper.getComponent({ name: 'ResonanceImportDialog' })
+    dialog.vm.$emit('update:roleid', '123456789')
+    dialog.vm.$emit('update:token', '   ')
+    dialog.vm.$emit('update:openid', '')
+    await flushPromises()
+    const fetchSnapshot = vi.spyOn(resonanceImport, 'fetchPearpalSnapshot')
+    submit().click()
+    await flushPromises()
+    expect(wrapper.emitted('notice')?.at(-1)).toEqual([
+      language === 'zh' ? 'Momo Token、Momo ID不能为空。' : 'Please fill in: Momo Token, Momo ID.',
+      'warning'
+    ])
+    expect(fetchSnapshot).not.toHaveBeenCalled()
+    expect(document.querySelector('.data-import-progress')).toBeNull()
+  }
+)
 async function preview(raw: unknown) {
   document
     .querySelectorAll<HTMLButtonElement>('.resonance-choice-row:first-child button')[1]!
@@ -531,4 +534,20 @@ it('uses the generic import message instead of blaming a valid file when catalog
     expect(wrapper.emitted('notice')?.at(-1)).toEqual(['导入失败，请重试。', 'error'])
   )
   expect(wrapper.emitted('imported')).toBeUndefined()
+})
+
+it('translates a visible credential validation error without clearing the input or fetching', async () => {
+  const input = document.querySelector<HTMLTextAreaElement>('.resonance-paste textarea')!
+  input.value = 'invalid credentials'
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await flushPromises()
+  const zh = document.querySelector('.data-import-error')!.textContent
+  const fetchSnapshot = vi.spyOn(resonanceImport, 'fetchPearpalSnapshot')
+  await wrapper.setProps({ language: 'en' })
+  const en = document.querySelector('.data-import-error')!.textContent
+  expect(en).not.toBe(zh)
+  expect(input.value).toBe('invalid credentials')
+  await wrapper.setProps({ language: 'zh' })
+  expect(document.querySelector('.data-import-error')!.textContent).toBe(zh)
+  expect(fetchSnapshot).not.toHaveBeenCalled()
 })
