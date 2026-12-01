@@ -21,3 +21,46 @@ it.each(['/api/like', '/page', '/assets/app.js'])(
     }
   }
 )
+
+it.each(['/backup', '/album/favorites', '/album/trash/'])(
+  'marks private HTML responses without changing status or content at %s',
+  async (path) => {
+    const response = await onRequest({
+      request: new Request('https://example.test' + path),
+      next: async () =>
+        new Response('<html>existing app</html>', {
+          headers: { 'content-type': 'text/html', 'x-existing': 'retained' }
+        })
+    })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, follow')
+    expect(response.headers.get('x-existing')).toBe('retained')
+    expect(await response.text()).toBe('<html>existing app</html>')
+  }
+)
+it('preserves the original deep-link fallback while marking private responses', async () => {
+  const next = vi.fn(async (request?: Request | string) =>
+    request ? new Response('existing shell') : new Response('missing', { status: 404 })
+  )
+  const response = await onRequest({
+    request: new Request('https://example.test/backup?from=test'),
+    next
+  })
+  expect(next).toHaveBeenCalledTimes(2)
+  const fallback = next.mock.calls[1]![0] as Request
+  expect(fallback.url).toBe('https://example.test/?from=test')
+  expect(response.status).toBe(200)
+  expect(response.headers.get('X-Robots-Tag')).toBe('noindex, follow')
+  expect(await response.text()).toBe('existing shell')
+})
+it.each(['/', '/outfits', '/api/like'])(
+  'does not change indexing for other responses at %s',
+  async (path) => {
+    const response = await onRequest({
+      request: new Request('https://example.test' + path),
+      next: async () => new Response('unchanged')
+    })
+    expect(response.headers.get('X-Robots-Tag')).toBeNull()
+    expect(await response.text()).toBe('unchanged')
+  }
+)

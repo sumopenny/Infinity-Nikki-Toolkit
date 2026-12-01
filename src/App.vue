@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { viewPaths } from './router'
+import { HOME_TITLE, updatePageMetadata } from './utils/pageMetadata'
 const router = useRouter()
 
 const DataBackup = lazyFeature(
@@ -524,13 +525,15 @@ watch(
       ? mobileText('找不到页面', 'Page not found')
       : titles[activeView.value]
     const siteTitle = mobileText('暖立方-无限暖暖工具集', 'NikkiCube-Infinity Nikki Toolkit')
-    return activeView.value === 'landing' && !routeNotFound.value
-      ? siteTitle
-      : `${title} · ${siteTitle}`
+    const tabTitle =
+      activeView.value === 'landing' && !routeNotFound.value
+        ? language.value === 'zh'
+          ? HOME_TITLE
+          : siteTitle
+        : `${title} · ${siteTitle}`
+    return [router.currentRoute.value.path, language.value, tabTitle] as const
   },
-  (title) => {
-    document.title = title
-  },
+  ([path, language, title]) => updatePageMetadata(path, language, title),
   { immediate: true }
 )
 const cameraFavoritesRef = ref<InstanceType<typeof CameraFavorites> | null>(null)

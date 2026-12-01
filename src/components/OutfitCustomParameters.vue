@@ -6,7 +6,7 @@ defineProps<{ customization: OutfitCustomization; language: Language }>()
 
 const labels = {
   zh: {
-    title: '自定义参数',
+    title: '自定义参数（以游戏内为准）',
     region: '区域',
     pattern: '版型',
     hidden: '隐藏此区域',
@@ -24,7 +24,7 @@ const labels = {
     unavailable: '暂无可用数值'
   },
   en: {
-    title: 'Custom parameters',
+    title: 'Custom parameters (refer to in-game values)',
     region: 'Region',
     pattern: 'Pattern',
     hidden: 'Hide region',

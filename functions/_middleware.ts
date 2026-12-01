@@ -1,4 +1,5 @@
 import { failure } from './_lib/http'
+import { isPrivateSearchPath } from '../src/config/search'
 
 interface Context {
   request: Request
@@ -19,7 +20,19 @@ export async function onRequest({ request, next }: Context): Promise<Response> {
     }
     if (!['GET', 'HEAD'].includes(request.method))
       return failure(405, 'method_not_allowed', 'GET, HEAD')
-    const response = await next()
+    // 保留页面响应与原路由，仅给私人工具入口补充 HTTP 收录指令。
+    const pageResponse = async (input?: Request): Promise<Response> => {
+      const response = await next(input)
+      if (!isPrivateSearchPath(pathname) || response.status !== 200) return response
+      const headers = new Headers(response.headers)
+      headers.set('X-Robots-Tag', 'noindex, follow')
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      })
+    }
+    const response = await pageResponse()
     if (response.status !== 404) return response
     if (/^\/(assets|scripts|licenses)(\/|$)/.test(pathname) || /\.[^/]+\/?$/.test(pathname)) {
       const headers = new Headers({
@@ -32,7 +45,7 @@ export async function onRequest({ request, next }: Context): Promise<Response> {
     const url = new URL(request.url)
     // Pages 会把 /index.html 规范化重定向到 /；直接取根路径才能保持深链 URL。
     url.pathname = '/'
-    return await next(new Request(url, request))
+    return await pageResponse(new Request(url, request))
   } catch {
     console.error('pages-request-failed')
     return failure(500, 'SERVER_ERROR')

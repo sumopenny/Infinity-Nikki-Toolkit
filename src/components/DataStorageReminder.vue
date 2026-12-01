@@ -53,6 +53,12 @@ watch(
                 )
               }}</strong>
             </p>
+            <p>{{
+              t(
+                '手机端通过浏览器安装为桌面应用后（如 iOS Safari 的“添加到主屏幕”），桌面应用与浏览器直接访问网址时的数据可能不互通。删除桌面应用前，请先导出备份，以免丢失数据。',
+                'On mobile devices, an app installed through the browser (such as via Add to Home Screen in Safari on iOS) may store data separately from the website opened directly in the browser. Export a backup before deleting the installed app to avoid losing data.'
+              )
+            }}</p>
             <template v-if="canAutoBackup">
               <p>
                 <strong class="data-storage-reminder-warning">{{

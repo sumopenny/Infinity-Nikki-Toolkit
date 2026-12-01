@@ -133,6 +133,9 @@ defineExpose({ open, installed })
                 :inert="expandedMobile === mobile ? undefined : true"
               >
                 <div>
+                  <p v-if="mobile" class="install-file-warning">{{ language === 'zh'
+                    ? '手机桌面应用（如 iOS Safari 的“添加到主屏幕”）与浏览器网页的数据可能不互通，删除桌面应用前请先备份。'
+                    : 'Mobile apps added to the home screen (such as via Add to Home Screen in Safari on iOS) may store data separately from the browser website. Back up your data before deleting the installed app.' }}</p>
                   <p v-if="mobile" class="install-file-warning">{{ language === 'zh' ? '部分手机浏览器安装后可能无法选择、读取或保存文件。如果遇到这种情况，请返回网页版使用' : 'Some mobile browsers may be unable to select, read, or save files after installation. If this happens, return to the web version.' }}</p>
                   <dl>
                   <template v-for="guide in guides.filter(item => item.mobile === mobile)" :key="guide.en">
@@ -145,8 +148,8 @@ defineExpose({ open, installed })
             </div>
           </section>
           <p class="desktop-install-note">{{ language === 'zh'
-            ? '从桌面打开暖立方时请保持联网，离线时可能无法进入首页。安装版与浏览器版的本地数据可能不共享，已有数据请先备份或同步。'
-            : 'Go online when opening the app from your home screen or desktop. The home page may be unavailable offline. Installed and browser storage can differ, so back up or sync your data first.' }}</p>
+            ? '从桌面打开暖立方时请保持联网，离线时可能无法进入首页。'
+            : 'Go online when opening the app from your home screen or desktop. The home page may be unavailable offline.' }}</p>
         </div>
         <footer class="confirm-dialog-actions">
           <button type="button" class="confirm-dialog-button ghost dialog-action-control" @click="close">{{ language === 'zh' ? '稍后再说' : 'Later' }}</button>

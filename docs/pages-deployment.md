@@ -54,3 +54,11 @@ Pages 没有 Workers scheduled 入口。`.github/workflows/error-retention.yml` 
 本仓库不再部署独立 Worker。确认 Pages 正常后，在控制台停用旧 Worker 的 Git 自动构建、Cron 和旧域名路由，避免重复清理或旧构建失败；是否删除旧线上服务由维护者决定。代码变更不会自动删除已存在的 Cloudflare 服务。
 
 保留 Pages 上一成功部署以便回滚。代码回滚不回滚共享 D1 数据。本地验证不能替代线上绑定、Secret、Git 自动部署和首次定时任务执行的确认。
+
+## 搜索发现与收录规则
+
+构建插件 `scripts/search-discovery.ts` 从 `src/config/search.ts` 生成 `robots.txt`、`sitemap.xml`，并向现有入口 head 添加应用级 JSON-LD。只列出现有公开功能路径，不生成模块 HTML、不包含用户数据。结构化数据不包含评分或官方身份声明，已有必应验证标签保留。
+
+`/backup`、`/album/favorites`、`/album/trash` 不加入 sitemap。Pages middleware 仅为这些页面的成功响应补充 `X-Robots-Tag: noindex, follow`，保留原响应正文、状态和深链回退；前端导航同步设置或移除对应 robots meta。robots.txt 不禁止抓取这些地址，以便爬虫读取 noindex。noindex 不是数据访问权限。
+
+上线后可向站长平台提交 `/sitemap.xml`。本地构建不代表已提交站点地图，也不保证搜索引擎立即收录。
