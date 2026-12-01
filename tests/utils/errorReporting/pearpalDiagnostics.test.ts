@@ -52,10 +52,36 @@ async function captureFailure(responses: Response[], region: 'cn' | 'asia' = 'cn
   return { event: events[0], failure, fetchMock }
 }
 describe('Pearpal failures reach the reporter with precise, safe context', () => {
+  it.each([false, true])(
+    'keeps missing-role UI errors but does not upload them (wrapped=%s)',
+    async (wrapped) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ code: 0 }, { headers }))
+      )
+      let failure: unknown
+      try {
+        await fetchPearpalSnapshot(credentials)
+      } catch (error) {
+        failure = error
+      }
+      expect(failure).toBeInstanceOf(Error)
+      expect((failure as Error).message).toBe(PEARPAL_AUTH_FAILED)
+      const { instance, events } = reporter()
+      expect(
+        instance.report(wrapped ? new Error('Import failed', { cause: failure }) : failure, {
+          module: 'data-import',
+          action: 'preview'
+        })
+      ).toBeNull()
+      await instance.flush()
+      expect(events).toEqual([])
+      expect(instance.snapshot().lastCapture?.reason).toBe('expected-error')
+    }
+  )
   it.each([
     [{ code: 1801 }, 'PEARPAL_SESSION_EXPIRED'],
     [{ code: 999 }, 'PEARPAL_RESPONSE_CODE_INVALID'],
-    [{ code: 0 }, 'PEARPAL_ROLE_MISSING'],
     [{ code: 0, data: { role: {} } }, 'PEARPAL_UID_MISSING'],
     [null, 'PEARPAL_RESPONSE_INVALID'],
     [[], 'PEARPAL_RESPONSE_INVALID'],

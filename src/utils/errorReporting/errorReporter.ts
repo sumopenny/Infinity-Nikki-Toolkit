@@ -231,7 +231,8 @@ export function createErrorReporter(options: ReporterOptions) {
       const annotation = diagnosticMetadata(error)
       if (
         isExpectedError(error, annotation.stage ?? metadata.stage) ||
-        (metadata.code && isExpectedError(metadata.code))
+        (metadata.code && isExpectedError(metadata.code)) ||
+        (annotation.code && isExpectedError(annotation.code))
       ) {
         counts.filtered++
         return skip('expected-error')

@@ -308,13 +308,13 @@ export async function recoverAlbumNotes(
     throw error
   }
 }
-/** 在共享写锁内迁移备注，再删除源文件；失败恢复元数据，恢复失败则要求调用方保留目标副本。 */
+/** 在共享写锁内迁移备注，再提交文件移动或源文件删除；失败恢复元数据，恢复失败则保留目标。 */
 export async function transferPhotoNote(
   directory: FileSystemDirectoryHandle,
   from: string | string[],
   to: string | null,
   fallback: string,
-  removeSource: () => Promise<void>,
+  commitFileOperation: () => Promise<void>,
   fallbackFavorite?: boolean
 ): Promise<string> {
   const transfer = async () => {
@@ -340,7 +340,7 @@ export async function transferPhotoNote(
     let committed: string | undefined
     try {
       if (changed) committed = await writeMetadata(directory, next, baseline.main.text)
-      await removeSource()
+      await commitFileOperation()
     } catch (error) {
       if (committed !== undefined) {
         try {

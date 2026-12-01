@@ -13,6 +13,7 @@ interface FileSystemHandle {
 
 interface FileSystemFileHandle extends FileSystemHandle {
   readonly kind: 'file'
+  move?: (destination: FileSystemDirectoryHandle, name?: string) => Promise<void>
   getFile: () => Promise<File>
   createWritable: () => Promise<FileSystemWritableFileStream>
 }

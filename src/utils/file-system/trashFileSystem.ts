@@ -183,41 +183,59 @@ async function moveToTrash(
       let stage = 'read-source'
       try {
         const sourceFile = await photo.fileHandle.getFile()
-        const sourceHash = await sha256Hex(await sourceFile.arrayBuffer())
-        stage = 'create-trash-file'
-        const targetHandle = await trashDirectoryHandle.getFileHandle(trashName, { create: true })
-        let note = photo.note ?? ''
-        try {
-          stage = 'copy-to-trash'
-          await copyFileToHandle(sourceFile, targetHandle)
-          stage = 'transfer-note'
-          note = await transferPhotoNote(
+        const transfer = (commit: () => Promise<void>) =>
+          transferPhotoNote(
             albumDirectoryHandle,
             photo.name,
             `trash/${trashName}`,
             '',
-            async () => {
-              stage = 'verify-source'
-              const currentHandle = await photo.directoryHandle.getFileHandle(photo.name)
-              const current = await currentHandle.getFile()
-              if (
-                (currentHandle.isSameEntry &&
-                  !(await currentHandle.isSameEntry(photo.fileHandle))) ||
-                current.size !== sourceFile.size ||
-                current.lastModified !== sourceFile.lastModified ||
-                (await sha256Hex(await current.arrayBuffer())) !== sourceHash
-              )
-                throw new Error('Photo changed while moving to trash')
-              stage = 'remove-source'
-              return photo.directoryHandle.removeEntry(photo.name)
-            },
+            commit,
             wasFavorite
           )
-        } catch (error) {
-          if (!(error && typeof error === 'object' && 'preserveTarget' in error))
-            await rollbackFile(trashDirectoryHandle, trashName)
-          throw error
-        }
+        const { targetHandle, note } = await movePhotoFile(
+          photo.fileHandle,
+          photo.directoryHandle,
+          photo.name,
+          trashDirectoryHandle,
+          trashName,
+          transfer,
+          (next) => {
+            stage = next
+          },
+          async () => {
+            const sourceHash = await sha256Hex(await sourceFile.arrayBuffer())
+            stage = 'create-trash-file'
+            const targetHandle = await trashDirectoryHandle.getFileHandle(trashName, {
+              create: true
+            })
+            let note = ''
+            try {
+              stage = 'copy-to-trash'
+              await copyFileToHandle(sourceFile, targetHandle)
+              stage = 'transfer-note'
+              note = await transfer(async () => {
+                stage = 'verify-source'
+                const currentHandle = await photo.directoryHandle.getFileHandle(photo.name)
+                const current = await currentHandle.getFile()
+                if (
+                  (currentHandle.isSameEntry &&
+                    !(await currentHandle.isSameEntry(photo.fileHandle))) ||
+                  current.size !== sourceFile.size ||
+                  current.lastModified !== sourceFile.lastModified ||
+                  (await sha256Hex(await current.arrayBuffer())) !== sourceHash
+                )
+                  throw new Error('Photo changed while moving to trash')
+                stage = 'remove-source'
+                return photo.directoryHandle.removeEntry(photo.name)
+              })
+            } catch (error) {
+              if (!(error && typeof error === 'object' && 'preserveTarget' in error))
+                await rollbackFile(trashDirectoryHandle, trashName)
+              throw error
+            }
+            return { targetHandle, note }
+          }
+        )
         releasePhotoUrl(photo)
         return {
           source: photo,
@@ -335,40 +353,58 @@ async function restorePhotos(
         )
         stage = 'read-source'
         const sourceFile = await photo.fileHandle.getFile()
-        stage = 'create-target'
-        const targetHandle = await albumDirectoryHandle.getFileHandle(restoreName, { create: true })
-        // Refuse a file created by another writer since name allocation.
-        const destination = await targetHandle.getFile()
-        if (destination.size !== 0) throw new Error('Restore destination changed')
-        let note = photo.note ?? ''
-        try {
-          await copyFileToHandle(sourceFile, targetHandle)
-          stage = 'transfer-metadata-and-remove-source'
-          const noteKey =
-            restoreName !== photo.originalName && photo.noteKey === photo.originalName
-              ? `trash/${photo.trashName}`
-              : (photo.noteKey ??
-                (restoreName === photo.originalName
-                  ? photo.originalName
-                  : `trash/${photo.trashName}`))
-          note = await transferPhotoNote(
+        const noteKey =
+          restoreName !== photo.originalName && photo.noteKey === photo.originalName
+            ? `trash/${photo.trashName}`
+            : (photo.noteKey ??
+              (restoreName === photo.originalName
+                ? photo.originalName
+                : `trash/${photo.trashName}`))
+        const transfer = (commit: () => Promise<void>) =>
+          transferPhotoNote(
             albumDirectoryHandle,
             noteKey,
             restoreName,
-            note,
-            () => photo.directoryHandle.removeEntry(photo.trashName),
+            photo.note ?? '',
+            commit,
             photo.wasFavorite
           )
-        } catch (error) {
-          if (!(error && typeof error === 'object' && 'preserveTarget' in error))
-            await rollbackRestorePlaceholder(
-              albumDirectoryHandle,
-              restoreName,
-              targetHandle,
-              destination
-            )
-          throw error
-        }
+        const { targetHandle, note } = await movePhotoFile(
+          photo.fileHandle,
+          photo.directoryHandle,
+          photo.trashName,
+          albumDirectoryHandle,
+          restoreName,
+          transfer,
+          (next) => {
+            stage = next
+          },
+          async () => {
+            stage = 'create-target'
+            const targetHandle = await albumDirectoryHandle.getFileHandle(restoreName, {
+              create: true
+            })
+            // Refuse a file created by another writer since name allocation.
+            const destination = await targetHandle.getFile()
+            if (destination.size !== 0) throw new Error('Restore destination changed')
+            let note = photo.note ?? ''
+            try {
+              await copyFileToHandle(sourceFile, targetHandle)
+              stage = 'transfer-metadata-and-remove-source'
+              note = await transfer(() => photo.directoryHandle.removeEntry(photo.trashName))
+            } catch (error) {
+              if (!(error && typeof error === 'object' && 'preserveTarget' in error))
+                await rollbackRestorePlaceholder(
+                  albumDirectoryHandle,
+                  restoreName,
+                  targetHandle,
+                  destination
+                )
+              throw error
+            }
+            return { targetHandle, note }
+          }
+        )
 
         const parsed = parsePhotoDate(restoreName) ??
           datePartsFromTimestamp(sourceFile.lastModified) ?? {
@@ -525,6 +561,59 @@ function parseTrashFileName(
   const deletedAt = Number(match[1])
   if (!Number.isFinite(deletedAt) || !match[3] || /[\\/]/.test(match[3])) return null
   return { originalName: match[3], deletedAt, wasFavorite: match[2] === '1' }
+}
+
+/**
+ * 共用直接移动路径；备注先提交，移动是事务最后一步，失败由备注事务回滚。
+ * 不创建探测文件、不预建目标，不把权限/占用等异常误判成“不支持”。
+ * 回退前确认源句柄仍对应原路径且目标不存在，避免重复复制不确定的移动结果。
+ */
+async function movePhotoFile(
+  source: FileSystemFileHandle,
+  sourceDirectory: FileSystemDirectoryHandle,
+  sourceName: string,
+  destination: FileSystemDirectoryHandle,
+  destinationName: string,
+  transfer: (commit: () => Promise<void>) => Promise<string>,
+  setStage: (stage: string) => void,
+  copy: () => Promise<{ targetHandle: FileSystemFileHandle; note: string }>
+): Promise<{ targetHandle: FileSystemFileHandle; note: string }> {
+  if (typeof source.move !== 'function') return copy()
+
+  const checkPaths = async () => {
+    const current = await sourceDirectory.getFileHandle(sourceName)
+    if (!(await current.isSameEntry(source))) throw new Error('Move source changed')
+    try {
+      await destination.getFileHandle(destinationName)
+    } catch (error) {
+      if (isMissingDirectoryError(error)) return
+      throw error
+    }
+    throw new Error('Move destination already exists')
+  }
+  let unsupported: unknown
+  try {
+    setStage('transfer-note')
+    const note = await transfer(async () => {
+      setStage('verify-move-paths')
+      await checkPaths()
+      setStage('move-file')
+      try {
+        await source.move!(destination, destinationName)
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'NotSupportedError') unsupported = error
+        throw error
+      }
+    })
+    // move 更新原句柄的位置；成功后不再执行可能失败的读回或删除。
+    return { targetHandle: source, note }
+  } catch (error) {
+    // 必须是 move 本身明确不支持且备注已成功回滚，才允许回退。
+    if (unsupported === undefined || error !== unsupported) throw error
+    setStage('verify-move-fallback')
+    await checkPaths()
+    return copy()
+  }
 }
 
 /**

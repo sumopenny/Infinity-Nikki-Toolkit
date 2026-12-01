@@ -143,6 +143,8 @@ export function serializeError(error: unknown): ErrorDetail {
 const expected = new Set([
   'cancelled',
   'MISSING_CREDENTIALS',
+  // 角色凭据验证失败保留界面提示，不进入错误数据库。
+  'PEARPAL_ROLE_MISSING',
   'EMPTY_CLOUD',
   'EMPTY_LOCAL',
   'LOCAL_CHANGED',
@@ -268,7 +270,8 @@ export function validatedPageOrigin(value: unknown): string | undefined {
       parsed.pathname !== '/' ||
       parsed.search ||
       parsed.hash
-    ) throw new Error('INVALID_REPORT')
+    )
+      throw new Error('INVALID_REPORT')
     return parsed.origin
   } catch {
     throw new Error('INVALID_REPORT')

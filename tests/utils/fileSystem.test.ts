@@ -57,12 +57,16 @@ class MemoryFileHandle {
   readonly kind = 'file' as const
 
   constructor(
-    public readonly name: string,
+    public name: string,
     private contents: Blob = new Blob(['photo'], { type: 'image/jpeg' }),
     private readonly failRead = false,
     public readonly lastModified = 1,
     private readonly writeTracker?: { active: number; peak: number }
   ) {}
+
+  async isSameEntry(other: FileSystemHandle) {
+    return other === (this as unknown as FileSystemHandle)
+  }
 
   async getFile(): Promise<File> {
     if (this.failRead) throw new DOMException('Read failed', 'NotReadableError')
@@ -1118,4 +1122,199 @@ it('preserves changed source bytes and rolls back notes when a trash copy become
   expect(await (await originalRead()).text()).toBe('newer')
   expect((await readAlbumMetadata(photo.directoryHandle)).photos[photo.name].note).toBe('keep')
   expect(album.directories.get('trash')!.files.size).toBe(0)
+})
+
+// 模拟原生 move：同一文件句柄更新位置，移动不经过写入流，也不单独 removeEntry。
+function enableNativeMove(file: FileSystemFileHandle, directory: MemoryDirectoryHandle) {
+  const entry = file as unknown as MemoryFileHandle
+  let parent = directory
+  const move = vi.fn(async (destination: FileSystemDirectoryHandle, name = entry.name) => {
+    const target = destination as unknown as MemoryDirectoryHandle
+    if (parent.files.get(entry.name) !== entry) throw new DOMException('Missing', 'NotFoundError')
+    parent.files.delete(entry.name)
+    target.files.set(name, entry)
+    entry.name = name
+    parent = target
+  })
+  file.move = move
+  return move
+}
+
+describe('native trash moves', () => {
+  it('moves and restores the same file without copying, preserving notes, favorites and conflicts', async () => {
+    const album = new MemoryDirectoryHandle('album')
+    const photo = createPhoto(album, '2026_06_26_11_22_00.jpeg')
+    await savePhotoNote(photo.directoryHandle, photo.name, 'keep')
+    const move = enableNativeMove(photo.fileHandle, album)
+    const write = vi.spyOn(MemoryFileHandle.prototype, 'createWritable')
+    const moved = await movePhotosToRecentlyDeleted([photo], new Set([photo.id]))
+    expect(moved.succeeded).toEqual([photo])
+    expect(moved.movedPhotos[0].fileHandle).toBe(photo.fileHandle)
+    expect(album.files.has(photo.name)).toBe(false)
+    expect((await listRecentlyDeleted(photo.directoryHandle))[0]).toMatchObject({
+      note: 'keep',
+      wasFavorite: true
+    })
+    album.files.set(photo.name, new MemoryFileHandle(photo.name, new Blob(['external'])))
+    const restored = await restoreRecentlyDeletedPhotos(moved.movedPhotos, photo.directoryHandle)
+    expect(restored.succeeded).toHaveLength(1)
+    expect(restored.restoredPhotos[0]).toMatchObject({
+      name: '2026_06_26_11_22_00_restored_1.jpeg',
+      note: 'keep',
+      favorite: true
+    })
+    expect(
+      await (
+        await (await photo.directoryHandle.getFileHandle(restored.restoredPhotos[0].name)).getFile()
+      ).text()
+    ).toBe('photo')
+    expect(await (await album.files.get(photo.name)!.getFile()).text()).toBe('external')
+    expect(move).toHaveBeenCalledTimes(2)
+    expect(
+      write.mock.contexts.every((file) =>
+        (file as unknown as MemoryFileHandle).name.endsWith('.json')
+      )
+    ).toBe(true)
+    expect(album.directories.get('trash')!.files.size).toBe(0)
+  })
+
+  it('falls back only for explicit native NotSupportedError, in both directions', async () => {
+    const album = new MemoryDirectoryHandle('album')
+    const photo = createPhoto(album, '2026_06_26_11_22_00.jpeg')
+    await savePhotoNote(photo.directoryHandle, photo.name, 'keep')
+    const move = enableNativeMove(photo.fileHandle, album).mockRejectedValue(
+      new DOMException('unsupported', 'NotSupportedError')
+    )
+    const moved = await movePhotosToRecentlyDeleted([photo], new Set([photo.id]))
+    expect(move).toHaveBeenCalledTimes(1)
+    expect(moved.succeeded).toHaveLength(1)
+    expect(moved.movedPhotos[0].fileHandle).not.toBe(photo.fileHandle)
+    const restore = enableNativeMove(
+      moved.movedPhotos[0].fileHandle,
+      album.directories.get('trash')!
+    ).mockRejectedValue(new DOMException('unsupported', 'NotSupportedError'))
+    const restored = await restoreRecentlyDeletedPhotos(moved.movedPhotos, photo.directoryHandle)
+    expect(restore).toHaveBeenCalledTimes(1)
+    expect(restored.succeeded).toHaveLength(1)
+    expect(restored.restoredPhotos[0]).toMatchObject({ note: 'keep', favorite: true })
+    expect(
+      await (
+        await (await photo.directoryHandle.getFileHandle(restored.restoredPhotos[0].name)).getFile()
+      ).text()
+    ).toBe('photo')
+  })
+
+  it.each([
+    'NotAllowedError',
+    'NoModificationAllowedError',
+    'QuotaExceededError',
+    'InvalidModificationError',
+    'AbortError'
+  ])('does not copy on %s and restores metadata in both directions', async (name) => {
+    const album = new MemoryDirectoryHandle('album')
+    const photo = createPhoto(album, '2026_06_26_11_22_00.jpeg')
+    await savePhotoNote(photo.directoryHandle, photo.name, 'keep')
+    const move = enableNativeMove(photo.fileHandle, album)
+    const originalMove = move.getMockImplementation()!
+    move.mockRejectedValueOnce(new DOMException('failure', name))
+    const failed = await movePhotosToRecentlyDeleted([photo], new Set())
+    expect(failed.failedNames).toEqual([photo.name])
+    expect(album.files.has(photo.name)).toBe(true)
+    expect(album.directories.get('trash')!.files.size).toBe(0)
+    expect((await readAlbumMetadata(photo.directoryHandle)).photos).toEqual({
+      [photo.name]: { note: 'keep' }
+    })
+    move.mockImplementation(originalMove)
+    const moved = await movePhotosToRecentlyDeleted([photo], new Set())
+    move.mockRejectedValueOnce(new DOMException('failure', name))
+    const restored = await restoreRecentlyDeletedPhotos(moved.movedPhotos, photo.directoryHandle)
+    expect(restored.failedNames).toEqual([photo.name])
+    expect(album.files.has(photo.name)).toBe(false)
+    expect((await listRecentlyDeleted(photo.directoryHandle))[0].note).toBe('keep')
+  })
+
+  it('does not move or copy if metadata cannot be saved', async () => {
+    const album = new MemoryDirectoryHandle('album')
+    const photo = createPhoto(album, '2026_06_26_11_22_00.jpeg')
+    const move = enableNativeMove(photo.fileHandle, album)
+    vi.spyOn(MemoryFileHandle.prototype, 'createWritable').mockRejectedValue(
+      new DOMException('unsupported metadata write', 'NotSupportedError')
+    )
+    expect((await movePhotosToRecentlyDeleted([photo], new Set())).failedNames).toEqual([
+      photo.name
+    ])
+    expect(move).not.toHaveBeenCalled()
+    expect(album.files.has(photo.name)).toBe(true)
+    expect(album.directories.get('trash')!.files.size).toBe(0)
+  })
+
+  it('keeps files when an unsupported response leaves an uncertain destination', async () => {
+    const album = new MemoryDirectoryHandle('album')
+    const photo = createPhoto(album, '2026_06_26_11_22_00.jpeg')
+    enableNativeMove(photo.fileHandle, album).mockImplementation(async (destination, name) => {
+      ;(destination as unknown as MemoryDirectoryHandle).files.set(
+        name!,
+        new MemoryFileHandle(name!, new Blob(['external']))
+      )
+      throw new DOMException('unsupported', 'NotSupportedError')
+    })
+    expect((await movePhotosToRecentlyDeleted([photo], new Set())).failedNames).toEqual([
+      photo.name
+    ])
+    expect(album.files.has(photo.name)).toBe(true)
+    const target = [...album.directories.get('trash')!.files.values()][0]
+    expect(await (await target.getFile()).text()).toBe('external')
+  })
+
+  it('refuses a restore destination created after name allocation, even if empty', async () => {
+    const album = new MemoryDirectoryHandle('album')
+    const photo = createPhoto(album, '2026_06_26_11_22_00.jpeg')
+    const move = enableNativeMove(photo.fileHandle, album)
+    const moved = await movePhotosToRecentlyDeleted([photo], new Set())
+    const read = photo.fileHandle.getFile.bind(photo.fileHandle)
+    vi.spyOn(photo.fileHandle, 'getFile').mockImplementationOnce(async () => {
+      album.files.set(photo.name, new MemoryFileHandle(photo.name, new Blob([])))
+      return read()
+    })
+    expect(
+      (await restoreRecentlyDeletedPhotos(moved.movedPhotos, photo.directoryHandle)).failedNames
+    ).toEqual([photo.name])
+    expect(move).toHaveBeenCalledTimes(1)
+    expect(await listRecentlyDeleted(photo.directoryHandle)).toHaveLength(1)
+    expect((await album.files.get(photo.name)!.getFile()).size).toBe(0)
+  })
+
+  it('never copies or deletes a target if move changes the filesystem before rejecting', async () => {
+    const album = new MemoryDirectoryHandle('album')
+    const photo = createPhoto(album, '2026_06_26_11_22_00.jpeg')
+    const move = enableNativeMove(photo.fileHandle, album)
+    const nativeMove = move.getMockImplementation()!
+    move.mockImplementation(async (destination, name) => {
+      await nativeMove(destination, name)
+      throw new DOMException('uncertain result', 'NotSupportedError')
+    })
+    const result = await movePhotosToRecentlyDeleted([photo], new Set())
+    expect(result.failedNames).toEqual([photo.name])
+    expect(move).toHaveBeenCalledTimes(1)
+    expect(album.files.has(photo.name)).toBe(false)
+    const targets = [...album.directories.get('trash')!.files.values()]
+    expect(targets).toHaveLength(1)
+    expect(await (await targets[0].getFile()).text()).toBe('photo')
+  })
+
+  it('does not fall back if rolling back metadata fails after unsupported move', async () => {
+    const album = new MemoryDirectoryHandle('album')
+    const photo = createPhoto(album, '2026_06_26_11_22_00.jpeg')
+    enableNativeMove(photo.fileHandle, album).mockImplementation(async () => {
+      vi.spyOn(MemoryFileHandle.prototype, 'createWritable').mockRejectedValue(
+        new DOMException('full', 'QuotaExceededError')
+      )
+      throw new DOMException('unsupported', 'NotSupportedError')
+    })
+    expect((await movePhotosToRecentlyDeleted([photo], new Set())).failedNames).toEqual([
+      photo.name
+    ])
+    expect(album.files.has(photo.name)).toBe(true)
+    expect(album.directories.get('trash')!.files.size).toBe(0)
+  })
 })
