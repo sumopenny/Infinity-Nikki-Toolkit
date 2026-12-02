@@ -4,7 +4,7 @@ import { clearAllBrowserData, DB_NAME, DB_VERSION } from '../../src/utils/file-s
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   clearSavedAlbumDirectoryHandle,
-  clearSavedOutfitParseResults,
+  clearSavedParseCaches,
   getSavedAlbumDirectoryHandle,
   getSavedGameAlbumUid,
   getSavedHomeSchemeParseResult,
@@ -64,7 +64,7 @@ describe('directoryStorage', () => {
     await saveOutfitParseResult(result.code, result)
     expect(await getSavedOutfitParseResult(result.code)).toEqual(result)
 
-    await clearSavedOutfitParseResults()
+    await clearSavedParseCaches()
     expect(await getSavedOutfitParseResult(result.code)).toBeUndefined()
   })
 
@@ -90,7 +90,7 @@ describe('directoryStorage', () => {
     db.close()
 
     expect(await getSavedOutfitParseResult(code)).toBeUndefined()
-    await clearSavedOutfitParseResults()
+    await clearSavedParseCaches()
 
     const checkDb = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION)

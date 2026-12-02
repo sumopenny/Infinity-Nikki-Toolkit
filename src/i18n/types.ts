@@ -260,7 +260,7 @@ export interface FullLocaleMessages {
       failures: Array<{ path: string; reason: RelatedCleanupFailureReason }>,
       missingDirectories: string[]
     ) => string
-    noDirectoryFilesToClean: (title: string, missingDirectories: string[]) => string
+    noDirectoryFilesToClean: string
     accountDialogTitle: string
     accountDialogMessage: string
     accountInputLabel: string

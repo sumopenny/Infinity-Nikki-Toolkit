@@ -1667,7 +1667,9 @@
   align-items: stretch;
 }
 .confirm-dialog-actions > .confirm-dialog-button:first-child:nth-last-child(2),
-.confirm-dialog-actions > .confirm-dialog-button:first-child:nth-last-child(2) + .confirm-dialog-button {
+.confirm-dialog-actions
+  > .confirm-dialog-button:first-child:nth-last-child(2)
+  + .confirm-dialog-button {
   width: 100%;
   box-sizing: border-box;
   margin-inline: 0;
@@ -2426,7 +2428,7 @@
   width: var(--dialog-width);
   max-height: var(--dialog-max-height);
   display: grid;
-  gap: 18px;
+  gap: 0;
   padding: 0;
 }
 
@@ -2500,57 +2502,29 @@
 .cleanup-list {
   display: grid;
   gap: 14px;
-  padding: 0 24px 26px;
+  padding: 18px 24px 26px;
+  background: var(--surface-accent-subtle);
 }
 
 .cleanup-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 24px;
   padding: 16px 18px;
-  border: 1px solid color-mix(in srgb, var(--pink-deep) 20%, transparent);
+  border: 1px solid var(--line-soft);
   border-radius: 14px;
-  background: var(--surface-accent-subtle);
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease;
-}
-
-@supports not (color: color-mix(in srgb, black, white)) {
-  .cleanup-item {
-    border: 1px solid rgba(201, 132, 134, 0.2);
-    border-radius: 14px;
-  }
-
-  :where(:root[data-theme='dark']) .cleanup-item {
-    border: 1px solid rgba(239, 176, 178, 0.2);
-    border-radius: 14px;
-  }
-}
-
-.cleanup-item:hover {
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--pink-deep) 20%, transparent);
-}
-
-@supports not (color: color-mix(in srgb, black, white)) {
-  .cleanup-item:hover {
-    box-shadow: 0 8px 22px rgba(201, 132, 134, 0.2);
-  }
-
-  :where(:root[data-theme='dark']) .cleanup-item:hover {
-    box-shadow: 0 8px 22px rgba(239, 176, 178, 0.2);
-  }
+  background: var(--surface-strong);
 }
 
 .cleanup-item-info {
   display: grid;
-  gap: 5px;
+  gap: 8px;
   min-width: 0;
 }
 
 .cleanup-item-title {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -2562,7 +2536,7 @@
 }
 
 .cleanup-item-description {
-  color: var(--muted);
+  color: var(--text);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -2573,11 +2547,38 @@
   justify-content: center;
   gap: 6px;
   min-width: 80px;
-  min-height: 36px;
-  padding: 6px 16px;
-  border-radius: 10px;
-  font-size: 13px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--surface-accent-subtle);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
   flex-shrink: 0;
+  transition:
+    background var(--motion-base) ease,
+    border-color var(--motion-base) ease,
+    transform var(--motion-base) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cleanup-item-action:hover:not(:disabled) {
+    background: var(--interactive-hover-bg);
+    border-color: var(--interactive-hover-border);
+  }
+}
+
+.cleanup-item-action:active:not(:disabled) {
+  background: var(--interactive-hover-bg);
+  border-color: var(--interactive-hover-border);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cleanup-item-action:active:not(:disabled) {
+    transform: scale(0.98);
+  }
 }
 
 /* 多账号选择弹窗内的表单样式 */
@@ -2747,7 +2748,7 @@
   }
 
   .cleanup-list {
-    padding: 0 16px 20px;
+    padding: 18px 16px 20px;
   }
 
   .cleanup-item-action {

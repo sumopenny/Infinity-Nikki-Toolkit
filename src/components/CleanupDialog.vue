@@ -85,11 +85,11 @@ function isItemDisabled(item: SpecialCleanupItem): boolean {
             <div v-for="item in cleanupItems" :key="item" class="cleanup-item">
               <div class="cleanup-item-info">
                 <p class="cleanup-item-title">{{ messages.items[item].title }}</p>
-                <p class="cleanup-item-path">{{ messages.items[item].path }}</p>
                 <p class="cleanup-item-description">{{ messages.items[item].description }}</p>
+                <p class="cleanup-item-path">{{ messages.items[item].path }}</p>
               </div>
               <button
-                class="primary-button cleanup-item-action"
+                class="cleanup-item-action"
                 type="button"
                 :disabled="isItemDisabled(item)"
                 @click="emit('clean', item)"

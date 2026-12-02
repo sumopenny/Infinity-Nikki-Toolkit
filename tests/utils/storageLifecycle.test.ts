@@ -1,3 +1,4 @@
+import { seedResonanceRecords } from '../helpers/storageFixtures'
 import { closeDatabase } from '../../src/utils/file-system/database'
 // @vitest-environment node
 import 'fake-indexeddb/auto'
@@ -10,14 +11,10 @@ import {
 } from '../../src/utils/file-system/database'
 import {
   getSavedPhotoActionCaches,
-  savePhotoActionCache,
   savePhotoActionCaches,
   clearSavedParseCaches
 } from '../../src/utils/file-system/directoryStorage'
-import {
-  loadResonanceRecords,
-  saveResonanceRecords
-} from '../../src/utils/resonance/resonanceStorage'
+import { loadResonanceRecords } from '../../src/utils/resonance/resonanceStorage'
 afterEach(async () => {
   await new Promise<void>((resolve, reject) => {
     closeDatabase()
@@ -71,7 +68,7 @@ it('cache clearing preserves UID, directory authorization, favorites and resonan
   ] as const
   for (const [key, value] of entries)
     await runStoreRequest('local-state', 'readwrite', (store) => store.put(value, key))
-  await saveResonanceRecords([])
+  await seedResonanceRecords([])
   await runStoreRequest('camera-params', 'readwrite', (store) => store.put({ id: 'saved' }))
   const transactions = vi.spyOn(IDBDatabase.prototype, 'transaction')
   await clearSavedParseCaches()
@@ -97,7 +94,7 @@ it('loads one album cache in a single transaction with encoded names', async () 
     ['a:b.jpg', entry],
     ['c.jpg', entry]
   ])
-  await savePhotoActionCache('another', 'a:b.jpg', entry)
+  await savePhotoActionCaches('another', [['a:b.jpg', entry]])
   const result = await getSavedPhotoActionCaches('album:中文')
   expect([...result.keys()]).toEqual(['a:b.jpg', 'c.jpg'])
   expect(result.get('a:b.jpg')).toEqual(entry)

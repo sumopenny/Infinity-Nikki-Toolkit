@@ -1,3 +1,4 @@
+import { seedResonanceRecords } from '../helpers/storageFixtures'
 import { useLegacyJsonClone } from '../helpers/legacyJsonClone'
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,13 +8,13 @@ import {
   readArchiveLocalPreview,
   replaceArchiveLocal
 } from '../../src/utils/cloud/archiveStorage'
-import { saveResonanceRecords } from '../../src/utils/resonance/resonanceStorage'
+
 import { updateWardrobe } from '../../src/utils/wardrobe/wardrobeStorage'
 import { archiveSnapshot, resonanceFixture, wardrobeFixture } from '../fixtures/archiveCloud'
 
 beforeEach(async () => {
   await clearAllBrowserData()
-  await saveResonanceRecords([resonanceFixture('local')])
+  await seedResonanceRecords([resonanceFixture('local')])
   await updateWardrobe(() => ({ ...wardrobeFixture(), regionScope: 'cn' }))
 })
 describe('archive local transaction', () => {
@@ -37,7 +38,7 @@ describe('archive local transaction', () => {
     'keeps both modules when the %s baseline changes',
     async (module) => {
       const original = await readArchiveLocal()
-      if (module === 'resonance') await saveResonanceRecords([resonanceFixture('changed')])
+      if (module === 'resonance') await seedResonanceRecords([resonanceFixture('changed')])
       else await updateWardrobe((latest) => ({ ...latest, unknownSuitIds: ['999'] }))
       const changed = await readArchiveLocal()
       await expect(

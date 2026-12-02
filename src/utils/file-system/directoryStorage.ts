@@ -133,14 +133,6 @@ export async function savePhotoActionCaches(
   })
 }
 
-export async function savePhotoActionCache(
-  albumKey: string,
-  photoKey: string,
-  entry: PhotoActionCacheEntry
-): Promise<void> {
-  await savePhotoActionCaches(albumKey, [[photoKey, entry]])
-}
-
 /** 按前缀范围删除，不枚举整张授权与缓存表。 */
 async function clearCachePrefixes(prefixes: readonly string[]): Promise<void> {
   await runDatabaseTransaction([STORE_NAME], 'readwrite', async (tx) => {
@@ -161,10 +153,6 @@ export async function saveOutfitParseResult(code: string, result: unknown): Prom
   await transaction('readwrite', (store) =>
     store.put(result, `${OUTFIT_PARSE_CACHE_KEY_PREFIX}${OUTFIT_PARSE_CACHE_VERSION}${code}`)
   )
-}
-
-export function clearSavedOutfitParseResults(): Promise<void> {
-  return clearCachePrefixes([OUTFIT_PARSE_CACHE_KEY_PREFIX])
 }
 
 export async function getSavedHomeSchemeParseResult(code: string): Promise<unknown> {

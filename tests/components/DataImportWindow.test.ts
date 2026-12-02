@@ -1,3 +1,4 @@
+import { seedResonanceRecords } from '../helpers/storageFixtures'
 import { withCatalogResources } from '../helpers/catalogFetch'
 import * as diagnosticReporter from '../../src/utils/errorReporting/errorReporter'
 import 'fake-indexeddb/auto'
@@ -13,7 +14,7 @@ import {
 import { loadResonanceRecords } from '../../src/utils/resonance/resonanceStorage'
 import * as resonanceImport from '../../src/utils/resonance/resonanceImport'
 import { encodeSnappyLiteral } from '../utils/resonanceSnappyFixture'
-import { saveResonanceRecords } from '../../src/utils/resonance/resonanceStorage'
+
 import { parseDataPreview } from '../../src/utils/unifiedDataImport'
 import * as unifiedDataImport from '../../src/utils/unifiedDataImport'
 import { updateWardrobe } from '../../src/utils/wardrobe/wardrobeStorage'
@@ -212,7 +213,7 @@ it.each([
   'imports both notebook sections for %s and replaces the shared records after confirmation',
   async (region, zone) => {
     const old = await parseDataPreview({ 2: [['2026-01-01', '1020100126']] })
-    await saveResonanceRecords(old.resonance!)
+    await seedResonanceRecords(old.resonance!)
     await updateWardrobe((snapshot) => {
       snapshot.entries['1020100126'] = { owned: true, source: 'manual' }
       return snapshot

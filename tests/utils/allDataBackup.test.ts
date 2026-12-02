@@ -1,3 +1,4 @@
+import { seedResonanceRecords } from '../helpers/storageFixtures'
 import { useLegacyJsonClone } from '../helpers/legacyJsonClone'
 // @vitest-environment node
 import { expect, it, vi } from 'vitest'
@@ -32,7 +33,6 @@ import {
 import { parseResonanceFile } from '../../src/utils/resonance/resonanceFile'
 import {
   loadResonanceRecords,
-  saveResonanceRecords,
   mergeResonanceRecords
 } from '../../src/utils/resonance/resonanceStorage'
 import { runStoreRequest } from '../../src/utils/file-system/database'
@@ -102,7 +102,7 @@ async function seed() {
   })
   const cover = webp('cover.webp')
   await saveCameraFavorite({ ...camera(), cover: await coverMetadata(cover, 'cover.webp') }, cover)
-  await saveResonanceRecords(
+  await seedResonanceRecords(
     (await parseResonanceFile({ pulls: {}, edits: { 77: [['2026-01-01', '1020100347']] } })).records
   )
 }
@@ -450,7 +450,7 @@ it('keeps duplicate outfit/home codes, uses camera conflict choices and overwrit
   expect((await readHomeSchemeSnapshot()).records[0].name).toBe('本地家园')
   expect((await readCameraFavorites()).records[0].name).toBe('参数')
   const local = await loadResonanceRecords()
-  await saveResonanceRecords(
+  await seedResonanceRecords(
     local.map((record) => ({ ...record, outfitName: { zh: '本地', en: 'Local' } }))
   )
   await applyAllDataBackup(await prepareAllDataBackup(file), async () => ({}))
@@ -497,7 +497,7 @@ it.each([1, 2])(
       metadata: createEmptyHomeSchemeMetadata()
     })
     const resonance = (await parseResonanceFile({ 77: [['2026-01-01', '1020100347']] })).records
-    await saveResonanceRecords(resonance)
+    await seedResonanceRecords(resonance)
     const plan = await prepareAllDataBackup(file)
     expect(plan.outfits).toHaveLength(2)
     expect(plan.camera.records).toHaveLength(2)

@@ -1,9 +1,7 @@
+import { invalidateCacheWrites } from '../../src/utils/cacheLifecycle'
+import { clearSavedParseCaches } from '../../src/utils/file-system/directoryStorage'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import {
-  readCachedOutfitResult,
-  parseOutfitCode,
-  clearOutfitCodeParseCache
-} from '../../src/utils/outfit/outfitCodeParser'
+import { readCachedOutfitResult, parseOutfitCode } from '../../src/utils/outfit/outfitCodeParser'
 import { diagnosticMetadata } from '../../src/utils/errorReporting/errorReporter'
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),
@@ -14,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../src/utils/file-system/directoryStorage', () => ({
   getSavedOutfitParseResult: mocks.read,
   saveOutfitParseResult: mocks.save,
-  clearSavedOutfitParseResults: vi.fn()
+  clearSavedParseCaches: vi.fn()
 }))
 vi.mock('../../src/utils/outfit/lookbookWasmClient', () => ({
   decodeLookbookShareCodePathId: vi.fn(async () => '123'),
@@ -26,7 +24,8 @@ const value = { code, wearingClothes: [], dyeItems: [] }
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
-  await clearOutfitCodeParseCache()
+  await invalidateCacheWrites()
+  await clearSavedParseCaches()
   mocks.read.mockReset().mockResolvedValue(null)
   mocks.save.mockReset().mockResolvedValue(undefined)
   mocks.warm.mockReset().mockResolvedValue(undefined)

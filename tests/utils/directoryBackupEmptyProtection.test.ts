@@ -1,14 +1,11 @@
+import { resetCameraStorage } from '../helpers/storageFixtures'
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDb, OUTFITS_STORE } from '../../src/utils/file-system/database'
 import { runDatabaseTransaction } from '../../src/utils/file-system/transaction'
 import { saveOutfit, deleteOutfit } from '../../src/utils/outfit/outfitStorage'
 import { saveHomeScheme, deleteHomeScheme } from '../../src/utils/homeBuild/homeSchemeStorage'
-import {
-  saveCameraFavorite,
-  deleteCameraFavorites,
-  clearCameraFavorites
-} from '../../src/utils/photo-params/favorites'
+import { saveCameraFavorite, deleteCameraFavorites } from '../../src/utils/photo-params/favorites'
 import { estimateBackupDiff } from '../../src/utils/directory-backup/diff'
 import { readModuleStatus, setModuleEnabled } from '../../src/utils/directory-backup/engine'
 import { updateConfig } from '../../src/utils/directory-backup/repository'
@@ -226,11 +223,11 @@ describe('用户确认删除与跨模块隔离', () => {
     const { config } = await setup(new MemoryDirectory(), ['camera'])
     await saveCameraFavorite(camera('CAMERA1'), null)
     expect((await sync(config, 'camera')).count).toBe(1)
-    await clearCameraFavorites()
+    await resetCameraStorage()
     expect((await sync(config, 'camera')).state).toBe('protected')
   })
 
-  it('相机用户确认批量删除与确认清空均可同步', async () => {
+  it('相机用户确认批量删除后再次新增和删除均可同步', async () => {
     const { config } = await setup(new MemoryDirectory(), ['camera'])
     await saveCameraFavorite(camera('CAMERA2'), null)
     await sync(config, 'camera')
@@ -238,7 +235,7 @@ describe('用户确认删除与跨模块隔离', () => {
     expect((await sync(config, 'camera')).count).toBe(0)
     await saveCameraFavorite(camera('CAMERA3'), null)
     expect((await sync(config, 'camera')).count).toBe(1)
-    await clearCameraFavorites(true)
+    await deleteCameraFavorites([camera('CAMERA3')], true)
     const status = await sync(config, 'camera')
     expect(status.state).toBe('synced')
     expect(status.count).toBe(0)

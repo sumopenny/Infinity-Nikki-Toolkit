@@ -1,3 +1,4 @@
+import { resetCameraStorage } from '../helpers/storageFixtures'
 import { closeDatabase } from '../../src/utils/file-system/database'
 import { assertBackupKind } from '../../src/utils/backup/backupDetector'
 // @vitest-environment node
@@ -8,7 +9,6 @@ import { zipSync, strToU8, unzipSync, strFromU8 } from 'fflate'
 import { DB_NAME, runStoreRequest } from '../../src/utils/file-system/database'
 import {
   applyCameraImport,
-  clearCameraFavorites,
   saveCameraFavoriteTags,
   deleteCameraFavoriteTag,
   coverMetadata,
@@ -281,7 +281,7 @@ describe('complete camera backup', () => {
     )
     expect(manifest.version).toBe(2)
     expect(manifest.tags).toEqual(tags)
-    await clearCameraFavorites()
+    await resetCameraStorage()
     const incoming = await readCameraBackup(archive)
     await applyCameraImport(planCameraImport(await readCameraFavorites(), incoming), {})
     expect((await readCameraFavorites()).tags).toEqual(tags)
@@ -370,7 +370,7 @@ describe('complete camera backup', () => {
     })
     await applyCameraImport(plan, {})
     expect((await readCameraFavorites()).tags).toEqual(['imported', record().tag])
-    await clearCameraFavorites()
+    await resetCameraStorage()
     expect((await readCameraFavorites()).tags).toEqual([])
     expect(getItem).not.toHaveBeenCalled()
     expect(removeItem).not.toHaveBeenCalled()

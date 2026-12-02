@@ -1,12 +1,10 @@
+import { seedResonanceRecords } from '../helpers/storageFixtures'
 import 'fake-indexeddb/auto'
 import * as resonanceImport from '../../src/utils/resonance/resonanceImport'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAllBrowserData } from '../../src/utils/file-system/database'
 import { parseDataPreview, saveDataImport } from '../../src/utils/unifiedDataImport'
-import {
-  loadResonanceRecords,
-  saveResonanceRecords
-} from '../../src/utils/resonance/resonanceStorage'
+import { loadResonanceRecords } from '../../src/utils/resonance/resonanceStorage'
 import { createResonanceExport } from '../../src/utils/resonance/resonanceFile'
 import {
   createWardrobeBackup,
@@ -142,7 +140,7 @@ describe('unified import', () => {
       id: '76:10347',
       bannerId: '76'
     }))
-    await saveResonanceRecords(oldRecords)
+    await seedResonanceRecords(oldRecords)
     await updateWardrobe(() => ({
       ...emptyWardrobe(),
       entries: { '1020100399': { owned: true, source: 'pearpal' } }

@@ -15,22 +15,22 @@ export const cleanupZh: LocaleMessages['cleanup'] = {
   items: {
     lowQuality: {
       title: '低画质图片和截图',
-      path: '...\\X6Game\\ScreenShot 与 NikkiPhotos_LowQuality',
+      path: '对应清理文件夹：...\\X6Game\\ScreenShot 与 NikkiPhotos_LowQuality',
       description: '游戏拍照后产生的画质较低的图片'
     },
     crashes: {
       title: '游戏崩溃时的快照信息',
-      path: '...\\X6Game\\Saved\\Crashes',
+      path: '对应清理文件夹：...\\X6Game\\Saved\\Crashes',
       description: '删除后将无法通过本地日志向官方反馈历史崩溃原因'
     },
     logs: {
       title: '游戏运行日志',
-      path: '...\\X6Game\\Saved\\Logs',
+      path: '对应清理文件夹：...\\X6Game\\Saved\\Logs',
       description: '删除后无影响'
     },
     webcache: {
       title: '游戏内置浏览器与登录器缓存',
-      path: '...\\X6Game\\Saved\\webcache_4430',
+      path: '对应清理文件夹：...\\X6Game\\Saved\\webcache_4430',
       description: '清理过期网页数据，但初次打开活动页面或公告时会加载变慢'
     }
   },
@@ -51,10 +51,7 @@ export const cleanupZh: LocaleMessages['cleanup'] = {
       : ''
     return `已清理「${title}」${deletedCount} 个文件，释放 ${released}${failedText}${missingText}。`
   },
-  noDirectoryFilesToClean: (title, missingDirectories) =>
-    missingDirectories.length
-      ? `没有找到可清理的文件；未找到并已跳过：${missingDirectories.join('、')}。`
-      : `「${title}」文件夹中没有可清理的文件。`,
+  noDirectoryFilesToClean: '没有找到可清理的文件。',
   accountDialogTitle: '选择要清理的账号',
   accountDialogMessage: '检测到多个账号文件夹，请选择要清理的账号 id，或勾选清理全部账号。',
   accountInputLabel: '账号 id',
@@ -77,23 +74,23 @@ export const cleanupEn: LocaleMessages['cleanup'] = {
   items: {
     lowQuality: {
       title: 'Low-quality photos & screenshots',
-      path: '...\\X6Game\\ScreenShot and NikkiPhotos_LowQuality',
+      path: 'Folders to clean: ...\\X6Game\\ScreenShot and NikkiPhotos_LowQuality',
       description: 'Lower-quality images generated after taking photos in game'
     },
     crashes: {
       title: 'Crash snapshots',
-      path: '...\\X6Game\\Saved\\Crashes',
+      path: 'Folders to clean: ...\\X6Game\\Saved\\Crashes',
       description:
         'After deletion, historical crashes can no longer be reported to the official team via local logs'
     },
     logs: {
       title: 'Game runtime logs',
-      path: '...\\X6Game\\Saved\\Logs',
+      path: 'Folders to clean: ...\\X6Game\\Saved\\Logs',
       description: 'No impact after deletion'
     },
     webcache: {
       title: 'Built-in browser & launcher cache',
-      path: '...\\X6Game\\Saved\\webcache_4430',
+      path: 'Folders to clean: ...\\X6Game\\Saved\\webcache_4430',
       description:
         'Clears expired web data, but event pages and announcements will load slower the first time afterward'
     }
@@ -114,10 +111,7 @@ export const cleanupEn: LocaleMessages['cleanup'] = {
       : ''
     return `Cleaned ${deletedCount} files from "${title}" and released ${formatMessageFileSize(deletedBytes)}${failedText}${missingText}.`
   },
-  noDirectoryFilesToClean: (title, missingDirectories) =>
-    missingDirectories.length
-      ? `No files to clean; not found and skipped: ${missingDirectories.join(', ')}.`
-      : `No files to clean in "${title}".`,
+  noDirectoryFilesToClean: 'No files to clean.',
   accountDialogTitle: 'Choose accounts to clean',
   accountDialogMessage:
     'Multiple account folders were detected. Choose the account ID to clean, or check the option to clean all accounts.',

@@ -310,13 +310,6 @@ export async function applyCameraImport(
   })
 }
 
-export async function clearCameraFavorites(confirmed = false): Promise<void> {
-  await transact('readwrite', async (records, covers, tags) => {
-    if (confirmed) markConfirmedDeletion(records.transaction, 'camera')
-    await Promise.all([records.clear(), covers.clear(), tags.put([], 'order')])
-  })
-}
-
 /** Delete parameter records and their covers together, preserving original photos. */
 export async function deleteCameraFavorites(
   items: readonly CameraFavorite[],

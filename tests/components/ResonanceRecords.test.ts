@@ -1,3 +1,4 @@
+import { seedResonanceRecords } from '../helpers/storageFixtures'
 import { withCatalogResources } from '../helpers/catalogFetch'
 import { closeDatabase } from '../../src/utils/file-system/database'
 import { getCatalogImageSource } from '../../src/utils/gongeo/catalogImage'
@@ -16,10 +17,7 @@ vi.mock('../../src/components/ArchiveCloudActions.vue', () => ({
 }))
 import ResonanceImportDialog from '../../src/components/ResonanceImportDialog.vue'
 import MobileEmptyScreenshot from '../../src/components/MobileEmptyScreenshot.vue'
-import {
-  loadResonanceRecords,
-  saveResonanceRecords
-} from '../../src/utils/resonance/resonanceStorage'
+import { loadResonanceRecords } from '../../src/utils/resonance/resonanceStorage'
 import type { ResonanceRecord } from '../../src/utils/resonance/resonanceTypes'
 import { encodeSnappyLiteral } from '../utils/resonanceSnappyFixture'
 
@@ -105,7 +103,7 @@ async function openDialog(language: 'zh' | 'en' = 'zh', expectReady = true) {
 }
 
 it('shows the linked makeup beside an eligible outfit title and opens its detail', async () => {
-  await saveResonanceRecords([savedRecord])
+  await seedResonanceRecords([savedRecord])
   const wrapper = mount(ResonanceRecords, { props: { language: 'zh' } })
   wrappers.push(wrapper)
   await vi.waitFor(() => expect(wrapper.find('.resonance-makeup-link').exists()).toBe(true), {
@@ -120,7 +118,7 @@ it('shows the linked makeup beside an eligible outfit title and opens its detail
 })
 
 it('hides the makeup shortcut when the outfit has no linked makeup', async () => {
-  await saveResonanceRecords([{ ...savedRecord, outfitId: '99999999' }])
+  await seedResonanceRecords([{ ...savedRecord, outfitId: '99999999' }])
   const wrapper = mount(ResonanceRecords)
   wrappers.push(wrapper)
   await vi.waitFor(() =>
@@ -137,13 +135,13 @@ it('shows a screenshot only for an empty resonance library, not a rarity miss', 
   expect(
     wrapper.findAllComponents(MobileEmptyScreenshot).map((image) => image.props('page'))
   ).toEqual(['resonance', 'wardrobe'])
-  await saveResonanceRecords([savedRecord])
+  await seedResonanceRecords([savedRecord])
   await (wrapper.vm as unknown as { reload: () => Promise<void> }).reload()
   expect(wrapper.findComponent(MobileEmptyScreenshot).exists()).toBe(false)
   await wrapper.setProps({ rarityFilter: 4 })
   expect(wrapper.find('.resonance-empty').exists()).toBe(true)
   expect(wrapper.findComponent(MobileEmptyScreenshot).exists()).toBe(false)
-  await saveResonanceRecords([])
+  await seedResonanceRecords([])
   await (wrapper.vm as unknown as { reload: () => Promise<void> }).reload()
   expect(wrapper.findComponent(MobileEmptyScreenshot).exists()).toBe(true)
 })
@@ -251,7 +249,7 @@ describe('ResonanceRecords', () => {
           savedRecord.sets[1]
         ]
       }
-      await saveResonanceRecords([record])
+      await seedResonanceRecords([record])
       const wrapper = mount(ResonanceRecords, { props: { language } })
       wrappers.push(wrapper)
       await vi.waitFor(() =>
@@ -282,7 +280,7 @@ describe('ResonanceRecords', () => {
   )
 
   it('shares loaded records with the sidebar and gives each card a jump target', async () => {
-    await saveResonanceRecords([savedRecord])
+    await seedResonanceRecords([savedRecord])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh' } })
     wrappers.push(wrapper)
     await vi.waitFor(() =>
@@ -299,7 +297,7 @@ describe('ResonanceRecords', () => {
   })
 
   it('shows retryable failed images and retries the original without a proxy', async () => {
-    await saveResonanceRecords([
+    await seedResonanceRecords([
       {
         ...savedRecord,
         outfitImageUrl:
@@ -347,7 +345,7 @@ describe('ResonanceRecords', () => {
       sets: [{ ...savedRecord.sets[0], parts: [obtained, manual, missing] }, savedRecord.sets[1]]
     }
     const even: ResonanceRecord = { ...odd, id: '76:10347', bannerId: '76' }
-    await saveResonanceRecords([odd, even])
+    await seedResonanceRecords([odd, even])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh' } })
     wrappers.push(wrapper)
     await vi.waitFor(() =>
@@ -392,7 +390,7 @@ describe('ResonanceRecords', () => {
         }
       ]
     }
-    await saveResonanceRecords([record])
+    await seedResonanceRecords([record])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh' } })
     wrappers.push(wrapper)
     await vi.waitFor(() => expect(wrapper.findAll('.resonance-set-row')).toHaveLength(2))
@@ -410,7 +408,7 @@ describe('ResonanceRecords', () => {
   it('reverses banner order in the cards while keeping the same-banner outfit order', async () => {
     const older = { ...savedRecord, id: '76:10347', bannerId: '76' }
     const sameBanner = { ...savedRecord, id: '77:10348', outfitId: '10348' }
-    await saveResonanceRecords([older, sameBanner, savedRecord])
+    await seedResonanceRecords([older, sameBanner, savedRecord])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh', bannerOrder: 'newest' } })
     wrappers.push(wrapper)
     await vi.waitFor(() =>
@@ -440,7 +438,7 @@ describe('ResonanceRecords', () => {
       outfitId: '10343',
       rarity: 4
     }
-    await saveResonanceRecords([fourStar, savedRecord])
+    await seedResonanceRecords([fourStar, savedRecord])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh', rarityFilter: 5 } })
     wrappers.push(wrapper)
     await vi.waitFor(() =>
@@ -493,7 +491,7 @@ describe('ResonanceRecords', () => {
 
   it('previews a JSON file and saves it only after confirmation', async () => {
     const oldRecord = { ...savedRecord, id: '76:10347', bannerId: '76' }
-    await saveResonanceRecords([oldRecord, savedRecord])
+    await seedResonanceRecords([oldRecord, savedRecord])
     const { wrapper, panel } = await openDialog()
     const methods = panel.querySelectorAll<HTMLButtonElement>(
       '.resonance-choice-row:first-child button'
@@ -543,7 +541,7 @@ describe('ResonanceRecords', () => {
   })
 
   it('renders bilingual desktop set rows with independent stats and the combined summary', async () => {
-    await saveResonanceRecords([savedRecord])
+    await seedResonanceRecords([savedRecord])
     const wrapper = mount(ResonanceRecords, { props: { language: 'en' } })
     wrappers.push(wrapper)
     await vi.waitFor(() =>
@@ -585,7 +583,7 @@ describe('ResonanceRecords', () => {
         { ...savedRecord.sets[1], parts: [{ ...savedRecord.sets[1].parts[0]!, pullNumber: 21 }] }
       ] as ResonanceRecord['sets']
     }
-    await saveResonanceRecords([record])
+    await seedResonanceRecords([record])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh' } })
     wrappers.push(wrapper)
     await vi.waitFor(() =>
@@ -598,7 +596,7 @@ describe('ResonanceRecords', () => {
   })
 
   it('checks the UID before reading the notebook and keeps local records on mismatch', async () => {
-    await saveResonanceRecords([savedRecord])
+    await seedResonanceRecords([savedRecord])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh' } })
     wrappers.push(wrapper)
     await flushPromises()
@@ -628,7 +626,7 @@ describe('ResonanceRecords', () => {
       bannerName: { zh: '本地阁', en: 'Local Banner' },
       outfitName: { zh: '本地套装', en: 'Local Outfit' }
     }
-    await saveResonanceRecords([localOnly])
+    await seedResonanceRecords([localOnly])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh' } })
     wrappers.push(wrapper)
     await flushPromises()
@@ -681,7 +679,7 @@ describe('ResonanceRecords', () => {
   })
 
   it('closes a preview without writing to IndexedDB', async () => {
-    await saveResonanceRecords([savedRecord])
+    await seedResonanceRecords([savedRecord])
     const { panel } = await openDialog()
     await pasteCredentials(panel)
     mockPearpal({
@@ -701,7 +699,7 @@ describe('ResonanceRecords', () => {
   })
 
   it('clears the current records only after confirmation', async () => {
-    await saveResonanceRecords([savedRecord])
+    await seedResonanceRecords([savedRecord])
     const wrapper = mount(ResonanceRecords, { props: { language: 'zh' } })
     wrappers.push(wrapper)
     await vi.waitFor(() =>
@@ -763,7 +761,7 @@ it.each([
 
 it.each([false, true])('handles partial replacement with save failure=%s', async (failSaving) => {
   const oldRecord = { ...savedRecord, id: '76:10347', bannerId: '76' }
-  await saveResonanceRecords([oldRecord])
+  await seedResonanceRecords([oldRecord])
   vi.spyOn(resonanceImport, 'fetchPearpalSnapshot').mockResolvedValueOnce({
     info_from_self: { gacha_list: [{}] }
   })
@@ -792,9 +790,9 @@ it.each([false, true])('handles partial replacement with save failure=%s', async
 })
 
 it('blocks import after a storage read failure without overwriting existing records', async () => {
-  await saveResonanceRecords([savedRecord])
+  await seedResonanceRecords([savedRecord])
   vi.spyOn(resonanceStorage, 'loadResonanceRecords').mockRejectedValueOnce(new Error('read failed'))
-  const save = vi.spyOn(resonanceStorage, 'saveResonanceRecords')
+  const save = vi.spyOn(unifiedImport, 'saveDataImport')
   const { wrapper, panel } = await openDialog('zh', false)
   panel.querySelectorAll<HTMLButtonElement>('.resonance-choice-row:first-child button')[1]!.click()
   await flushPromises()
@@ -825,7 +823,7 @@ it('blocks import after a storage read failure without overwriting existing reco
 it.each(['zh', 'en'] as const)(
   'shows actionable credential guidance instead of OK in %s',
   async (language) => {
-    await saveResonanceRecords([savedRecord])
+    await seedResonanceRecords([savedRecord])
     const { wrapper, panel } = await openDialog(language)
     const body = panel.querySelector<HTMLElement>('.resonance-import-body')!
     body.scrollTop = 37
@@ -931,7 +929,7 @@ it('does not let an old file preview overwrite a newer selection', async () => {
 it('opens outfit and item details from record images without changing records', async () => {
   const api = await import('../../src/utils/outfit/outfitText')
   vi.spyOn(api, 'loadOutfitText').mockResolvedValue({ id: 10001, description: '' })
-  await saveResonanceRecords([savedRecord])
+  await seedResonanceRecords([savedRecord])
   const wrapper = mount(ResonanceRecords, { attachTo: document.body })
   wrappers.push(wrapper)
   await flushPromises()
@@ -1043,7 +1041,7 @@ it.each([false, true])(
     const catalog = await loadWardrobeCatalog()
     const original = catalog.byId.get(savedRecord.outfitId)!
     const data = [savedRecord, { ...savedRecord, id: 'second-record' }]
-    await saveResonanceRecords(data)
+    await seedResonanceRecords(data)
     vi.spyOn(storage, 'loadWardrobe').mockResolvedValue({
       ...storage.emptyWardrobe(),
       entries: Object.fromEntries(
@@ -1079,7 +1077,7 @@ it.each([false, true])(
 )
 
 it('does not expose forms for unmatched outfit records', async () => {
-  await saveResonanceRecords([{ ...savedRecord, id: '77:99999999', outfitId: '99999999' }])
+  await seedResonanceRecords([{ ...savedRecord, id: '77:99999999', outfitId: '99999999' }])
   const wrapper = mount(ResonanceRecords)
   wrappers.push(wrapper)
   await flushPromises()

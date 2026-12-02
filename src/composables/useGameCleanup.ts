@@ -195,7 +195,7 @@ export function useGameCleanup(options: GameCleanupOptions) {
     if (!plan.fileCount) {
       publishStatus({
         type: 'custom',
-        message: locale.value.cleanup.noDirectoryFilesToClean(itemTitle, plan.missingDirectories),
+        message: locale.value.cleanup.noDirectoryFilesToClean,
         tone: plan.missingDirectories.length ? 'warning' : 'info'
       })
       return

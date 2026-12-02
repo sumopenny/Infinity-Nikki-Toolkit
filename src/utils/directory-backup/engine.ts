@@ -56,8 +56,9 @@ import {
   checkedId,
   recordPath,
   INDEX_PATH,
-  readIndexMetadata,
-  type IndexEntry,
+  readVerifiedIndex,
+  type VerifiedIndex,
+  validateManifest,
   readBytes,
   directoryAt,
   readJson,
@@ -344,7 +345,7 @@ async function trackedManifest(
       if (name !== '_系统/写入中') throw new Error('模块目录存在无法识别的文件，禁止覆盖')
     return defaultManifest(module)
   }
-  return readModuleManifest(dir, module)
+  return validateManifest(parseJson(bytes), module)
 }
 async function commitDisk(
   config: BackupConfig,
@@ -404,6 +405,10 @@ async function resumePending(
     await finishStage(dir, id)
   }
 }
+// 生命周期限于一次同步或重建；失败后整次退出，不复用未提交的索引。
+interface IndexSession {
+  index?: VerifiedIndex
+}
 interface Task {
   ids: string[]
   images: Set<string>
@@ -424,15 +429,16 @@ async function applyChanges(
   config: BackupConfig,
   dir: FileSystemDirectoryHandle,
   module: BackupModule,
+  session: IndexSession,
   task: Task
 ) {
   const manifest = await trackedManifest(config, dir, module)
   const next = cloneJsonData(manifest)
-  const metadata: Record<string, IndexEntry> = Object.assign(
-    Object.create(null),
-    await readIndexMetadata(dir, manifest.indexes.record.all)
-  )
-  const names = new Map(Object.keys(metadata).map((id) => [id.toLocaleLowerCase('en-US'), id]))
+  const cached = session.index
+  session.index = undefined
+  const index = await readVerifiedIndex(dir, manifest.indexes.record.all, cached)
+  const { value: metadata, names } = index
+  let indexChanged = false
   const previous = new Map<string, Entry | null>()
   for (const id of task.ids) {
     checkedId(id)
@@ -474,6 +480,7 @@ async function applyChanges(
       if (prior) {
         operations.push({ path })
         if (prior.image) operations.push({ path: prior.image.path })
+        indexChanged = true
         delete metadata[id]
         names.delete(name)
         next.count--
@@ -508,6 +515,7 @@ async function applyChanges(
       operations.push({ path, data })
       if (!prior) next.count++
       next.imageBytes += (image?.size ?? 0) - (prior?.image?.size ?? 0)
+      indexChanged = true
       metadata[id] = { path, size: data.byteLength, sha256: sha, image }
       names.set(name, id)
     }
@@ -536,11 +544,11 @@ async function applyChanges(
     operations.push({ path: '标签.json', data: tags })
     next.tagDigest = tagDigest
   }
-  const indexData = jsonBytes(metadata),
-    indexDigest = await digest(indexData.buffer as ArrayBuffer)
-  if (indexDigest !== manifest.indexes.record.all) {
+  // 首次创建仍写空索引；标签更新和无变化扫描无需重新序列化全部记录。
+  if (indexChanged || !manifest.indexes.record.all) {
+    const indexData = jsonBytes(metadata)
+    next.indexes.record.all = await digest(indexData.buffer as ArrayBuffer)
     operations.push({ path: INDEX_PATH, data: indexData })
-    next.indexes.record.all = indexDigest
   }
   if (next.count < 0 || next.imageBytes < 0) throw new Error('备份计数异常')
   const changes = snapshot.changes
@@ -548,12 +556,15 @@ async function applyChanges(
     operations.push({ path: '_系统/备份信息.json', data: jsonBytes(next) })
     await commitDisk(config, dir, module, operations, changes)
   } else await acknowledgeUnchanged(config, module, changes)
+  index.digest = next.indexes.record.all
+  session.index = index
   return { ids: [...consumed], bytes: snapshot.imageBytes }
 }
 async function reconcile(
   config: BackupConfig,
   dir: FileSystemDirectoryHandle,
   module: BackupModule,
+  session: IndexSession,
   report: (scan: ScanProgress) => void,
   restart = false
 ) {
@@ -587,7 +598,7 @@ async function reconcile(
       scan.phase = records && module === 'outfits' ? 'ignored' : 'cleanup'
       scan.after = undefined
     } else {
-      const result = await applyChanges(config, dir, module, {
+      const result = await applyChanges(config, dir, module, session, {
         ids: records ? keys : [],
         images: new Set(),
         ignored: records ? [] : keys,
@@ -609,7 +620,9 @@ async function reconcile(
     if (!scan.cleanStart) {
       const manifest = await trackedManifest(config, dir, module)
       for (const bucket of Object.keys(manifest.indexes.record)) {
-        const savedIds = Object.keys(await readIndex(dir, manifest.indexes.record[bucket]))
+        const savedIds = Object.keys(
+          (await readVerifiedIndex(dir, manifest.indexes.record[bucket], session.index)).value
+        )
         for (let offset = 0; offset < savedIds.length; offset += BATCH_RECORDS) {
           await ensureActive(config, module)
           const ids: string[] = []
@@ -618,7 +631,7 @@ async function reconcile(
             if (!value) throw new Error('清理核对发现记录缺失')
             ids.push(value.id)
           }
-          await applyChanges(config, dir, module, {
+          await applyChanges(config, dir, module, session, {
             ids,
             images: new Set(),
             ignored: []
@@ -630,14 +643,14 @@ async function reconcile(
       const saved = (await readJson<Record<string, unknown>>(dir, '忽略搭配码.json')) ?? {}
       const keys = Object.keys(saved)
       for (let i = 0; i < keys.length; i += BATCH_RECORDS)
-        await applyChanges(config, dir, module, {
+        await applyChanges(config, dir, module, session, {
           ids: [],
           images: new Set(),
           ignored: keys.slice(i, i + BATCH_RECORDS)
         })
     }
     // 空库也需要真实写入标签和模块信息，不能跳过并显示成功。
-    await applyChanges(config, dir, module, {
+    await applyChanges(config, dir, module, session, {
       ids: [],
       images: new Set(),
       ignored: []
@@ -705,10 +718,11 @@ export async function syncModule(
       } catch (error) {
         if ((error as DOMException).name !== 'NotFoundError') throw error
       }
+      const session: IndexSession = {}
       await resumePending(config, dir, module)
       await guardUnexpectedEmpty(config, dir, module)
       if (!config.initialized[module])
-        await reconcile(config, dir, module, (scan) => {
+        await reconcile(config, dir, module, session, (scan) => {
           progress.processed = scan.processed
           progress.total = scan.total
           progress.bytes = scan.bytes
@@ -719,13 +733,13 @@ export async function syncModule(
         const pending = await dirtyChanges(module)
         if (!pending.length) break
         if (pending.some((x) => x.key[1] === 'reset')) {
-          await reconcile(config, dir, module, () => undefined, true)
+          await reconcile(config, dir, module, session, () => undefined, true)
           await acknowledgeUnchanged(
             config,
             module,
             pending.filter((x) => x.key[1] === 'reset')
           )
-        } else await applyChanges(config, dir, module, taskFor(pending))
+        } else await applyChanges(config, dir, module, session, taskFor(pending))
       }
       await ensureActive(config, module)
       if ((await dirtyChanges(module, 1)).length) {
@@ -956,6 +970,7 @@ export async function buildModuleCopy(
   guard: () => Promise<boolean>,
   progress: (processed: number, total: number) => void
 ): Promise<import('./disk').ModuleManifest> {
+  const session: IndexSession = {}
   rebuildGuards.set(config, guard)
   try {
     const total = await countBrowserRecords(module)
@@ -965,7 +980,7 @@ export async function buildModuleCopy(
       await ensureActive(config, module)
       const keys = await currentKeys(ADAPTERS[module].records, after)
       if (!keys.length) break
-      const result = await applyChanges(config, dir, module, {
+      const result = await applyChanges(config, dir, module, session, {
         ids: keys,
         images: new Set(),
         ignored: [],
@@ -981,7 +996,7 @@ export async function buildModuleCopy(
       while (true) {
         const codes = await currentKeys(OUTFIT_IGNORED_CODES_STORE, after)
         if (!codes.length) break
-        await applyChanges(config, dir, module, {
+        await applyChanges(config, dir, module, session, {
           ids: [],
           images: new Set(),
           ignored: codes
@@ -989,7 +1004,7 @@ export async function buildModuleCopy(
         after = codes.at(-1)
       }
     }
-    await applyChanges(config, dir, module, {
+    await applyChanges(config, dir, module, session, {
       ids: [],
       images: new Set(),
       ignored: []

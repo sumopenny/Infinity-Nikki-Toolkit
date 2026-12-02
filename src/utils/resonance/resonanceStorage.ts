@@ -20,12 +20,6 @@ export async function loadResonanceRecords(): Promise<ResonanceRecord[]> {
   return value as ResonanceRecord[]
 }
 
-/** 整批替换全部共鸣记录，固定输入快照并等待事务提交；失败时原数据不变。 */
-export async function saveResonanceRecords(records: ResonanceRecord[]): Promise<void> {
-  const snapshot = cloneResonanceRecords(records)
-  await transact('readwrite', (store) => store.put(snapshot, RECORDS_KEY))
-}
-
 /** 完整备份恢复在同一读写事务内合并最新记录；只覆盖备份中的 ID，不回写页面旧快照。 */
 export async function mergeResonanceRecords(
   incoming: ResonanceRecord[]

@@ -1,9 +1,9 @@
+import { invalidateCacheWrites } from '../../src/utils/cacheLifecycle'
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
-  clearOutfitCodeParseCache,
   OutfitCodeParseError,
   normalizeLookbookCode,
   parseOutfitCode
@@ -14,6 +14,12 @@ import {
   decodeLookbookPayload,
   decodeLookbookShareCodePathId
 } from '../../src/utils/outfit/lookbookWasmClient'
+
+// Follow the application sequence: drain old writes before deleting persisted caches.
+async function clearParseCaches(): Promise<void> {
+  await invalidateCacheWrites()
+  await directoryStorage.clearSavedParseCaches()
+}
 
 const wasmBytes = readFileSync(resolve(process.cwd(), 'src/assets/lookbook-parser.wasm'))
 const validCode = '1I43NTCbOn0'
@@ -64,7 +70,7 @@ describe('normalizeLookbookCode', () => {
 })
 
 describe('parseOutfitCode', () => {
-  afterEach(clearOutfitCodeParseCache)
+  afterEach(clearParseCaches)
 
   it('requests the reported code without native throwIfAborted', async () => {
     const descriptor = Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'throwIfAborted')!
@@ -140,7 +146,7 @@ describe('parseOutfitCode', () => {
       vi.fn().mockImplementation(async () => jsonResponse(raw))
     )
     const direct = await parseOutfitCode(validCode)
-    await clearOutfitCodeParseCache()
+    await clearParseCaches()
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async () => jsonResponse(third))
@@ -187,7 +193,7 @@ describe('parseOutfitCode', () => {
     expect(result.code).toBe(normalizedCode)
     expect(save).toHaveBeenCalledOnce()
     let cleared = false
-    const clear = clearOutfitCodeParseCache().then(() => {
+    const clear = clearParseCaches().then(() => {
       cleared = true
     })
     await Promise.resolve()
@@ -206,7 +212,7 @@ describe('parseOutfitCode', () => {
       vi.fn(async () => jsonResponse({ clothes: [] }))
     )
     await expect(parseOutfitCode(validCode)).resolves.toMatchObject({ code: normalizedCode })
-    await clearOutfitCodeParseCache()
+    await clearParseCaches()
   })
 
   it('清理开始前的慢请求不能在清理后写回内存或数据库', async () => {
@@ -224,7 +230,7 @@ describe('parseOutfitCode', () => {
     vi.stubGlobal('fetch', fetchMock)
     const pending = parseOutfitCode(validCode)
     await vi.waitFor(() => expect(finish).toBeDefined())
-    await clearOutfitCodeParseCache()
+    await clearParseCaches()
     finish(jsonResponse({ clothes: [] }))
     await pending
     expect(save).not.toHaveBeenCalled()
@@ -489,7 +495,7 @@ describe('lookbook WASM native output', () => {
 })
 
 describe('lookbook cloth types', () => {
-  afterEach(clearOutfitCodeParseCache)
+  afterEach(clearParseCaches)
 
   it('infers the cloth type when the upstream type is missing or malformed', async () => {
     vi.stubGlobal(
@@ -513,7 +519,7 @@ describe('lookbook cloth types', () => {
 })
 
 it('retains customized accessory IDs in persisted results, excluding empty entries', async () => {
-  await clearOutfitCodeParseCache()
+  await clearParseCaches()
   const body =
     '{"Content":{"Content":{"wearingClothes":[2021710041,1025720062],"attachmentData":[:2021710041:{"0":{"BoneName":"NP_PAP_AHE_01","Offset":{"Scale3D":{"X":1.06}}}},1025720062:[{"BoneName":"NP_PAP_AHC_01"}],123:{},456:[]]}}}'
   const save = vi.spyOn(directoryStorage, 'saveOutfitParseResult').mockResolvedValue()
@@ -525,32 +531,35 @@ it('retains customized accessory IDs in persisted results, excluding empty entri
   expect(result.customizedItemIds).toEqual([1025720062, 2021710041])
   expect(result.wearingClothes.map((item) => item.itemId)).toEqual([1025720062, 2021710041])
   await vi.waitFor(() => expect(save).toHaveBeenCalledWith('1tARmUbRRuR#', result))
-  await clearOutfitCodeParseCache()
+  await clearParseCaches()
 })
 
-it.each([undefined, 1, 2, 3, 4, 5, 6, 7, 8])('refreshes customization cache version %s once', async (version) => {
-  await clearOutfitCodeParseCache()
-  vi.spyOn(directoryStorage, 'getSavedOutfitParseResult').mockResolvedValue({
-    code: normalizedCode,
-    wearingClothes: [{ itemId: 1023710355, clothType: 71, outfitId: null }],
-    dyeItems: [],
-    customizedItemIds: [1023710355],
-    customizationVersion: version,
-    customizations: []
-  })
-  const save = vi.spyOn(directoryStorage, 'saveOutfitParseResult').mockResolvedValue()
-  const fetchMock = vi.fn().mockResolvedValue(
-    jsonResponse({
-      Content: { Content: { wearingClothes: [1023710355] } }
+it.each([undefined, 1, 2, 3, 4, 5, 6, 7, 8])(
+  'refreshes customization cache version %s once',
+  async (version) => {
+    await clearParseCaches()
+    vi.spyOn(directoryStorage, 'getSavedOutfitParseResult').mockResolvedValue({
+      code: normalizedCode,
+      wearingClothes: [{ itemId: 1023710355, clothType: 71, outfitId: null }],
+      dyeItems: [],
+      customizedItemIds: [1023710355],
+      customizationVersion: version,
+      customizations: []
     })
-  )
-  vi.stubGlobal('fetch', fetchMock)
-  const result = await parseOutfitCode(validCode)
-  expect(result.customizationVersion).toBe(9)
-  expect(result.customizations).toEqual([])
-  expect(fetchMock).toHaveBeenCalledTimes(1)
-  await expect(parseOutfitCode(validCode)).resolves.toEqual(result)
-  expect(fetchMock).toHaveBeenCalledTimes(1)
-  await vi.waitFor(() => expect(save).toHaveBeenCalledWith(normalizedCode, result))
-  await clearOutfitCodeParseCache()
-})
+    const save = vi.spyOn(directoryStorage, 'saveOutfitParseResult').mockResolvedValue()
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        Content: { Content: { wearingClothes: [1023710355] } }
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await parseOutfitCode(validCode)
+    expect(result.customizationVersion).toBe(9)
+    expect(result.customizations).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await expect(parseOutfitCode(validCode)).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith(normalizedCode, result))
+    await clearParseCaches()
+  }
+)

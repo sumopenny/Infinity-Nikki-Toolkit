@@ -1,3 +1,4 @@
+import { seedResonanceRecords } from '../helpers/storageFixtures'
 import { useLegacyJsonClone } from '../helpers/legacyJsonClone'
 import 'fake-indexeddb/auto'
 import { defineComponent, provide, ref } from 'vue'
@@ -17,7 +18,7 @@ import {
   writeArchive
 } from '../../src/utils/cloud/archiveClient'
 import { clearAllBrowserData, runStoreRequest } from '../../src/utils/file-system/database'
-import { saveResonanceRecords } from '../../src/utils/resonance/resonanceStorage'
+
 import { updateWardrobe } from '../../src/utils/wardrobe/wardrobeStorage'
 import { readArchiveLocal } from '../../src/utils/cloud/archiveStorage'
 import { CloudRequestError } from '../../src/utils/cloud/cloudClient'
@@ -66,7 +67,7 @@ beforeEach(async () => {
     replayed: false
   })
   await clearAllBrowserData()
-  await saveResonanceRecords([resonanceFixture('local')])
+  await seedResonanceRecords([resonanceFixture('local')])
   await updateWardrobe(() => ({ ...wardrobeFixture(), regionScope: 'cn' }))
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '')
@@ -196,7 +197,7 @@ describe('shared archive cloud window', () => {
     expect(sync.canSubmit.value).toBe(true)
   })
   it('distinguishes cleared local data from a valid imported zero-piece wardrobe', async () => {
-    await saveResonanceRecords([])
+    await seedResonanceRecords([])
     await updateWardrobe(() => ({
       entries: {},
       unknownSuitIds: [],
@@ -246,7 +247,7 @@ describe('shared archive cloud window', () => {
       expect(panel().textContent).toContain('joint-trace')
       expect(sync.phase.value).toBe('uncertain')
       expect(panel().querySelector('fieldset')?.hasAttribute('disabled')).toBe(true)
-      await saveResonanceRecords([resonanceFixture('changed')])
+      await seedResonanceRecords([resonanceFixture('changed')])
       await submit()
       expect(JSON.stringify(vi.mocked(writeArchive).mock.calls[1][2])).toBe(pending)
     }
@@ -289,7 +290,7 @@ describe('shared archive cloud window', () => {
     expect(sync.error.value).toBe('ACCOUNT_CHANGED')
   })
   it('does not submit when neither module has a usable source', async () => {
-    await saveResonanceRecords([])
+    await seedResonanceRecords([])
     await updateWardrobe(() => ({
       entries: {},
       unknownSuitIds: [],

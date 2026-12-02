@@ -258,19 +258,27 @@ export interface IndexEntry {
   sha256: string
   image: Entry['image']
 }
-export async function readIndexMetadata(
+/** 仅供一次受控同步复用；每次仍读取磁盘并验证摘要，不能靠内存跳过外部修改检测。 */
+export interface VerifiedIndex {
+  digest: string | undefined
+  value: Record<string, IndexEntry>
+  names: Map<string, string>
+}
+export async function readVerifiedIndex(
   dir: FileSystemDirectoryHandle,
-  expected?: string
-): Promise<Record<string, IndexEntry>> {
+  expected?: string,
+  cached?: VerifiedIndex
+): Promise<VerifiedIndex> {
   const bytes = await readBytes(dir, INDEX_PATH, MAX_JSON_BYTES)
   if (!bytes) {
     if (expected) throw new Error('索引文件缺失')
-    return {}
+    return { digest: undefined, value: Object.create(null), names: new Map() }
   }
   if (!expected || (await digest(bytes)) !== expected) throw new Error('索引已被外部修改')
+  if (cached && cached.digest === expected) return cached
   const value = parseJson<Record<string, IndexEntry>>(bytes)
   if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error('索引内容无效')
-  const names = new Set<string>()
+  const names = new Map<string, string>()
   for (const [id, item] of Object.entries(value)) {
     checkedId(id)
     const name = id.toLocaleLowerCase('en-US')
@@ -283,9 +291,15 @@ export async function readIndexMetadata(
       !HASH.test(item.sha256)
     )
       throw new Error(`索引内容或 ID 无效：${id}`)
-    names.add(name)
+    names.set(name, id)
   }
-  return value
+  return { digest: expected, value: Object.assign(Object.create(null), value), names }
+}
+export async function readIndexMetadata(
+  dir: FileSystemDirectoryHandle,
+  expected?: string
+): Promise<Record<string, IndexEntry>> {
+  return (await readVerifiedIndex(dir, expected)).value
 }
 export async function readIndex(dir: FileSystemDirectoryHandle, expected?: string) {
   const metadata = await readIndexMetadata(dir, expected)

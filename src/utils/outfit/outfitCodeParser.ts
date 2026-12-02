@@ -13,11 +13,7 @@ import {
   registerCacheReset
 } from '../cacheLifecycle'
 // 搭配码解析：缓存未命中时获取官方原始数据，在本地通过 WASM 解码。
-import {
-  clearSavedOutfitParseResults,
-  getSavedOutfitParseResult,
-  saveOutfitParseResult
-} from '../file-system/directoryStorage'
+import { getSavedOutfitParseResult, saveOutfitParseResult } from '../file-system/directoryStorage'
 import { inferClothTypeFromItemId } from './clothType'
 import { lookbookTiming, measureLookbook } from './lookbookDiagnostics'
 
@@ -27,8 +23,6 @@ const LOOKBOOK_REQUEST_TIMEOUT_MS = 15_000
 
 const parsedResultCache = new Map<string, LookbookDecodeResult>()
 const pendingParseRequests = new Map<string, Promise<LookbookDecodeResult>>()
-const pendingCacheWrites = new Set<Promise<void>>()
-let parseCacheGeneration = 0
 
 export type LookbookParseError = 'invalid' | 'unavailable'
 export type LookbookFailureReason =
@@ -133,12 +127,20 @@ const isCachedParseResult = (value: unknown, code: string): value is LookbookDec
   const result = value as Partial<LookbookDecodeResult>
   if (
     result.code !== code ||
-    (result.customizationInput != null && (typeof result.customizationInput !== 'string' || result.customizationInput.length > 4194304)) ||
+    (result.customizationInput != null &&
+      (typeof result.customizationInput !== 'string' ||
+        result.customizationInput.length > 4194304)) ||
     (result.customizations !== undefined && !isCustomizationList(result.customizations)) ||
     (result.customizationVersion !== undefined &&
       result.customizationVersion !== 1 &&
       result.customizationVersion !== 2 &&
-      result.customizationVersion !== 3 && result.customizationVersion !== 4 && result.customizationVersion !== 5 && result.customizationVersion !== 6 && result.customizationVersion !== 7 && result.customizationVersion !== 8 && result.customizationVersion !== 9) ||
+      result.customizationVersion !== 3 &&
+      result.customizationVersion !== 4 &&
+      result.customizationVersion !== 5 &&
+      result.customizationVersion !== 6 &&
+      result.customizationVersion !== 7 &&
+      result.customizationVersion !== 8 &&
+      result.customizationVersion !== 9) ||
     (result.customizationVersion !== undefined && !Array.isArray(result.customizations)) ||
     !Array.isArray(result.wearingClothes) ||
     !Array.isArray(result.dyeItems) ||
@@ -428,9 +430,7 @@ export async function parseOutfitCode(rawCode: string): Promise<LookbookDecodeRe
   if (pending) return measureLookbook('pending_request', () => pending)
 
   const generation = cacheGeneration()
-  const localGeneration = parseCacheGeneration
-  const isCurrent = () =>
-    localGeneration === parseCacheGeneration && isCurrentCacheGeneration(generation)
+  const isCurrent = () => isCurrentCacheGeneration(generation)
   const request = (async () => {
     const resultFromCache = await readCachedOutfitResult(code)
     if (resultFromCache && !needsCustomizationRefresh(resultFromCache)) {
@@ -443,11 +443,9 @@ export async function parseOutfitCode(rawCode: string): Promise<LookbookDecodeRe
     if (isCurrent()) {
       parsedResultCache.set(code, result)
       // 后台保存不阻塞界面；清理时等待已开始的写入，并阻止旧请求再次写回。
-      const write = measureLookbook('indexeddb_write', () =>
+      void measureLookbook('indexeddb_write', () =>
         persistCacheIfCurrent(generation, () => saveOutfitParseResult(code, result))
       ).catch(() => undefined)
-      pendingCacheWrites.add(write)
-      void write.finally(() => pendingCacheWrites.delete(write))
     }
     return result
   })()
@@ -460,14 +458,7 @@ export async function parseOutfitCode(rawCode: string): Promise<LookbookDecodeRe
 }
 
 function resetMemoryCache(): void {
-  parseCacheGeneration++
   parsedResultCache.clear()
   pendingParseRequests.clear()
 }
 registerCacheReset('outfit-code', resetMemoryCache)
-
-export async function clearOutfitCodeParseCache(): Promise<void> {
-  resetMemoryCache()
-  await Promise.allSettled([...pendingCacheWrites])
-  if (typeof indexedDB !== 'undefined') await clearSavedOutfitParseResults()
-}

@@ -5,8 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   loadResonanceRecords,
   clearResonanceRecords,
-  mergeResonanceRecords,
-  saveResonanceRecords
+  mergeResonanceRecords
 } from '../../src/utils/resonance/resonanceStorage'
 import type { ResonanceRecord } from '../../src/utils/resonance/resonanceTypes'
 
@@ -69,7 +68,7 @@ describe('resonanceStorage', () => {
     })
     albumDb.close()
 
-    await saveResonanceRecords([record])
+    await mergeResonanceRecords([record])
     await expect(loadResonanceRecords()).resolves.toEqual([record])
 
     const upgradedDb = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -94,17 +93,6 @@ describe('resonanceStorage', () => {
     await expect(loadResonanceRecords()).resolves.toEqual([])
   })
 
-  it('replaces all records and fixes the input snapshot before saving', async () => {
-    await saveResonanceRecords([record, { ...record, id: 'old-only' }])
-    const incoming = [{ ...record, outfitName: { zh: '新记录', en: 'New record' } }]
-    const saving = saveResonanceRecords(incoming)
-    incoming.length = 0
-    await saving
-    expect(await loadResonanceRecords()).toEqual([
-      { ...record, outfitName: { zh: '新记录', en: 'New record' } }
-    ])
-  })
-
   it('merges concurrent imports using the latest committed records', async () => {
     const first = { ...record, id: 'first' },
       second = { ...record, id: 'second' }
@@ -118,8 +106,8 @@ describe('resonanceStorage', () => {
   })
 
   it('does not resurrect cleared records and treats empty imports as a no-op', async () => {
-    await saveResonanceRecords([record])
-    await saveResonanceRecords([])
+    await mergeResonanceRecords([record])
+    await clearResonanceRecords(await loadResonanceRecords())
     const incoming = { ...record, id: 'new' }
     expect(await mergeResonanceRecords([incoming])).toEqual([incoming])
     expect(await mergeResonanceRecords([])).toEqual([incoming])
@@ -138,7 +126,7 @@ describe('resonanceStorage', () => {
   })
 
   it('reports transaction failure after put success without changing existing records', async () => {
-    await saveResonanceRecords([record])
+    await mergeResonanceRecords([record])
     const original = IDBObjectStore.prototype.put
     vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
       this: IDBObjectStore,
@@ -149,13 +137,13 @@ describe('resonanceStorage', () => {
         request.addEventListener('success', () => this.transaction.abort())
       return request
     })
-    await expect(saveResonanceRecords([{ ...record, id: 'new' }])).rejects.toThrow()
+    await expect(mergeResonanceRecords([{ ...record, id: 'new' }])).rejects.toThrow()
     expect(await loadResonanceRecords()).toEqual([record])
   })
 })
 
 it('rejects clearing a stale snapshot after another page imports records', async () => {
-  await saveResonanceRecords([record])
+  await mergeResonanceRecords([record])
   const baseline = await loadResonanceRecords()
   await mergeResonanceRecords([{ ...record, id: 'new-record' }])
   await expect(clearResonanceRecords(baseline)).rejects.toThrow('changed')

@@ -1,3 +1,4 @@
+import { resetCameraStorage } from '../helpers/storageFixtures'
 import { saveConfig } from '../helpers/directoryBackupFs'
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,11 +12,7 @@ import {
 } from '../../src/utils/file-system/database'
 import { runDatabaseTransaction } from '../../src/utils/file-system/transaction'
 import { saveOutfit, deleteOutfitTag } from '../../src/utils/outfit/outfitStorage'
-import {
-  saveCameraFavorite,
-  deleteCameraFavoriteTag,
-  clearCameraFavorites
-} from '../../src/utils/photo-params/favorites'
+import { saveCameraFavorite, deleteCameraFavoriteTag } from '../../src/utils/photo-params/favorites'
 import { withExclusiveBusiness } from '../../src/utils/directory-backup/coordination'
 import {
   loadConfig,
@@ -193,7 +190,7 @@ describe('事务与增量读写边界', () => {
     expect((await dirtyChanges('camera')).some((x) => x.key[1] === 'record')).toBe(true)
     await sync(config)
     await sync(config, 'camera')
-    await clearCameraFavorites()
+    await resetCameraStorage()
     expect((await sync(config, 'camera')).count).toBe(0)
     expect((await sync(config)).count).toBe(1)
   })
