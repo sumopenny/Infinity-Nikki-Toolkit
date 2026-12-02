@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ShareImageDialog from './ShareImageDialog.vue'
-import OutfitCustomParameters from './OutfitCustomParameters.vue'
+import OutfitCustomDetails from './OutfitCustomDetails.vue'
 import { reportError as captureDiagnosticError } from '../utils/errorReporting/errorReporter'
 import { buildParseItems, type ParseItemView } from '../utils/outfit/parseItemView'
 import CatalogImage from './CatalogImage.vue'
@@ -88,7 +88,7 @@ const selectedCustomization = computed(() =>
   decoded.value?.customizations?.find((item) => item.itemId === selectedDetail.value?.itemId)
 )
 const hasDetailParameters = computed(() =>
-  Boolean(selectedDetail.value?.dyes.length || selectedCustomization.value?.regions.length)
+  Boolean(selectedDetail.value?.dyes.length || selectedCustomization.value?.regions.length || decoded.value?.customizedItemIds?.includes(selectedDetail.value?.itemId ?? -1))
 )
 const makeupData = shallowRef<MakeupCatalogData | null>(null)
 const makeupPreview = shallowRef<MakeupEntry | null>(null)
@@ -740,9 +740,10 @@ onBeforeUnmount(() => {
                     </table>
                   </div>
                 </template>
-                <OutfitCustomParameters
-                  v-if="selectedCustomization?.regions.length"
-                  :customization="selectedCustomization"
+                <OutfitCustomDetails
+                  v-if="decoded && (selectedCustomization?.regions.length || decoded.customizedItemIds?.includes(selectedDetail.itemId))"
+                  :result="decoded"
+                  :item-id="selectedDetail.itemId"
                   :language="language"
                   :class="{ 'custom-after-dyes': selectedDetail.dyes.length }"
                 />

@@ -12,4 +12,8 @@ it('ships only the parser entrypoints used by production callers', () => {
     'parseHomeBuildResponse'
   ])
   expect(exports('lookbook-parser')).toEqual(['decodeOutfitPayload'])
+  expect(exports('customization-parser')).toEqual(['decodeCustomizationDetails'])
+  for (const name of ['lookbook-parser', 'photo-params']) {
+    expect(readFileSync(`src/assets/${name}.wasm`).length).toBeLessThan(200_000)
+  }
 })

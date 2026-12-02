@@ -528,7 +528,7 @@ it('retains customized accessory IDs in persisted results, excluding empty entri
   await clearOutfitCodeParseCache()
 })
 
-it.each([undefined, 1, 2, 3, 4, 5, 6, 7])('refreshes customization cache version %s once', async (version) => {
+it.each([undefined, 1, 2, 3, 4, 5, 6, 7, 8])('refreshes customization cache version %s once', async (version) => {
   await clearOutfitCodeParseCache()
   vi.spyOn(directoryStorage, 'getSavedOutfitParseResult').mockResolvedValue({
     code: normalizedCode,
@@ -546,7 +546,7 @@ it.each([undefined, 1, 2, 3, 4, 5, 6, 7])('refreshes customization cache version
   )
   vi.stubGlobal('fetch', fetchMock)
   const result = await parseOutfitCode(validCode)
-  expect(result.customizationVersion).toBe(8)
+  expect(result.customizationVersion).toBe(9)
   expect(result.customizations).toEqual([])
   expect(fetchMock).toHaveBeenCalledTimes(1)
   await expect(parseOutfitCode(validCode)).resolves.toEqual(result)

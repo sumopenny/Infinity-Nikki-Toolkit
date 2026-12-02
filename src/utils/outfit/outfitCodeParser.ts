@@ -76,6 +76,7 @@ export interface LookbookCloth {
 export interface LookbookDecodeResult {
   code: string
   customizedItemIds?: number[]
+  customizationInput?: string | null
   customizationVersion?: number
   customizations?: OutfitCustomization[]
   wearingClothes: LookbookCloth[]
@@ -132,11 +133,12 @@ const isCachedParseResult = (value: unknown, code: string): value is LookbookDec
   const result = value as Partial<LookbookDecodeResult>
   if (
     result.code !== code ||
+    (result.customizationInput != null && (typeof result.customizationInput !== 'string' || result.customizationInput.length > 4194304)) ||
     (result.customizations !== undefined && !isCustomizationList(result.customizations)) ||
     (result.customizationVersion !== undefined &&
       result.customizationVersion !== 1 &&
       result.customizationVersion !== 2 &&
-      result.customizationVersion !== 3 && result.customizationVersion !== 4 && result.customizationVersion !== 5 && result.customizationVersion !== 6 && result.customizationVersion !== 7 && result.customizationVersion !== 8) ||
+      result.customizationVersion !== 3 && result.customizationVersion !== 4 && result.customizationVersion !== 5 && result.customizationVersion !== 6 && result.customizationVersion !== 7 && result.customizationVersion !== 8 && result.customizationVersion !== 9) ||
     (result.customizationVersion !== undefined && !Array.isArray(result.customizations)) ||
     !Array.isArray(result.wearingClothes) ||
     !Array.isArray(result.dyeItems) ||
@@ -408,7 +410,7 @@ export async function readCachedOutfitResult(code: string): Promise<LookbookDeco
 }
 
 function needsCustomizationRefresh(result: LookbookDecodeResult): boolean {
-  return Boolean(result.customizedItemIds?.length && result.customizationVersion !== 8)
+  return Boolean(result.customizedItemIds?.length && result.customizationVersion !== 9)
 }
 
 /** 解析搭配码；成功结果持久化到 IndexedDB，存储不可用时回退到在线请求。 */
