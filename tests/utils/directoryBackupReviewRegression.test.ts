@@ -22,7 +22,11 @@ import {
 } from '../../src/utils/file-system/database'
 import { runDatabaseTransaction } from '../../src/utils/file-system/transaction'
 import { markConfirmedDeletion } from '../../src/utils/directory-backup/changeJournal'
-import { saveCameraFavorite, deleteCameraFavorite } from '../../src/utils/photo-params/favorites'
+import {
+  saveCameraFavorite,
+  deleteCameraFavorite,
+  readCameraFavorites
+} from '../../src/utils/photo-params/favorites'
 beforeEach(resetDatabase)
 it('refuses reset when another tab saved after confirmation', async () => {
   const { config } = await setup()
@@ -104,6 +108,9 @@ it('allows a confirmed single camera deletion to reach zero', async () => {
     null
   )
   await sync(config, 'camera')
-  await deleteCameraFavorite(id, true)
+  await deleteCameraFavorite(
+    (await readCameraFavorites(false)).records.find((record) => record.id === id)!,
+    true
+  )
   expect(await sync(config, 'camera')).toMatchObject({ state: 'synced', count: 0 })
 })

@@ -9,7 +9,7 @@ import {
   OUTFIT_IMAGES_STORE
 } from '../../src/utils/file-system/database'
 import { runDatabaseTransaction } from '../../src/utils/file-system/transaction'
-import { digest, MODULE_NAMES, moduleDirectory } from '../../src/utils/directory-backup/disk'
+import { digest, moduleDirectory } from '../../src/utils/directory-backup/disk'
 import type { BackupModule } from '../../src/utils/directory-backup/changeJournal'
 
 export interface IoEvent {
@@ -228,7 +228,6 @@ export async function moduleDir(directory: MemoryDirectory, module: BackupModule
   const root = asHandle(directory)
   return moduleDirectory(root, module)
 }
-export const modulePrefix = (module: BackupModule = 'outfits') => `${MODULE_NAMES[module]}/`
 
 export async function saveConfig(config: BackupConfig): Promise<void> {
   await runStoreRequest(BACKUP_SETTINGS_STORE, 'readwrite', (store) => store.put(config))

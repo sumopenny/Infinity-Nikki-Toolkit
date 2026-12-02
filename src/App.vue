@@ -131,9 +131,11 @@ import {
   Upload,
   UsersRound
 } from 'lucide-vue-next'
-import UpdateLogDialog from './components/UpdateLogDialogContent.vue'
+import { updateLogZh, updateLogEn } from './i18n/messages/updateLog'
+import { helpAboutZh, helpAboutEn } from './i18n/messages/helpAbout'
+import UpdateLogDialog from './components/UpdateLogDialog.vue'
 import DataStorageReminder from './components/DataStorageReminder.vue'
-import HelpAboutDialog from './components/HelpAboutDialogContent.vue'
+import HelpAboutDialog from './components/HelpAboutDialog.vue'
 import PrivacyPolicyDialog from './components/PrivacyPolicyDialog.vue'
 import AlbumEntryHelp from './components/AlbumEntryHelp.vue'
 import AlbumViewSwitcher, { type AlbumView } from './components/AlbumViewSwitcher.vue'
@@ -1504,24 +1506,49 @@ async function clearData() {
 
   await operations.run('website-reset', async () => {
     suppressLocalPersistence = true
+    let businessCleared = false
+    let incomplete = false
     try {
       photoActionParsing.reset()
       photoParams.close()
       await invalidateCacheWrites()
-      await pauseBackupsForBrowserReset(clearSiteData, resetBaseline)
-      publishStatus({
-        type: 'custom',
-        message: locale.value.app.clearDataStatus,
-        tone: 'success'
-      })
-      // 整页重新初始化，避免收藏、筛选、目录句柄和解析器继续使用旧的内存状态。
-      location.reload()
+      await pauseBackupsForBrowserReset(async () => {
+        const failures = await clearSiteData(() => {
+          businessCleared = true
+        })
+        incomplete = failures.length > 0
+        for (const failure of failures)
+          captureDiagnosticError(failure.error, {
+            module: 'app',
+            action: `clear-${failure.target}`
+          })
+      }, resetBaseline)
     } catch (error) {
       captureDiagnosticError(error, { module: 'app', action: 'clear-site-data' })
-      publishStatus({ type: 'custom', message: locale.value.app.clearDataFailed, tone: 'error' })
+      incomplete = true
     } finally {
-      suppressLocalPersistence = false
+      if (!businessCleared) suppressLocalPersistence = false
     }
+    if (!businessCleared) {
+      publishStatus({ type: 'custom', message: locale.value.app.clearDataFailed, tone: 'error' })
+      return
+    }
+    // 即使重载被延迟，旧页面也不能重新写入已清空的存储。
+    activeOperation.value = 'loading'
+    if (incomplete) {
+      await openConfirmDialog({
+        title: language.value === 'zh' ? '业务数据已清除' : 'Local records cleared',
+        message:
+          language.value === 'zh'
+            ? '本地业务数据已清除，但部分浏览器设置、缓存或清理收尾未能完成。页面将重新加载。'
+            : 'Local records were cleared, but some browser settings, caches or cleanup steps could not be cleared. The page will reload.',
+        tone: 'warning',
+        confirmLabel: language.value === 'zh' ? '重新加载' : 'Reload'
+      })
+    } else {
+      publishStatus({ type: 'custom', message: locale.value.app.clearDataStatus, tone: 'success' })
+    }
+    location.reload()
   })
 }
 
@@ -3546,7 +3573,7 @@ function importAllDataFromMenu() {
       v-if="mountedDialogs.has('UpdateLogDialog')"
       :visible="isUpdateLogVisible"
       :dismissed="updateLogDismissal"
-      :language="language"
+      :messages="language === 'zh' ? updateLogZh : updateLogEn"
       @close="closeUpdateLog"
       @after-close="showPendingDataReminder"
       @open-help="openHelpFromUpdateLog"
@@ -3556,7 +3583,7 @@ function importAllDataFromMenu() {
       v-if="mountedDialogs.has('HelpAboutDialog')"
       :visible="isHelpAboutVisible"
       :compact="compactLayout"
-      :language="language"
+      :messages="language === 'zh' ? helpAboutZh : helpAboutEn"
       @close="closeHelpAbout"
       @after-close="showPendingDataReminder"
     />

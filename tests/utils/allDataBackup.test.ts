@@ -883,3 +883,12 @@ it.each([
   expect(JSON.stringify(error)).not.toContain('private file contents')
   expect(await loadResonanceRecords()).toHaveLength(1)
 })
+
+it('prepares a full backup without reading the outer archive into an ArrayBuffer', async () => {
+  await seed()
+  const file = await exported()
+  vi.spyOn(file, 'arrayBuffer').mockRejectedValue(new Error('Whole archive allocation forbidden'))
+  const plan = await prepareAllDataBackup(file)
+  expect(plan.outfits.length).toBeGreaterThan(0)
+  expect(plan.camera.records).toHaveLength(1)
+})

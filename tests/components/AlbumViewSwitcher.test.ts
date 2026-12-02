@@ -4,7 +4,7 @@ import { messages } from '../../src/i18n'
 import AlbumViewSwitcher from '../../src/components/AlbumViewSwitcher.vue'
 
 describe('album view controls', () => {
-  it('renders the four separate entries in the required order', async () => {
+  it('renders the current navigation entries in the required order', async () => {
     const wrapper = mount(AlbumViewSwitcher, {
       props: {
         activeView: 'all',
@@ -13,7 +13,6 @@ describe('album view controls', () => {
         homeSchemesCount: 5,
         resonanceLabel: '共鸣',
         favoriteCount: 3,
-        trashCount: 2,
         outfitLabel: '搭配码',
         disabled: false,
         messages: messages.zh.viewNav
@@ -48,7 +47,6 @@ describe('album view controls', () => {
         homeSchemesCount: 0,
         resonanceLabel: '共鸣',
         favoriteCount: 0,
-        trashCount: 0,
         outfitLabel: '搭配码',
         disabled: false,
         messages: messages.zh.viewNav
@@ -87,7 +85,6 @@ it('localizes the resonance submenu and updates it when the language changes', a
       outfitsCount: 0,
       homeSchemesCount: 0,
       favoriteCount: 0,
-      trashCount: 0,
       outfitLabel: 'Outfits',
       disabled: false,
       messages: messages.en.viewNav

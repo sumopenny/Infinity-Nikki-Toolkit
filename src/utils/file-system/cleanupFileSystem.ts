@@ -207,7 +207,14 @@ async function sumEntrySize(
   for await (const [, childHandle] of (handle as FileSystemDirectoryHandle).entries()) {
     children.push(childHandle as FileSystemFileHandle | FileSystemDirectoryHandle)
   }
-  const childSums = await runWithConcurrency(children, sumEntrySize, { concurrency: 6 })
+  const childSums = await runWithConcurrency(
+    children.filter((child) => child.kind === 'file'),
+    sumEntrySize,
+    { concurrency: 6 }
+  )
+  // 子目录顺序遍历，避免每一层各自建立任务池放大全局文件读取并发。
+  for (const child of children)
+    if (child.kind === 'directory') childSums.push(await sumEntrySize(child))
   for (const childSum of childSums) {
     bytes += childSum.bytes
     fileCount += childSum.fileCount

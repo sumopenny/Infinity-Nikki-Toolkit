@@ -8,3 +8,15 @@ export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
     : sha256(new Uint8Array(bytes))
   return Array.from(hash, (value) => value.toString(16).padStart(2, '0')).join('')
 }
+
+/** Hash large archives without allocating an archive-sized ArrayBuffer. */
+export async function sha256Blob(blob: Blob): Promise<string> {
+  const hash = sha256.create()
+  try {
+    for (let offset = 0; offset < blob.size; offset += 1024 * 1024)
+      hash.update(new Uint8Array(await blob.slice(offset, offset + 1024 * 1024).arrayBuffer()))
+    return Array.from(hash.digest(), (value) => value.toString(16).padStart(2, '0')).join('')
+  } finally {
+    hash.destroy()
+  }
+}

@@ -205,24 +205,28 @@ export async function saveHomeScheme(input: SaveHomeSchemeInput): Promise<HomeSc
 
 /** 记录、图片和删除凭证在同一事务中提交；失败时整批回滚。 */
 export async function deleteHomeSchemes(
-  items: ReadonlyArray<Pick<HomeSchemeItem, 'id'>>,
+  items: ReadonlyArray<HomeSchemeRecord>,
   confirmed = false
 ): Promise<void> {
-  const ids = new Set(items.map((item) => item.id))
-  if (!ids.size) return
+  const expected = new Map(
+    items.map((item) => [item.id, JSON.stringify(normalizeHomeSchemeRecord(item))])
+  )
+  if (!expected.size) return
   await homeTransaction([HOME_SCHEMES_STORE, HOME_IMAGES_STORE], 'readwrite', async (tx) => {
+    for (const [id, snapshot] of expected) {
+      const current = await tx.objectStore(HOME_SCHEMES_STORE).get(id)
+      if (!current || JSON.stringify(normalizeHomeSchemeRecord(current)) !== snapshot)
+        throw new Error('home_scheme_record_changed')
+    }
     if (confirmed) markConfirmedDeletion(tx, 'home')
-    for (const id of ids) {
+    for (const id of expected.keys()) {
       await tx.objectStore(HOME_SCHEMES_STORE).delete(id)
       await tx.objectStore(HOME_IMAGES_STORE).delete(id)
     }
   })
 }
 
-export function deleteHomeScheme(
-  item: Pick<HomeSchemeItem, 'id'>,
-  confirmed = false
-): Promise<void> {
+export function deleteHomeScheme(item: HomeSchemeRecord, confirmed = false): Promise<void> {
   return deleteHomeSchemes([item], confirmed)
 }
 

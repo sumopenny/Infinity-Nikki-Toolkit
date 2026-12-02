@@ -4,6 +4,7 @@ import { DB_NAME, DB_VERSION, runStoreRequest } from '../../src/utils/file-syste
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   loadResonanceRecords,
+  clearResonanceRecords,
   mergeResonanceRecords,
   saveResonanceRecords
 } from '../../src/utils/resonance/resonanceStorage'
@@ -151,4 +152,14 @@ describe('resonanceStorage', () => {
     await expect(saveResonanceRecords([{ ...record, id: 'new' }])).rejects.toThrow()
     expect(await loadResonanceRecords()).toEqual([record])
   })
+})
+
+it('rejects clearing a stale snapshot after another page imports records', async () => {
+  await saveResonanceRecords([record])
+  const baseline = await loadResonanceRecords()
+  await mergeResonanceRecords([{ ...record, id: 'new-record' }])
+  await expect(clearResonanceRecords(baseline)).rejects.toThrow('changed')
+  expect(await loadResonanceRecords()).toHaveLength(2)
+  await clearResonanceRecords(await loadResonanceRecords())
+  expect(await loadResonanceRecords()).toEqual([])
 })

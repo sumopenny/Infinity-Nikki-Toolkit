@@ -139,7 +139,6 @@ describe('mobile navigation and collection controls', () => {
         outfitsCount: 0,
         homeSchemesCount: 0,
         favoriteCount: 0,
-        trashCount: 0,
         outfitLabel: '搭配码',
         disabled: false,
         messages: messages.zh.viewNav
@@ -171,7 +170,6 @@ describe('mobile navigation and collection controls', () => {
         themeMode: 'light',
         language: 'zh',
         messages: messages.zh.topBar,
-        viewMessages: messages.zh.viewNav,
         directorySupported: false
       },
       global: { stubs: { transition: false } }

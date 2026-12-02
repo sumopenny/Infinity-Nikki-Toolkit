@@ -214,3 +214,16 @@ it('rolls the whole home deletion batch back if a later record cannot be deleted
   )
   expect(new Set(remaining.images.keys())).toEqual(new Set([first.id, second.id]))
 })
+
+it('rejects the entire stale deletion batch and retains changed records and images', async () => {
+  const first = await saveHomeScheme({ ...input('FIRST'), imageFile: image() })
+  const second = await saveHomeScheme(input('SECOND'))
+  const changed = await saveHomeScheme({ ...input('SECOND'), item: second, name: 'New name' })
+  await expect(deleteHomeSchemes([first, second], true)).rejects.toThrow(
+    'home_scheme_record_changed'
+  )
+  const snapshot = await readHomeSchemeSnapshot()
+  expect(snapshot.records).toHaveLength(2)
+  expect(snapshot.records.find((item) => item.id === second.id)?.name).toBe(changed.name)
+  expect(snapshot.images.has(first.id)).toBe(true)
+})

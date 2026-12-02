@@ -10,15 +10,20 @@ import {
 } from '../wardrobe/wardrobeStorage'
 import { wardrobeRegionScope, type WardrobeRegionScope } from '../wardrobe/wardrobeRegion'
 import { hasWardrobeSnapshot } from '../wardrobe/wardrobeOwnership'
-import { strToU8, unzip } from 'fflate'
-import { BackupInputError, backupEntryError, isUnsafeBackupPath } from './backupDetector'
+import { strToU8 } from 'fflate'
+import {
+  BackupInputError,
+  backupEntryError,
+  readBackupZipDirectory,
+  readBackupZipEntry
+} from './backupDetector'
 import { backupPartBlob, downloadBackupBlob, type BackupDownload } from './zipBackup'
 import {
   exportOutfitBackup,
   prepareOutfitBackup,
   type PreparedOutfitBackup
 } from '../outfit/outfitBackup'
-import { hashOutfitBlob } from '../outfit/outfitStorage'
+import { sha256Blob } from '../sha256'
 import {
   exportHomeSchemeBackup,
   prepareHomeSchemeBackup,
@@ -96,7 +101,7 @@ export async function exportAllDataBackup(
       (entries.filter((entry) => entry.module === module).length + 1) +
       (module === 'resonance' || module === 'wardrobe' ? '.json' : '.zip')
     files.push({ name: path, blob })
-    entries.push({ module, path, size: blob.size, sha256: await hashOutfitBlob(blob) })
+    entries.push({ module, path, size: blob.size, sha256: await sha256Blob(blob) })
   }
   await exportOutfitBackup((_name, blob) => collect('outfits', blob))
   await exportHomeSchemeBackup((_name, blob) => collect('home', blob))
@@ -129,76 +134,30 @@ export async function exportAllDataBackup(
 async function readBundle(file: File): Promise<Map<string, Blob>> {
   if (!file.size || file.size > MAX_BYTES)
     throw new Error('总备份为空或过大 / Backup is empty or too large')
-  // Inspect content rather than MIME or extension: browser ZIP labels vary.
-  const header = new Uint8Array(await file.slice(0, 4).arrayBuffer())
-  if (
-    header[0] !== 0x50 ||
-    header[1] !== 0x4b ||
-    !((header[2] === 3 && header[3] === 4) || (header[2] === 5 && header[3] === 6))
-  )
-    throw new BackupInputError('not_zip')
-  const names = new Set<string>()
-  const fileNames = new Set<string>()
-  let expanded = 0,
-    failure: Error | null = null
-  const input = new Uint8Array(await file.arrayBuffer())
-  const entries = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
-    unzip(
-      input,
-      {
-        filter: (entry) => {
-          const directory = /^(outfits|home|camera|resonance|wardrobe)\/$/.test(entry.name)
-          const allowedFile =
-            /^(backup\.json|(outfits|home|camera)\/[1-9]\d*\.zip|(resonance|wardrobe)\/1\.json)$/.test(
-              entry.name
-            )
-          const limit = entry.name === 'backup.json' ? MAX_MANIFEST : 1024 ** 3
-          if (isUnsafeBackupPath(entry.name))
-            failure ??= backupEntryError('unsafe_path', entry.name, 'all')
-          else if (names.has(entry.name))
-            failure ??= backupEntryError('duplicate_entry', entry.name, 'all')
-          else if (names.size >= ALL_DATA_BACKUP_LIMITS.entries)
-            failure ??= new BackupInputError('too_many_entries')
-          else if (!directory && !allowedFile)
-            failure ??= backupEntryError('unsupported_entry', entry.name, 'all')
-          names.add(entry.name)
-          if (
-            !Number.isSafeInteger(entry.originalSize) ||
-            entry.originalSize < 0 ||
-            (directory && entry.originalSize !== 0)
-          )
-            failure ??= backupEntryError('unsupported_entry', entry.name, 'all')
-          if (!directory) {
-            fileNames.add(entry.name)
-            expanded += entry.originalSize
-            if (entry.originalSize > limit || expanded > MAX_BYTES)
-              failure ??= new BackupInputError('expanded_too_large')
-          }
-          // ZIP directory records contain no data and are not part of the manifest.
-          return !failure && !directory
-        }
-      },
-      (error, files) =>
-        error
-          ? reject(new BackupInputError('unreadable_zip', undefined, { cause: error }))
-          : resolve(files)
-    )
-  })
-  if (failure) throw failure
-  if (Object.keys(entries).length !== fileNames.size) throw new BackupInputError('incomplete')
-  const files = new Map<string, Blob>()
-  let actualSize = 0
-  for (const [name, bytes] of Object.entries(entries)) {
-    actualSize += bytes.length
+  const { entries, directoryOffset } = await readBackupZipDirectory(file, 'all')
+  if (entries.length > ALL_DATA_BACKUP_LIMITS.entries)
+    throw new BackupInputError('too_many_entries')
+  let expanded = 0
+  // Validate every name and declared size before decompressing members.
+  for (const entry of entries) {
+    const directory = /^(outfits|home|camera|resonance|wardrobe)\/$/.test(entry.name)
+    const allowed =
+      /^(backup\.json|(outfits|home|camera)\/[1-9]\d*\.zip|(resonance|wardrobe)\/1\.json)$/.test(
+        entry.name
+      )
+    if ((!directory && !allowed) || (directory && entry.originalSize !== 0))
+      throw backupEntryError('unsupported_entry', entry.name, 'all')
+    expanded += entry.originalSize
     if (
-      actualSize > MAX_BYTES ||
-      bytes.length > (name === 'backup.json' ? MAX_MANIFEST : 1024 ** 3)
+      entry.originalSize > (entry.name === 'backup.json' ? MAX_MANIFEST : 1024 ** 3) ||
+      expanded > MAX_BYTES
     )
-      throw new Error('解压后的备份过大 / Expanded backup too large')
-    files.set(
-      name,
-      new Blob([bytes], { type: name.endsWith('.json') ? 'application/json' : 'application/zip' })
-    )
+      throw new BackupInputError('expanded_too_large')
+  }
+  const files = new Map<string, Blob>()
+  for (const entry of entries) {
+    if (entry.name.endsWith('/')) continue
+    files.set(entry.name, await readBackupZipEntry(file, entry, directoryOffset))
   }
   return files
 }
@@ -237,9 +196,10 @@ export async function prepareAllDataBackup(file: File): Promise<AllDataPlan> {
     )
       throw new BackupInputError('invalid_manifest')
     const blob = blobs.get(entry.path)
-    if (!blob || blob.size !== entry.size || (await hashOutfitBlob(blob)) !== entry.sha256)
+    if (!blob || blob.size !== entry.size || (await sha256Blob(blob)) !== entry.sha256)
       throw new BackupInputError('verification_failed')
     used.add(entry.path)
+    blobs.delete(entry.path)
     files.get(entry.module)!.push(new File([blob], entry.path, { type: blob.type }))
   }
   if (
@@ -253,12 +213,14 @@ export async function prepareAllDataBackup(file: File): Promise<AllDataPlan> {
     throw new BackupInputError('incomplete')
   const outfits: PreparedOutfitBackup[] = []
   const home: PreparedHomeSchemeBackup[] = []
-  for (const file of files.get('outfits')!) outfits.push(await prepareOutfitBackup(file))
-  for (const file of files.get('home')!) home.push(await prepareHomeSchemeBackup(file))
+  while (files.get('outfits')!.length)
+    outfits.push(await prepareOutfitBackup(files.get('outfits')!.shift()!))
+  while (files.get('home')!.length)
+    home.push(await prepareHomeSchemeBackup(files.get('home')!.shift()!))
   const camera: FavoriteLibrary = { records: [], covers: new Map(), tags: [] }
   const ids = new Set<string>()
-  for (const file of files.get('camera')!) {
-    const part = await readCameraBackup(file)
+  while (files.get('camera')!.length) {
+    const part = await readCameraBackup(files.get('camera')!.shift()!)
     for (const record of part.records) {
       if (ids.has(record.id)) throw new Error('总备份包含重复参数记录 / Duplicate camera record')
       ids.add(record.id)

@@ -46,3 +46,13 @@ export async function mergeResonanceRecords(
     return merged
   })
 }
+
+/** 清空只作用于确认时的快照，其他窗口新增或修改记录时拒绝提交。 */
+export async function clearResonanceRecords(expected: readonly ResonanceRecord[]): Promise<void> {
+  const baseline = JSON.stringify(expected)
+  await transact('readwrite', async (store) => {
+    const current = (await store.get(RECORDS_KEY)) ?? []
+    if (JSON.stringify(current) !== baseline) throw new Error('Resonance records changed')
+    await store.put([], RECORDS_KEY)
+  })
+}

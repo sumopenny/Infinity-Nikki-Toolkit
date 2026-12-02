@@ -136,7 +136,7 @@ const isCachedParseResult = (value: unknown, code: string): value is LookbookDec
     (result.customizationVersion !== undefined &&
       result.customizationVersion !== 1 &&
       result.customizationVersion !== 2 &&
-      result.customizationVersion !== 3 && result.customizationVersion !== 4 && result.customizationVersion !== 5 && result.customizationVersion !== 6) ||
+      result.customizationVersion !== 3 && result.customizationVersion !== 4 && result.customizationVersion !== 5 && result.customizationVersion !== 6 && result.customizationVersion !== 7 && result.customizationVersion !== 8) ||
     (result.customizationVersion !== undefined && !Array.isArray(result.customizations)) ||
     !Array.isArray(result.wearingClothes) ||
     !Array.isArray(result.dyeItems) ||
@@ -377,7 +377,7 @@ async function normalizeLookbookPayload(
 }
 
 /** 仅查询本机解析结果；浏览总结时缓存缺失不触发在线请求。 */
-export async function readCachedOutfitResult(code: string): Promise<LookbookDecodeResult | null> {
+async function readCachedOutfitResultUnbounded(code: string): Promise<LookbookDecodeResult | null> {
   const cached = parsedResultCache.get(code)
   if (cached) return cached
   try {
@@ -389,12 +389,12 @@ export async function readCachedOutfitResult(code: string): Promise<LookbookDeco
 }
 
 /** A slow optional cache must not block online parsing or overwrite its result later. */
-async function readParseCacheWithTimeout(code: string): Promise<LookbookDecodeResult | null> {
+export async function readCachedOutfitResult(code: string): Promise<LookbookDecodeResult | null> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const started = performance.now()
   try {
     return await Promise.race([
-      measureLookbook('indexeddb_read', () => readCachedOutfitResult(code)),
+      measureLookbook('indexeddb_read', () => readCachedOutfitResultUnbounded(code)),
       new Promise<null>((resolve) => {
         timer = setTimeout(() => {
           lookbookTiming('indexeddb_timeout', started)
@@ -408,7 +408,7 @@ async function readParseCacheWithTimeout(code: string): Promise<LookbookDecodeRe
 }
 
 function needsCustomizationRefresh(result: LookbookDecodeResult): boolean {
-  return Boolean(result.customizedItemIds?.length && result.customizationVersion !== 6)
+  return Boolean(result.customizedItemIds?.length && result.customizationVersion !== 8)
 }
 
 /** 解析搭配码；成功结果持久化到 IndexedDB，存储不可用时回退到在线请求。 */
@@ -430,7 +430,7 @@ export async function parseOutfitCode(rawCode: string): Promise<LookbookDecodeRe
   const isCurrent = () =>
     localGeneration === parseCacheGeneration && isCurrentCacheGeneration(generation)
   const request = (async () => {
-    const resultFromCache = await readParseCacheWithTimeout(code)
+    const resultFromCache = await readCachedOutfitResult(code)
     if (resultFromCache && !needsCustomizationRefresh(resultFromCache)) {
       if (isCurrent()) parsedResultCache.set(code, resultFromCache)
       lookbookTiming('indexeddb_cache_hit', performance.now())

@@ -45,7 +45,7 @@ import {
   type ResonanceBannerOrder,
   type ResonanceRarityFilter
 } from '../utils/resonance/resonanceView'
-import { loadResonanceRecords, saveResonanceRecords } from '../utils/resonance/resonanceStorage'
+import { loadResonanceRecords, clearResonanceRecords } from '../utils/resonance/resonanceStorage'
 import type {
   ResonanceLocalizedName,
   ResonanceRecord,
@@ -306,9 +306,11 @@ function exportRecords() {
     takeDownloadFiles('resonance')
   }
 }
+let clearBaseline: ResonanceRecord[] = []
 function requestClearRecords() {
   if (!records.value.length || clearing.value) return
   clearNotice()
+  clearBaseline = JSON.parse(JSON.stringify(records.value)) as ResonanceRecord[]
   showClearConfirm.value = true
 }
 
@@ -325,7 +327,7 @@ async function clearRecords() {
     clearing.value = true
     clearNotice()
     try {
-      await saveResonanceRecords([])
+      await clearResonanceRecords(clearBaseline)
       records.value = []
       selectedSet.value = {}
       showClearConfirm.value = false

@@ -1,23 +1,20 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { handleCloud, type CloudDB } from '../functions/_lib/resonanceCloud'
 afterEach(() => vi.restoreAllMocks())
-it.each(['session'])('correlates %s errors without exposing raw diagnostics', async (operation) => {
+it('correlates session errors without exposing raw diagnostics', async () => {
+  const operation = 'session'
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   const user = { id: 'private-user', username: 'private-name' }
   const db = {
-    prepare(sql: string) {
+    prepare() {
       return {
         bind() {
           return this
         },
         async first() {
-          if (operation === 'session') throw new Error('SECRET sql token password')
-          return sql.includes('rate_limits') ? { count: 1 } : user
+          throw new Error('SECRET sql token password')
         }
       }
-    },
-    async batch() {
-      throw new TypeError('SECRET sql token password')
     }
   } as unknown as CloudDB
   const response = await handleCloud(

@@ -427,7 +427,8 @@ watch(visibleRecords, (records) => {
 })
 async function removeSelected() {
   return trackOperation(async () => {
-    const ids = selectedRecords.value.map((item) => item.id)
+    const targets = cloneFavorite(selectedRecords.value)
+    const ids = targets.map((item) => item.id)
     if (busy.value || !ids.length) return
     if (
       !(await props.confirmAction(
@@ -452,7 +453,7 @@ async function removeSelected() {
         ))
       )
         return
-      await deleteCameraFavorites(ids, true)
+      await deleteCameraFavorites(targets, true)
       selectedIds.value = new Set()
       notifyChanged()
       emit('status', t('已删除选中的参数', 'Selected parameters deleted'), 'success')
@@ -799,7 +800,7 @@ async function remove(item: CameraFavorite) {
       return
     busy.value = true
     try {
-      await deleteCameraFavorite(item.id, true)
+      await deleteCameraFavorite(item, true)
       notifyChanged()
       emit('status', t('已删除参数', 'Parameters deleted'), 'success')
     } catch (caught) {

@@ -40,7 +40,26 @@ it('propagates database failures so callers cannot report a complete reset', asy
 
 it('reports incomplete cache clearing even when business data has already been cleared', async () => {
   vi.stubGlobal('caches', { keys: vi.fn().mockRejectedValue(new Error('cache unavailable')) })
-  await expect(clearSiteData()).rejects.toThrow('cache unavailable')
+  const committed = vi.fn()
+  expect(await clearSiteData(committed)).toMatchObject([{ target: 'cache' }])
+  expect(committed).toHaveBeenCalledOnce()
   expect(clearAllBrowserData).toHaveBeenCalledOnce()
   expect(localStorage.length).toBe(0)
+})
+
+it('continues other cleanup after storage and individual cache failures', async () => {
+  vi.spyOn(Storage.prototype, 'clear').mockImplementationOnce(() => {
+    throw new Error('denied')
+  })
+  const remove = vi.fn().mockRejectedValueOnce(new Error('locked')).mockResolvedValue(true)
+  const unregister = vi.fn().mockResolvedValue(true)
+  vi.stubGlobal('caches', { keys: async () => ['first', 'second'], delete: remove })
+  vi.stubGlobal('navigator', { serviceWorker: { getRegistrations: async () => [{ unregister }] } })
+  expect((await clearSiteData()).map((failure) => failure.target)).toEqual([
+    'localStorage',
+    'cache'
+  ])
+  expect(sessionStorage.length).toBe(0)
+  expect(remove).toHaveBeenCalledTimes(2)
+  expect(unregister).toHaveBeenCalledOnce()
 })

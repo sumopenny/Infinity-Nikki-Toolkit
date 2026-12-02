@@ -1,4 +1,4 @@
-import { inflateSync, strFromU8 } from 'fflate'
+import { Inflate } from 'fflate'
 import {
   ALL_DATA_BACKUP_LIMITS,
   CAMERA_BACKUP_LIMITS,
@@ -136,10 +136,10 @@ const read16 = (data: DataView, at: number) => data.getUint16(at, true)
 const read32 = (data: DataView, at: number) => data.getUint32(at, true)
 
 /**
- * Read the ZIP central directory from the end of the file and only decompress
- * the small manifest members. Never buffer images or nested ZIPs for detection.
+ * Read the ZIP central directory from the end of the file and retain
+ * metadata only. Payloads are read separately after caller-specific validation.
  */
-export async function detectBackupKind(file: Blob): Promise<{ kind: BackupKind; version: number }> {
+export async function readBackupZipDirectory(file: Blob, actual?: BackupKind) {
   if (!file.size || file.size > MAX_FILE_BYTES) throw new BackupInputError('too_large')
   const header = new Uint8Array(await file.slice(0, 4).arrayBuffer())
   if (
@@ -187,7 +187,7 @@ export async function detectBackupKind(file: Blob): Promise<{ kind: BackupKind; 
   )
   const view = new DataView(central.buffer, central.byteOffset, central.byteLength)
   const decode = new TextDecoder()
-  const manifestEntries: Array<{
+  const entries: Array<{
     name: string
     method: number
     originalSize: number
@@ -195,7 +195,6 @@ export async function detectBackupKind(file: Blob): Promise<{ kind: BackupKind; 
     localOffset: number
   }> = []
   const seen = new Set<string>()
-  let nestedManifest: string | undefined
   let offset = 0
   for (let i = 0; i < count; i++) {
     if (offset + 46 > central.length || read32(view, offset) !== 0x02014b50)
@@ -212,54 +211,82 @@ export async function detectBackupKind(file: Blob): Promise<{ kind: BackupKind; 
     if (next > central.length) throw new BackupInputError('unreadable_zip')
     const name = decode.decode(central.subarray(offset + 46, offset + 46 + nameLength))
     offset = next
-    if (isUnsafeBackupPath(name)) throw backupEntryError('unsafe_path', name)
-    if (seen.has(name)) throw backupEntryError('duplicate_entry', name)
+    if (isUnsafeBackupPath(name)) throw backupEntryError('unsafe_path', name, actual)
+    if (seen.has(name)) throw backupEntryError('duplicate_entry', name, actual)
     seen.add(name)
-    if (!manifestNames.has(name)) {
-      if (manifestNames.has(name.split('/').at(-1) ?? '')) nestedManifest ??= name
-      continue
-    }
-    if (
-      flags & 1 ||
-      ![0, 8].includes(method) ||
-      originalSize > manifestLimit(name) ||
-      compressedSize > manifestLimit(name) + 65536
-    )
-      throw new BackupInputError('invalid_manifest')
-    manifestEntries.push({ name, method, originalSize, compressedSize, localOffset })
+    if (flags & 1 || ![0, 8].includes(method) || localOffset >= directoryOffset)
+      throw new BackupInputError('unreadable_zip')
+    entries.push({ name, method, originalSize, compressedSize, localOffset })
   }
   if (offset !== central.length) throw new BackupInputError('unreadable_zip')
+  return { entries, directoryOffset }
+}
+
+/** Stored members stay file slices; compressed members use bounded input chunks. */
+export async function readBackupZipEntry(
+  file: Blob,
+  entry: Awaited<ReturnType<typeof readBackupZipDirectory>>['entries'][number],
+  directoryOffset: number
+): Promise<Blob> {
+  const header = await file.slice(entry.localOffset, entry.localOffset + 30).arrayBuffer()
+  if (header.byteLength !== 30) throw new BackupInputError('unreadable_zip')
+  const local = new DataView(header)
+  if (read32(local, 0) !== 0x04034b50 || read16(local, 8) !== entry.method || read16(local, 6) & 1)
+    throw new BackupInputError('unreadable_zip')
+  const nameSize = read16(local, 26)
+  const name = await file.slice(entry.localOffset + 30, entry.localOffset + 30 + nameSize).text()
+  const contentAt = entry.localOffset + 30 + nameSize + read16(local, 28)
+  if (name !== entry.name || contentAt + entry.compressedSize > directoryOffset)
+    throw new BackupInputError('unreadable_zip')
+  const compressed = file.slice(contentAt, contentAt + entry.compressedSize)
+  if (entry.method === 0) {
+    if (compressed.size !== entry.originalSize) throw new BackupInputError('unreadable_zip')
+    return compressed
+  }
+  const chunks: Blob[] = []
+  let size = 0
+  const inflate = new Inflate((chunk) => {
+    size += chunk.length
+    if (size > entry.originalSize) throw new BackupInputError('expanded_too_large')
+    chunks.push(new Blob([chunk]))
+  })
+  try {
+    const chunkSize = 64 * 1024
+    for (let offset = 0; offset < compressed.size; offset += chunkSize) {
+      const end = Math.min(offset + chunkSize, compressed.size)
+      inflate.push(
+        new Uint8Array(await compressed.slice(offset, end).arrayBuffer()),
+        end === compressed.size
+      )
+    }
+    if (!compressed.size) inflate.push(new Uint8Array(), true)
+  } catch (cause) {
+    if (cause instanceof BackupInputError) throw cause
+    throw new BackupInputError('unreadable_zip')
+  }
+  if (size !== entry.originalSize) throw new BackupInputError('unreadable_zip')
+  return new Blob(chunks)
+}
+
+export async function detectBackupKind(file: Blob): Promise<{ kind: BackupKind; version: number }> {
+  const { entries, directoryOffset } = await readBackupZipDirectory(file)
+  const manifestEntries = entries.filter((entry) => manifestNames.has(entry.name))
   if (!manifestEntries.length) {
-    if (nestedManifest) throw backupEntryError('nested_manifest', nestedManifest)
+    const nested = entries.find((entry) => manifestNames.has(entry.name.split('/').at(-1) ?? ''))
+    if (nested) throw backupEntryError('nested_manifest', nested.name)
     throw new BackupInputError('missing_manifest')
   }
-
   let matched: { kind: BackupKind; version: number } | undefined
   for (const entry of manifestEntries) {
-    const localHeader = new Uint8Array(
-      await file.slice(entry.localOffset, entry.localOffset + 30).arrayBuffer()
+    if (
+      entry.originalSize > manifestLimit(entry.name) ||
+      entry.compressedSize > manifestLimit(entry.name) + 65536
     )
-    if (localHeader.length !== 30) throw new BackupInputError('unreadable_zip')
-    const local = new DataView(localHeader.buffer, localHeader.byteOffset, localHeader.byteLength)
-    if (read32(local, 0) !== 0x04034b50 || read16(local, 8) !== entry.method)
-      throw new BackupInputError('unreadable_zip')
-    const localNameSize = read16(local, 26)
-    const localExtraSize = read16(local, 28)
-    const nameBytes = new Uint8Array(
-      await file.slice(entry.localOffset + 30, entry.localOffset + 30 + localNameSize).arrayBuffer()
-    )
-    if (decode.decode(nameBytes) !== entry.name) throw new BackupInputError('unreadable_zip')
-    const contentAt = entry.localOffset + 30 + localNameSize + localExtraSize
-    if (contentAt + entry.compressedSize > file.size) throw new BackupInputError('unreadable_zip')
-    const compressed = new Uint8Array(
-      await file.slice(contentAt, contentAt + entry.compressedSize).arrayBuffer()
-    )
+      throw new BackupInputError('invalid_manifest')
     let manifest: { format?: unknown; version?: unknown }
     try {
-      const data = entry.method === 8 ? inflateSync(compressed) : compressed
-      if (data.length !== entry.originalSize || data.length > manifestLimit(entry.name))
-        throw new Error('Manifest size mismatch')
-      manifest = JSON.parse(strFromU8(data)) as { format?: unknown; version?: unknown }
+      const data = await readBackupZipEntry(file, entry, directoryOffset)
+      manifest = JSON.parse(await data.text()) as { format?: unknown; version?: unknown }
     } catch {
       // Do not attach parser errors: their messages may contain manifest contents.
       throw new BackupInputError('invalid_manifest')

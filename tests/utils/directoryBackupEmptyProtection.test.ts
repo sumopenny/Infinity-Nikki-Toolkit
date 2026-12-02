@@ -234,7 +234,7 @@ describe('用户确认删除与跨模块隔离', () => {
     const { config } = await setup(new MemoryDirectory(), ['camera'])
     await saveCameraFavorite(camera('CAMERA2'), null)
     await sync(config, 'camera')
-    await deleteCameraFavorites(['CAMERA2'], true)
+    await deleteCameraFavorites([camera('CAMERA2')], true)
     expect((await sync(config, 'camera')).count).toBe(0)
     await saveCameraFavorite(camera('CAMERA3'), null)
     expect((await sync(config, 'camera')).count).toBe(1)

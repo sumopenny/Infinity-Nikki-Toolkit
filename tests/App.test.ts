@@ -1,3 +1,5 @@
+import * as resetDatabaseApi from '../src/utils/file-system/database'
+import * as resetBackupApi from '../src/utils/directory-backup/engine'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from '../src/router'
 import * as albumNotesApi from '../src/utils/file-system/photoMetadata'
@@ -1407,7 +1409,7 @@ describe('App lifecycle coordination', () => {
     }
   })
 
-  it('reports storage reset failures without reloading or claiming success', async () => {
+  it('reloads after reporting partial cleanup and keeps the cleared page locked', async () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
     const reload = vi.fn()
     vi.stubGlobal('location', { reload })
@@ -1424,14 +1426,10 @@ describe('App lifecycle coordination', () => {
       wrapper.getComponent({ name: 'TopBar' }).vm.$emit('clearData')
       await nextTick()
       wrapper.getComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
-      await vi.waitFor(() =>
-        expect(document.body.textContent).toContain(messages.zh.app.clearDataFailed)
-      )
-      expect(document.body.textContent).not.toContain(messages.zh.app.clearDataStatus)
+      await vi.waitFor(() => expect(document.body.textContent).toContain('本地业务数据已清除'))
       expect(reload).not.toHaveBeenCalled()
+      expect(wrapper.getComponent({ name: 'TopBar' }).props('isLoading')).toBeTruthy()
       clear.mockRestore()
-      wrapper.getComponent({ name: 'TopBar' }).vm.$emit('clearData')
-      await nextTick()
       wrapper.getComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
       await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
     } finally {
@@ -1440,6 +1438,61 @@ describe('App lifecycle coordination', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it.each(['database', 'backup-finalize'] as const)(
+    'handles reset failure at %s after checking the commit boundary',
+    async (stage) => {
+      getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
+      const reload = vi.fn()
+      vi.stubGlobal('location', { reload })
+      const wrapper = mountAlbum({
+        attachTo: document.body,
+        global: { stubs: { CameraFavorites: true } }
+      })
+      let failure: { mockRestore(): void } | undefined
+      try {
+        await flushPromises()
+        await runStoreRequest('local-state', 'readwrite', (store) =>
+          store.put('saved', 'reset-boundary')
+        )
+        if (stage === 'database')
+          failure = vi
+            .spyOn(resetDatabaseApi, 'clearAllBrowserData')
+            .mockRejectedValueOnce(new Error('database failed'))
+        else
+          failure = vi
+            .spyOn(resetBackupApi, 'pauseBackupsForBrowserReset')
+            .mockImplementationOnce(async (action) => {
+              await action()
+              throw new Error('backup finalization failed')
+            })
+        wrapper.getComponent({ name: 'TopBar' }).vm.$emit('clearData')
+        await nextTick()
+        wrapper.getComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
+        if (stage === 'database') {
+          await vi.waitFor(() =>
+            expect(document.body.textContent).toContain(messages.zh.app.clearDataFailed)
+          )
+          expect(
+            await runStoreRequest('local-state', 'readonly', (store) => store.get('reset-boundary'))
+          ).toBe('saved')
+          expect(reload).not.toHaveBeenCalled()
+        } else {
+          await vi.waitFor(() => expect(document.body.textContent).toContain('本地业务数据已清除'))
+          expect(
+            await runStoreRequest('local-state', 'readonly', (store) => store.get('reset-boundary'))
+          ).toBeUndefined()
+          wrapper.getComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
+          await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+          expect(wrapper.getComponent({ name: 'TopBar' }).props('isLoading')).toBeTruthy()
+        }
+      } finally {
+        failure?.mockRestore()
+        wrapper.unmount()
+        vi.unstubAllGlobals()
+      }
+    }
+  )
 
   it('locks directory selection while the saved directory lookup is pending', async () => {
     const savedDirectoryLookup = deferred<FileSystemDirectoryHandle | null>()

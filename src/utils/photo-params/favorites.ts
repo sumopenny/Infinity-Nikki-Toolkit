@@ -162,8 +162,8 @@ export async function saveCameraFavorite(
   })
 }
 
-export async function deleteCameraFavorite(id: string, confirmed = false): Promise<void> {
-  await deleteCameraFavorites([id], confirmed)
+export async function deleteCameraFavorite(item: CameraFavorite, confirmed = false): Promise<void> {
+  await deleteCameraFavorites([item], confirmed)
 }
 
 export function validateFavorite(value: unknown): CameraFavorite {
@@ -318,10 +318,18 @@ export async function clearCameraFavorites(confirmed = false): Promise<void> {
 }
 
 /** Delete parameter records and their covers together, preserving original photos. */
-export async function deleteCameraFavorites(ids: string[], confirmed = false): Promise<void> {
+export async function deleteCameraFavorites(
+  items: readonly CameraFavorite[],
+  confirmed = false
+): Promise<void> {
+  const expected = new Map(items.map((item) => [item.id, JSON.stringify(item)]))
   await transact('readwrite', async (records, covers) => {
+    for (const [id, snapshot] of expected) {
+      if (JSON.stringify(await records.get(id)) !== snapshot)
+        throw new Error('相机参数已变化，请刷新后重试')
+    }
     if (confirmed) markConfirmedDeletion(records.transaction, 'camera')
-    for (const id of new Set(ids)) await Promise.all([records.delete(id), covers.delete(id)])
+    for (const id of expected.keys()) await Promise.all([records.delete(id), covers.delete(id)])
   })
 }
 

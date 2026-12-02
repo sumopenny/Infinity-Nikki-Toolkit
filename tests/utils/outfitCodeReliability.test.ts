@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { parseOutfitCode, clearOutfitCodeParseCache } from '../../src/utils/outfit/outfitCodeParser'
+import {
+  readCachedOutfitResult,
+  parseOutfitCode,
+  clearOutfitCodeParseCache
+} from '../../src/utils/outfit/outfitCodeParser'
 import { diagnosticMetadata } from '../../src/utils/errorReporting/errorReporter'
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),
@@ -164,4 +168,15 @@ it('classifies data failure without retry or caching', async () => {
   expect(diagnosticMetadata(error)).toMatchObject({ stage: 'decode', context: { attempts: 1 } })
   expect(fetcher).toHaveBeenCalledTimes(1)
   expect(mocks.save).not.toHaveBeenCalled()
+})
+
+it('bounds cache-only reads without starting online parsing', async () => {
+  mocks.read.mockReturnValue(new Promise(() => {}))
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch', fetcher)
+  const reading = readCachedOutfitResult(code)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(await reading).toBeNull()
+  expect(fetcher).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
 })

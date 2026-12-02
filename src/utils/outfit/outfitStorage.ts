@@ -1,3 +1,4 @@
+import { createSerialLock } from '../serialLock'
 import { reportPartialFailure } from '../errorReporting/errorReporter'
 import { markConfirmedDeletion } from '../directory-backup/changeJournal'
 import { runDatabaseTransaction as outfitTransaction } from '../file-system/transaction'
@@ -310,13 +311,4 @@ export async function deleteOutfit(item: OutfitItem, confirmed = false): Promise
   if (result.failedNames.length) throw new Error('outfit_record_changed')
 }
 
-let pending: Promise<unknown> = Promise.resolve()
-export function withOutfitImportLock<T>(action: () => Promise<T>): Promise<T> {
-  const run = () =>
-    typeof navigator !== 'undefined' && navigator.locks
-      ? navigator.locks.request('infinity-nikki-outfit-import', action)
-      : action()
-  const next = pending.then(run, run)
-  pending = next.catch(() => undefined)
-  return next
-}
+export const withOutfitImportLock = createSerialLock('infinity-nikki-outfit-import')

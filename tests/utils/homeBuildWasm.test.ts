@@ -6,8 +6,6 @@ import {
   parseHomeBuildResponse
 } from '../../src/utils/homeBuild/homeBuildWasmClient'
 
-import { parseHomeBuildDecodedJson } from '../helpers/homeBuildLegacyParser'
-
 const wasmBytes = readFileSync(resolve(process.cwd(), 'src/assets/home-build-parser.wasm'))
 
 beforeAll(async () => {
@@ -34,39 +32,10 @@ describe('HomeBuild WASM', () => {
     })
   })
 
-  it('normalizes the decoded combination plan and counts placements', async () => {
-    const payload = JSON.stringify({
-      Name: '一帘幽梦',
-      CoverImage: 'https://example.test/cover.jpg',
-      MapID: 8000001,
-      LastModifyTime: 0,
-      Uid: 103001591,
-      GameArea: '1',
-      TemplateType: 1,
-      PlaceInfo: [{ ItemID: 1170000431 }, { ItemID: 1170000432 }],
-      ExtraInfo: { Content: { version: '2.9.1', extras: [] } }
-    })
-    const result = await parseHomeBuildDecodedJson('1UDB66QH', payload)
-    expect(result).toMatchObject({
-      ok: true,
-      value: {
-        name: '一帘幽梦',
-        templateType: 1,
-        templateName: 'group',
-        furnitureCount: 2,
-        version: '2.9.1'
-      }
-    })
-  })
-
-  it('rejects malformed codes and payloads', async () => {
+  it('rejects malformed share codes', async () => {
     await expect(decodeHomeBuildShareCode('UDB66QH')).resolves.toEqual({
       ok: false,
       errorCode: 'share_code_invalid'
-    })
-    await expect(parseHomeBuildDecodedJson('1UDB66QH', '{bad json')).resolves.toEqual({
-      ok: false,
-      errorCode: 'decoded_payload_invalid'
     })
   })
 

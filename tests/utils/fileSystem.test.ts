@@ -1318,3 +1318,37 @@ describe('native trash moves', () => {
     expect(album.directories.get('trash')!.files.size).toBe(0)
   })
 })
+
+it('limits recursive cleanup scans to six simultaneous file reads across all depths', async () => {
+  let active = 0,
+    peak = 0
+  function tree(depth: number): MemoryDirectoryHandle {
+    const directory = new MemoryDirectoryHandle('branch')
+    for (let index = 0; index < 6; index++) {
+      if (depth) directory.directories.set(String(index), tree(depth - 1))
+      else {
+        const file = new MemoryFileHandle(String(index))
+        const read = file.getFile.bind(file)
+        vi.spyOn(file, 'getFile').mockImplementation(async () => {
+          peak = Math.max(peak, ++active)
+          try {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+            return await read()
+          } finally {
+            active--
+          }
+        })
+        directory.files.set(String(index), file)
+      }
+    }
+    return directory
+  }
+  const root = new MemoryDirectoryHandle('X6Game')
+  const saved = new MemoryDirectoryHandle('Saved')
+  saved.directories.set('webcache_4430', tree(2))
+  root.directories.set('Saved', saved)
+  const plan = await prepareSpecialCleanup(root as unknown as FileSystemDirectoryHandle, 'webcache')
+  expect(plan.fileCount).toBe(216)
+  expect(peak).toBe(6)
+  expect(active).toBe(0)
+})
