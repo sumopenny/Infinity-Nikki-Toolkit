@@ -79,7 +79,7 @@ const thumbnail = (item: PhotoDisplayItem, signal?: AbortSignal) => thumbs.load(
 const frameFailed = ref(false),
   photoFailed = ref(false),
   saveFailed = ref(false)
-const saving = ref(false)
+const saving = ref<'download' | 'apply' | null>(null)
 const retry = ref(0)
 let photoRequest = 0
 let disposed = false
@@ -227,14 +227,23 @@ function move(e: PointerEvent) {
 function endDrag(event: PointerEvent) {
   if (drag?.id === event.pointerId) drag = null
 }
-async function save() {
-  if (!canvas.value || !photo.value || !displayedFrame.value || saving.value) return
+async function save(action: 'download' | 'apply' = 'download') {
+  if (
+    !active.value ||
+    disposed ||
+    !canvas.value ||
+    !photo.value ||
+    !displayedFrame.value ||
+    saving.value
+  )
+    return
   const name = current.value.name
-  saving.value = true
+  saving.value = action
   saveFailed.value = false
   try {
     repaint()
-    if (props.profileEditor) {
+    if (action === 'apply') {
+      if (!props.profileEditor) return
       // 仅保存卡片所需的小图，避免存储完整尺寸导出图片。
       const preview = document.createElement('canvas')
       preview.width = preview.height = 256
@@ -253,11 +262,11 @@ async function save() {
       canvas.value!.toBlob(resolve, 'image/png')
     )
     if (!blob) throw new Error('PNG encoding failed')
-    if (!disposed) requestBlobDownload(name + '.png', blob)
+    if (!disposed && active.value) requestBlobDownload(name + '.png', blob)
   } catch {
     saveFailed.value = true
   } finally {
-    saving.value = false
+    saving.value = null
   }
 }
 onBeforeUnmount(() => {
@@ -315,7 +324,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <div class="editor-controls">
-                <div class="actions">
+                <div v-if="!profileEditor || animation" class="actions">
                   <button
                     v-if="!profileEditor"
                     class="confirm-dialog-button ghost dialog-action-control album-toggle"
@@ -370,26 +379,39 @@ onBeforeUnmount(() => {
                     @change="upload"
                   />
                 </div>
-                <button
-                  class="primary-button save-avatar"
-                  :disabled="!photo || !displayedFrame || saving"
-                  :aria-busy="saving"
-                  @click="save"
-                  ><LoaderCircle
-                    v-if="saving"
-                    class="saving-spinner"
-                    :size="16"
-                    aria-hidden="true"
-                  />
-                  <Check v-else-if="profileEditor" :size="16" aria-hidden="true" />
-                  <Download v-else :size="16" aria-hidden="true" />{{
-                    saving
-                      ? t('正在保存…', 'Saving…')
-                      : profileEditor
-                        ? t('保存并应用', 'Save and apply')
-                        : t('保存', 'Save')
-                  }}</button
-                >
+                <div class="avatar-save-actions">
+                  <button
+                    v-if="profileEditor"
+                    class="primary-button save-avatar apply-avatar"
+                    :disabled="!photo || !displayedFrame || !!saving"
+                    :aria-busy="saving === 'apply'"
+                    @click="save('apply')"
+                  >
+                    <LoaderCircle
+                      v-if="saving === 'apply'"
+                      class="saving-spinner"
+                      :size="16"
+                      aria-hidden="true"
+                    />
+                    <Check v-else :size="16" aria-hidden="true" />
+                    {{ t('应用', 'Apply') }}
+                  </button>
+                  <button
+                    class="primary-button save-avatar download-avatar"
+                    :disabled="!photo || !displayedFrame || !!saving"
+                    :aria-busy="saving === 'download'"
+                    @click="save()"
+                    ><LoaderCircle
+                      v-if="saving === 'download'"
+                      class="saving-spinner"
+                      :size="16"
+                      aria-hidden="true"
+                    />
+                    <Download v-else :size="16" aria-hidden="true" />{{
+                      saving === 'download' ? t('正在保存…', 'Saving…') : t('下载', 'Download')
+                    }}</button
+                  >
+                </div>
                 <div class="crop-controls">
                   <label
                     ><span class="zoom-label">{{ t('缩放', 'Zoom') }}</span>
@@ -631,18 +653,20 @@ onBeforeUnmount(() => {
 .items {
   scrollbar-gutter: stable;
 }
-.editor-controls .save-avatar {
+.avatar-save-actions {
   order: 2;
+  display: flex;
+  gap: 8px;
 }
 .actions,
 .crop-controls {
   margin-top: 12px;
 }
 .actions {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .actions .confirm-dialog-button {
-  flex: 1;
+  flex: 0 0 auto;
   padding: 10px 8px;
   white-space: nowrap;
 }
@@ -668,7 +692,14 @@ onBeforeUnmount(() => {
   height: 16px;
 }
 .actions .album-toggle {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-width: max-content;
+}
+.actions .animation-toggle {
+  flex-basis: 40px;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
 }
 .avatar-body button:disabled {
   opacity: 0.55;
@@ -711,7 +742,8 @@ onBeforeUnmount(() => {
 }
 .avatar-body .save-avatar {
   margin-top: 12px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 46px;
   border-radius: var(--ui-radius);
   font-size: 14px;
@@ -956,10 +988,11 @@ onBeforeUnmount(() => {
   .editor-controls:not(:has(.animation-toggle)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .editor-controls:not(:has(.animation-toggle)) .save-avatar {
+  .editor-controls:not(:has(.animation-toggle)) .download-avatar {
     grid-column: 2;
   }
-  .editor-controls .actions {
+  .editor-controls .actions,
+  .avatar-save-actions {
     display: contents;
   }
   .actions .album-toggle,
@@ -984,7 +1017,6 @@ onBeforeUnmount(() => {
   .editor-controls .save-avatar {
     grid-row: 1;
     grid-column: 3;
-    width: auto;
     margin-top: 0;
     padding-inline: 10px;
     gap: 4px;
@@ -995,6 +1027,9 @@ onBeforeUnmount(() => {
     grid-column: 1 / -1;
     min-width: 0;
     margin-top: 0;
+  }
+  .editor-controls .apply-avatar {
+    grid-column: 1;
   }
   .editor-controls > p {
     grid-column: 1 / -1;
@@ -1009,11 +1044,5 @@ onBeforeUnmount(() => {
     max-width: 100%;
     max-height: none;
   }
-}
-.actions .animation-toggle {
-  flex: 0 0 40px;
-  align-self: stretch;
-  margin: 0;
-  padding: 0;
 }
 </style>

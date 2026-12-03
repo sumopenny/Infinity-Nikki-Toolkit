@@ -1,11 +1,25 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import DesktopHome from '../../src/components/DesktopHome.vue'
 import type { BackupButtonStatus } from '../../src/utils/directory-backup/buttonStatus'
+import { useHomeWallpaper } from '../../src/composables/useHomeWallpaper'
+import { homeWallpaperMessages } from '../../src/i18n/messages/homeWallpaper'
 
 vi.mock('../../src/composables/useHomeWallpaper', () => ({
-  useHomeWallpaper: () => ({ source: null, style: {}, persist: vi.fn(), prepareCustom: vi.fn() })
+  useHomeWallpaper: vi.fn()
 }))
+const uploading = ref(false)
+beforeEach(() => {
+  uploading.value = false
+  vi.mocked(useHomeWallpaper).mockReturnValue({
+    source: null,
+    style: {},
+    uploading,
+    persist: vi.fn(),
+    prepareCustom: vi.fn()
+  } as unknown as ReturnType<typeof useHomeWallpaper>)
+})
 enableAutoUnmount(afterEach)
 
 function render(backupStatus: BackupButtonStatus) {
@@ -19,11 +33,76 @@ function render(backupStatus: BackupButtonStatus) {
       favoriteCount: 0,
       backupStatus
     },
-    global: { stubs: { HomeWallpaperDialog: true, HomeWaterSurface: true } }
+    global: { stubs: { HomeWallpaperDialog: true, HomeWaterSurface: true, Teleport: true } }
   })
 }
 
 describe('home backup reminder', () => {
+  it('mounts the wallpaper in a target created by the same initial render and keeps buttons working', async () => {
+    const source = ref('first.webp')
+    vi.mocked(useHomeWallpaper).mockReturnValue({
+      source,
+      style: {},
+      uploading,
+      persist: vi.fn(),
+      prepareCustom: vi.fn(),
+      releaseSource: vi.fn()
+    } as unknown as ReturnType<typeof useHomeWallpaper>)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h('div', [
+            h('div', { id: 'home-wallpaper-layer' }),
+            h(DesktopHome, {
+              language: 'zh',
+              disabled: false,
+              allCount: 0,
+              outfitsCount: 0,
+              homeSchemesCount: 0,
+              favoriteCount: 0,
+              waterEffectEnabled: false,
+              backupStatus: { state: 'success', reason: 'synced' }
+            })
+          ])
+      }),
+      {
+        attachTo: host,
+        global: { stubs: { HomeWallpaperDialog: true, HomeWaterSurface: true } }
+      }
+    )
+    try {
+      await nextTick()
+      expect(document.querySelector('#home-wallpaper-layer .home-wallpaper-image')).not.toBeNull()
+      await wrapper.get('.home-wallpaper-button').trigger('click')
+      expect(wrapper.getComponent({ name: 'HomeWallpaperDialog' }).props('visible')).toBe(true)
+      source.value = 'second.webp'
+      await nextTick()
+      expect(document.querySelector('.home-wallpaper-image')?.getAttribute('data-source')).toBe(
+        'second.webp'
+      )
+      expect(warning).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+      host.remove()
+      warning.mockRestore()
+    }
+  })
+  it('uses wallpaper working text, updates language, and clears on finish and unmount', async () => {
+    const wrapper = render({ state: 'success', reason: 'synced' })
+    expect(wrapper.emitted('wallpaperLoading')?.at(-1)).toEqual([null])
+    uploading.value = true
+    expect(wrapper.emitted('wallpaperLoading')?.at(-1)).toEqual([homeWallpaperMessages.zh.working])
+    await wrapper.setProps({ language: 'en' })
+    expect(wrapper.emitted('wallpaperLoading')?.at(-1)).toEqual([homeWallpaperMessages.en.working])
+    uploading.value = false
+    expect(wrapper.emitted('wallpaperLoading')?.at(-1)).toEqual([null])
+    uploading.value = true
+    wrapper.unmount()
+    expect(wrapper.emitted('wallpaperLoading')?.at(-1)).toEqual([null])
+  })
   it('opens backup settings from the disabled reminder and reacts to status changes', async () => {
     const wrapper = render({ state: 'pending', reason: 'not-enabled' })
     expect(wrapper.get('.home-backup-notice').text()).toContain('当前未开启自动备份')

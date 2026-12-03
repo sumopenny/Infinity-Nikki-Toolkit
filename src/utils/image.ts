@@ -194,10 +194,41 @@ async function convertImageToWebpInternal(
   const bitmap = await decodeImage(file)
   try {
     validateImageDimensions(bitmap.width, bitmap.height)
-    const canvas = document.createElement('canvas')
-    const scale = options ? Math.min(1, options.maxEdge / Math.max(bitmap.width, bitmap.height)) : 1
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    return await encodeWebp(bitmap, file, options?.maxEdge)
+  } finally {
+    bitmap.release()
+  }
+}
+
+/** 一次解码生成两种尺寸，逐张编码并及时释放画布和解码资源。 */
+export async function convertWallpaperImages(file: File): Promise<{ blob: Blob; thumbnail: Blob }> {
+  if (!file.size || file.size > MAX_IMAGE_BYTES) throw new Error('Image size is invalid')
+  const bitmap = await decodeImage(file)
+  try {
+    validateImageDimensions(bitmap.width, bitmap.height)
+    const blob = await encodeWebp(bitmap, file, 3840)
+    const thumbnail = await encodeWebp(bitmap, file, 320)
+    if (blob.type !== 'image/webp' || thumbnail.type !== 'image/webp')
+      throw new Error('WebP encoder unavailable')
+    return { blob, thumbnail }
+  } catch (error) {
+    throw imageDiagnosticError('save:convertWallpaperImages', file, error)
+  } finally {
+    bitmap.release()
+  }
+}
+
+async function encodeWebp(
+  bitmap: Awaited<ReturnType<typeof decodeImage>>,
+  file: File,
+  maxEdge?: number
+): Promise<Blob> {
+  const canvas = document.createElement('canvas')
+  const scale =
+    maxEdge === undefined ? 1 : Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  try {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Canvas is unavailable')
     try {
@@ -206,7 +237,7 @@ async function convertImageToWebpInternal(
     } catch (error) {
       throw imageDiagnosticError('canvas:drawImage', file, error)
     }
-    return await new Promise((resolve, reject) => {
+    return await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
         (blob) =>
           blob
@@ -223,7 +254,7 @@ async function convertImageToWebpInternal(
       )
     })
   } finally {
-    bitmap.release()
+    canvas.width = canvas.height = 0
   }
 }
 

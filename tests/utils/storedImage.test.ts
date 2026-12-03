@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
-import { convertImageForStorage } from '../../src/utils/storedImage'
+import {
+  convertImageForStorage,
+  inspectImageHeader,
+  inspectStoredImage
+} from '../../src/utils/storedImage'
 import { convertImageToWebp, validateImageBlob } from '../../src/utils/image'
 vi.mock('../../src/utils/image', () => ({
   convertImageToWebp: vi.fn(),
@@ -10,6 +14,24 @@ vi.mock('../../src/utils/image', () => ({
 afterEach(() => vi.resetAllMocks())
 const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), 'original'], 'wrong.jpg', {
   type: 'image/jpeg'
+})
+it('reads only the header and preserves complete image bytes with the corrected type', async () => {
+  const photo = new Blob([png, new Uint8Array(1000)], { type: 'image/jpeg' })
+  const fullRead = vi.spyOn(photo, 'arrayBuffer')
+  const slice = vi.spyOn(photo, 'slice')
+  const checked = await inspectImageHeader(photo)
+  expect(fullRead).not.toHaveBeenCalled()
+  expect(slice).toHaveBeenCalledWith(0, 64)
+  expect(checked.extension).toBe('png')
+  expect(checked.blob.type).toBe('image/png')
+  expect(checked.blob.size).toBe(photo.size)
+  expect(validateImageBlob).not.toHaveBeenCalled()
+  const complete = await inspectStoredImage(photo, false)
+  expect(await checked.blob.arrayBuffer()).toEqual(complete.bytes)
+})
+it('rejects invalid signatures in the lightweight path', async () => {
+  await expect(inspectImageHeader(new Blob(['invalid']))).rejects.toThrow('signature')
+  await expect(inspectImageHeader(new Blob([]))).rejects.toThrow('size')
 })
 it.each(['png-output', 'null-output', 'throws'])(
   'preserves original bytes on %s and corrects MIME',

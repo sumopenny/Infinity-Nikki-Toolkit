@@ -2759,6 +2759,7 @@ function importAllDataFromMenu() {
           :favorite-count="cameraFavoriteCodes.length"
           @navigate="changeAlbumView"
           @open-help="openHelpAbout"
+          @wallpaper-loading="(message) => updateLoadingNotice('home-wallpaper', message)"
           @status="(message, tone) => showStatus({ message, tone })"
         />
       </section>

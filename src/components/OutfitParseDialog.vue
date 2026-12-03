@@ -21,6 +21,7 @@ import {
 import { getClothTypeLabel, inferClothTypeFromItemId } from '../utils/outfit/clothType'
 import {
   createOutfitDetailPreview,
+  loadParseDyeConditions,
   loadOutfitDetail,
   type OutfitDetail
 } from '../utils/outfit/outfitDetails'
@@ -88,7 +89,11 @@ const selectedCustomization = computed(() =>
   decoded.value?.customizations?.find((item) => item.itemId === selectedDetail.value?.itemId)
 )
 const hasDetailParameters = computed(() =>
-  Boolean(selectedDetail.value?.dyes.length || selectedCustomization.value?.regions.length || decoded.value?.customizedItemIds?.includes(selectedDetail.value?.itemId ?? -1))
+  Boolean(
+    selectedDetail.value?.dyes.length ||
+    selectedCustomization.value?.regions.length ||
+    decoded.value?.customizedItemIds?.includes(selectedDetail.value?.itemId ?? -1)
+  )
 )
 const makeupData = shallowRef<MakeupCatalogData | null>(null)
 const makeupPreview = shallowRef<MakeupEntry | null>(null)
@@ -159,6 +164,30 @@ const requestCode = computed(() => decoded.value?.code || props.code)
 
 const items = computed(() =>
   decoded.value ? buildParseItems(decoded.value, catalog.value, props.language) : []
+)
+
+const dyeConditions = shallowRef(new Map<number, string>())
+const compactDyeCondition = (condition: string) =>
+  props.language === 'zh' ? condition.replace(/可染$/, '') : condition
+watch(
+  () => [decoded.value, props.language, props.visible] as const,
+  async ([result, language, visible], _, onCleanup) => {
+    let active = true
+    onCleanup(() => {
+      active = false
+    })
+    dyeConditions.value = new Map()
+    if (!result || !visible) return
+    try {
+      const conditions = await loadParseDyeConditions(
+        buildParseItems(result, null, language),
+        language
+      )
+      if (active) dyeConditions.value = conditions
+    } catch {
+      // 目录不可用时保留解析结果，不展示未经确认的染色条件。
+    }
+  }
 )
 
 async function openItemDetail(item: DetailItem, event?: Event) {
@@ -533,6 +562,12 @@ onBeforeUnmount(() => {
                   >自</span
                 >
                 <p class="outfit-parse-item-name">{{ item.name }}</p>
+                <span
+                  v-if="dyeConditions.get(item.id)"
+                  class="outfit-parse-condition"
+                  :aria-label="dyeConditions.get(item.id)"
+                  >{{ compactDyeCondition(dyeConditions.get(item.id)!) }}</span
+                >
                 <div v-if="item.dyeColors.length" class="outfit-parse-dyes">
                   <span
                     v-for="(color, index) in item.dyeColors"
@@ -741,7 +776,11 @@ onBeforeUnmount(() => {
                   </div>
                 </template>
                 <OutfitCustomDetails
-                  v-if="decoded && (selectedCustomization?.regions.length || decoded.customizedItemIds?.includes(selectedDetail.itemId))"
+                  v-if="
+                    decoded &&
+                    (selectedCustomization?.regions.length ||
+                      decoded.customizedItemIds?.includes(selectedDetail.itemId))
+                  "
                   :result="decoded"
                   :item-id="selectedDetail.itemId"
                   :language="language"
@@ -786,6 +825,22 @@ onBeforeUnmount(() => {
 
 <style scoped src="../styles/wardrobe-detail-tokens.css"></style>
 <style scoped>
+.outfit-parse-condition {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  max-width: calc(100% - 12px);
+  padding: 3px 6px;
+  border: 1px solid var(--form-control-border);
+  border-radius: var(--radius-sm);
+  background: var(--form-control-bg);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(2px);
+  font-size: 10px;
+  color: var(--heading);
+  pointer-events: none;
+  transition: transform 160ms ease;
+}
 .custom-after-dyes {
   margin-top: 24px;
 }
@@ -812,7 +867,8 @@ onBeforeUnmount(() => {
   pointer-events: none;
   transition: transform 160ms ease;
 }
-.outfit-parse-item-button:hover ~ .outfit-parse-custom-badge {
+.outfit-parse-item-button:hover ~ .outfit-parse-custom-badge,
+.outfit-parse-item-button:hover ~ .outfit-parse-condition {
   transform: translateY(-1px);
 }
 .outfit-parse-panel > header {

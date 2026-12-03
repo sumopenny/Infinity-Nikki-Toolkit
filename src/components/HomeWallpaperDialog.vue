@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Check, ChevronDown, ImagePlus } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { Check, ChevronDown, ImagePlus, X } from 'lucide-vue-next'
 import { homeWallpapers, wallpaperUrl } from '../data/homeWallpapers'
-import type { useHomeWallpaper } from '../composables/useHomeWallpaper'
+import { wallpaperIntervals, type useHomeWallpaper } from '../composables/useHomeWallpaper'
 import { vImageSkeleton } from '../utils/imageSkeleton'
+import { vSegmentedIndicator } from '../utils/segmentedIndicator'
+import { homeWallpaperMessages } from '../i18n/messages/homeWallpaper'
+import { MAX_CUSTOM_WALLPAPERS } from '../data/homeWallpaperLimits'
 
 const props = defineProps<{
   visible: boolean
@@ -15,7 +18,13 @@ const {
   selected,
   lightness,
   blur,
-  customUrl,
+  customPhotos,
+  rotationIds,
+  rotating,
+  interval,
+  toggleRotation,
+  setIntervalSeconds,
+  remove,
   pending,
   uploading,
   select,
@@ -26,23 +35,39 @@ const {
   reset
 } = props.wallpaper
 const input = ref<HTMLInputElement | null>(null)
+const rotationMode = ref(false)
+const atLimit = computed(() => customPhotos.value.length >= MAX_CUSTOM_WALLPAPERS)
 const t = (zh: string, en: string) => (props.language === 'zh' ? zh : en)
+const options = computed(() => [
+  ...homeWallpapers.map((item) => ({
+    id: item.id,
+    name: props.language === 'zh' ? item.label : item.en,
+    url: wallpaperUrl(item, true),
+    custom: false
+  })),
+  ...customPhotos.value.map((item) => ({
+    ...item,
+    name: item.name || t('自定义壁纸', 'Custom wallpaper'),
+    custom: true
+  }))
+])
+const intervalLabel = computed(() => t(`${interval.value} 秒`, `${interval.value} sec`))
 
-function accept(file?: File) {
-  if (file && !uploading.value) void upload(file)
+function accept(files?: FileList | File[]) {
+  if (files?.length && !uploading.value) void upload(Array.from(files))
 }
 function chosen(event: Event) {
   const target = event.target as HTMLInputElement
-  accept(target.files?.[0])
+  accept(target.files ?? undefined)
   target.value = ''
 }
 function paste(event: ClipboardEvent) {
-  const file = Array.from(event.clipboardData?.files ?? []).find((item) =>
+  const files = Array.from(event.clipboardData?.files ?? []).filter((item) =>
     item.type.startsWith('image/')
   )
-  if (file) {
+  if (files.length) {
     event.preventDefault()
-    accept(file)
+    accept(files)
   }
 }
 </script>
@@ -58,7 +83,46 @@ function paste(event: ClipboardEvent) {
         @paste="paste"
       >
         <header class="wallpaper-header">
-          <h2>{{ t('主页壁纸', 'Home wallpaper') }}</h2>
+          <div class="wallpaper-library-header">
+            <div
+              v-segmented-indicator
+              class="wallpaper-modes sidebar-mode-switch"
+              role="group"
+              :aria-label="t('照片操作', 'Photo actions')"
+            >
+              <button
+                type="button"
+                :class="{ active: !rotationMode }"
+                :aria-pressed="!rotationMode"
+                @click="rotationMode = false"
+                >{{ t('选择壁纸', 'Choose wallpaper') }}</button
+              >
+              <button
+                type="button"
+                :class="{ active: rotationMode }"
+                :aria-pressed="rotationMode"
+                @click="rotationMode = true"
+                >{{ t('选择轮换照片', 'Choose slideshow photos') }}</button
+              >
+            </div>
+            <p class="wallpaper-count"
+              >{{ homeWallpaperMessages[language].count(customPhotos.length)
+              }}<span v-if="rotationMode" role="status">
+                ·
+                {{
+                  rotationIds.length < 2
+                    ? t(
+                        '至少选择两张照片才能开启轮换',
+                        'Select at least two photos to start the slideshow'
+                      )
+                    : t(
+                        `已选 ${rotationIds.length} 张，按勾选顺序轮换`,
+                        `${rotationIds.length} selected; plays in selection order`
+                      )
+                }}</span
+              ></p
+            >
+          </div>
           <button type="button" class="wallpaper-reset" :disabled="uploading" @click="reset">{{
             t('恢复默认', 'Restore default')
           }}</button>
@@ -72,65 +136,67 @@ function paste(event: ClipboardEvent) {
         </header>
         <div class="wallpaper-content">
           <div
-            class="wallpaper-list"
-            :aria-label="t('壁纸列表', 'Wallpapers')"
+            class="wallpaper-library"
             @dragover.prevent
-            @drop.prevent="accept($event.dataTransfer?.files[0])"
+            @drop.prevent="accept($event.dataTransfer?.files)"
           >
-            <button
-              v-for="item in homeWallpapers"
-              :key="item.id"
-              type="button"
-              class="wallpaper-option"
-              :class="{ active: selected === item.id }"
-              :aria-pressed="selected === item.id"
-              :aria-label="language === 'zh' ? item.label : item.en"
-              :title="language === 'zh' ? item.label : item.en"
-              :disabled="uploading"
-              @click="select(item.id)"
-            >
-              <img v-image-skeleton :src="wallpaperUrl(item, true)" alt="" loading="lazy" />
-              <Check v-if="selected === item.id" class="wallpaper-check" :size="18" />
-              <span v-if="pending === item.id" class="wallpaper-loading">{{
-                t('加载中…', 'Loading…')
-              }}</span>
-            </button>
-            <p v-if="!homeWallpapers.length" class="wallpaper-muted">{{
-              t('精选壁纸暂未添加', 'Featured wallpapers coming later')
-            }}</p>
-            <button
-              v-if="customUrl"
-              type="button"
-              class="wallpaper-option"
-              :class="{ active: selected === 'custom' }"
-              :aria-pressed="selected === 'custom'"
-              :aria-label="t('自定义壁纸', 'Custom wallpaper')"
-              :disabled="uploading"
-              @click="select('custom')"
-            >
-              <img :src="customUrl" alt="" />
-              <Check v-if="selected === 'custom'" class="wallpaper-check" :size="18" />
-            </button>
-            <button
-              class="wallpaper-upload"
-              type="button"
-              :disabled="uploading"
-              :title="t('点击、拖拽或 Ctrl + V 粘贴图片', 'Choose, drop or paste an image')"
-              @click="input?.click()"
-            >
-              <ImagePlus :size="23" />
-              <span>{{
-                uploading
-                  ? t('处理中…', 'Processing…')
-                  : customUrl
-                    ? t('更换图片', 'Replace image')
-                    : t('自定义', 'Custom')
-              }}</span>
-            </button>
+            <div class="wallpaper-list" :aria-label="t('壁纸列表', 'Wallpapers')">
+              <div v-for="item in options" :key="item.id" class="wallpaper-tile">
+                <button
+                  type="button"
+                  class="wallpaper-option"
+                  :class="{ active: selected === item.id }"
+                  :aria-pressed="selected === item.id"
+                  :aria-label="item.name"
+                  :title="item.name"
+                  :disabled="uploading"
+                  @click="select(item.id)"
+                >
+                  <img v-image-skeleton :src="item.url" alt="" loading="lazy" />
+                  <span v-if="selected === item.id" class="wallpaper-check" aria-hidden="true">
+                    <Check :size="16" />
+                  </span>
+                  <span v-if="pending === item.id" class="wallpaper-loading">{{
+                    t('加载中…', 'Loading…')
+                  }}</span>
+                </button>
+                <button
+                  v-if="item.custom"
+                  type="button"
+                  class="wallpaper-remove"
+                  :disabled="uploading"
+                  :aria-label="t('移除照片：', 'Remove photo: ') + item.name"
+                  @click="remove(item.id)"
+                  ><X :size="14"
+                /></button>
+                <label v-if="rotationMode" class="wallpaper-pick app-checkbox-label">
+                  <input
+                    class="app-checkbox"
+                    type="checkbox"
+                    :checked="rotationIds.includes(item.id)"
+                    :disabled="uploading"
+                    @change="toggleRotation(item.id)"
+                  />
+                  <span>{{ item.name }}</span>
+                </label>
+              </div>
+              <button
+                class="wallpaper-upload"
+                type="button"
+                :disabled="uploading || atLimit"
+                :title="t('点击、拖拽或 Ctrl + V 粘贴图片', 'Choose, drop or paste images')"
+                @click="input?.click()"
+              >
+                <ImagePlus :size="23" /><span>{{
+                  uploading ? homeWallpaperMessages[language].working : t('添加照片', 'Add photos')
+                }}</span>
+              </button>
+            </div>
             <input
               ref="input"
               type="file"
               hidden
+              multiple
               accept=".jpg,.jpeg,.png,.webp,.avif"
               @change="chosen"
             />
@@ -172,6 +238,33 @@ function paste(event: ClipboardEvent) {
                 ><small>{{ t('模糊', 'Blurred') }}</small></span
               >
             </label>
+            <div class="wallpaper-lightness">
+              <div class="wallpaper-rotation-heading">
+                <span>{{ t('轮换间隔', 'Slideshow interval') }}</span>
+                <small v-if="rotating" class="wallpaper-hint">{{
+                  t('收起设置后开始轮换', 'Slideshow starts when settings close')
+                }}</small>
+                <strong>{{ intervalLabel }}</strong>
+              </div>
+              <input
+                type="range"
+                min="0"
+                :max="wallpaperIntervals.length - 1"
+                step="1"
+                :aria-label="t('轮换间隔', 'Slideshow interval')"
+                :disabled="!rotating || uploading"
+                :value="wallpaperIntervals.findIndex((seconds) => seconds === interval)"
+                @input="
+                  setIntervalSeconds(
+                    wallpaperIntervals[Number(($event.target as HTMLInputElement).value)]!
+                  )
+                "
+              />
+              <span class="wallpaper-lightness-labels"
+                ><small>{{ t('1 秒', '1 sec') }}</small
+                ><small>{{ t('10 秒', '10 sec') }}</small></span
+              >
+            </div>
           </div>
         </div>
       </section>
@@ -184,13 +277,13 @@ function paste(event: ClipboardEvent) {
   position: fixed;
   z-index: 90;
   inset: auto 0 0;
+  box-shadow: var(--dialog-shadow);
   max-height: 100dvh;
   overflow: auto;
   padding: 16px clamp(18px, 3vw, 44px) 22px;
   border-top: 1px solid var(--line);
   border-radius: 36px 36px 0 0;
   background: var(--surface-strong);
-  box-shadow: var(--dialog-shadow);
   color: var(--text);
 }
 .wallpaper-header {
@@ -199,14 +292,9 @@ function paste(event: ClipboardEvent) {
   gap: 12px;
   margin-bottom: 12px;
 }
-.wallpaper-header h2 {
-  flex: 1;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
 .wallpaper-reset,
 .home-wallpaper-close {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -235,24 +323,19 @@ function paste(event: ClipboardEvent) {
   align-items: center;
 }
 .wallpaper-list {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  align-items: start;
   min-width: 0;
   gap: 10px;
-  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 260px;
   padding: 3px 3px 8px;
   scrollbar-width: thin;
-}
-.wallpaper-muted {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  flex-shrink: 0;
 }
 .wallpaper-option,
 .wallpaper-upload {
   position: relative;
-  flex: 0 0 clamp(112px, 11vw, 176px);
   aspect-ratio: 16/9;
   min-width: 0;
   border: 2px solid var(--line);
@@ -262,6 +345,75 @@ function paste(event: ClipboardEvent) {
 }
 .wallpaper-option {
   padding: 0;
+  width: 100%;
+}
+.wallpaper-library {
+  min-width: 0;
+}
+.wallpaper-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.wallpaper-tile {
+  position: relative;
+  min-width: 0;
+}
+.wallpaper-library-header {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.wallpaper-modes {
+  width: fit-content;
+}
+.wallpaper-remove {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--text);
+  background: var(--surface-strong);
+  padding: 0;
+}
+.wallpaper-pick {
+  --checkbox-size: 16px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.wallpaper-pick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wallpaper-rotation-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.wallpaper-hint {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 8px 0 0;
+}
+.wallpaper-rotation-heading .wallpaper-hint {
+  margin: 0;
+}
+.wallpaper-lightness input[type='range']:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .wallpaper-option:hover:not(:disabled),
 .wallpaper-option.active {
@@ -276,16 +428,18 @@ function paste(event: ClipboardEvent) {
 .wallpaper-check,
 .wallpaper-loading {
   position: absolute;
-  right: 5px;
   bottom: 5px;
   background: var(--pink-deep);
   color: white;
   border-radius: 999px;
+}
+.wallpaper-check {
+  right: 5px;
+  display: flex;
   padding: 2px;
 }
 .wallpaper-loading {
   left: 5px;
-  right: auto;
   font-size: 11px;
   padding: 3px 7px;
 }
@@ -320,7 +474,7 @@ function paste(event: ClipboardEvent) {
   justify-content: space-between;
   gap: 6px;
 }
-.wallpaper-lightness input {
+.wallpaper-lightness input[type='range'] {
   appearance: none;
   width: 100%;
   min-width: 0;
@@ -329,17 +483,17 @@ function paste(event: ClipboardEvent) {
   background: transparent;
   cursor: pointer;
 }
-.wallpaper-lightness input::-webkit-slider-runnable-track {
+.wallpaper-lightness input[type='range']::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 99px;
   background: var(--param-slider-track);
 }
-.wallpaper-lightness input::-moz-range-track {
+.wallpaper-lightness input[type='range']::-moz-range-track {
   height: 8px;
   border-radius: 99px;
   background: var(--param-slider-track);
 }
-.wallpaper-lightness input::-webkit-slider-thumb {
+.wallpaper-lightness input[type='range']::-webkit-slider-thumb {
   appearance: none;
   box-sizing: border-box;
   width: 16px;
@@ -350,7 +504,7 @@ function paste(event: ClipboardEvent) {
   background: var(--pink-deep);
   box-shadow: var(--param-slider-thumb-shadow);
 }
-.wallpaper-lightness input::-moz-range-thumb {
+.wallpaper-lightness input[type='range']::-moz-range-thumb {
   box-sizing: border-box;
   width: 16px;
   height: 16px;
@@ -363,20 +517,26 @@ function paste(event: ClipboardEvent) {
   color: var(--muted);
 }
 .wallpaper-drawer-enter-active {
-  transition:
-    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 220ms ease;
+  transition: transform var(--mobile-motion-enter, 220ms) var(--ease-spring);
 }
 .wallpaper-drawer-leave-active {
-  transition:
-    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 180ms ease;
+  transition: transform var(--mobile-motion-leave, 160ms) ease-in;
   pointer-events: none;
 }
 .wallpaper-drawer-enter-from,
 .wallpaper-drawer-leave-to {
-  transform: translateY(10px);
-  opacity: 0;
+  transform: translateY(100%);
+}
+@media (max-width: 640px) {
+  .wallpaper-content {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  .wallpaper-controls {
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
+    padding: 16px 0 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .wallpaper-drawer-enter-active,

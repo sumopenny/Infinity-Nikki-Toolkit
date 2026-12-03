@@ -7,35 +7,53 @@ export const updateLogZh: FullLocaleMessages['updateLog'] = {
   helpAbout: '使用帮助',
   currentTitle: '当前版本',
   currentVersion,
-  currentDate: '2026.11.30 更新',
+  currentDate: '2026.12.03 更新',
   currentItems: [
     {
-      title: '支持查看自定义饰品参数。',
-      text: '解析搭配码或照片后，点击对应自定义饰品即可查看各区域的缩放、位移和旋转等数值，但具体数值还以游戏内解析结果为准。如有参数字段不准确欢迎反馈帮助完善自定义饰品参数解析。'
+      title: '主页壁纸支持多图轮换。',
+      text: '支持多选、拖入或粘贴添加照片，最多保存 10 张自定义壁纸。勾选至少两张照片即可自动轮换，间隔可在 1–10 秒之间调整。'
     },
     {
-      title: '各功能模块支持独立页面地址。',
-      text: '各模块支持通过独立地址直接访问，刷新页面可保留当前位置，也可使用浏览器前进、后退切换。打开网站根地址 nikkicube.pages.dev 时，电脑端显示主页，手机端进入搭配码，不再恢复上次使用的模块。想要打开网站恢复上次使用模块，收藏对应模块的网址即可。'
+      title: '搭配解析新增染色条件标签。',
+      text: '部件卡片直接展示「集齐整套可染」「焕新可染」「一进可染」「二进可染」等条件，方便快速了解当前搭配的染色要求。'
     },
     {
-      title: '新增暖暖档案背景。',
-      text: '共鸣记录与个人衣橱新增「春曦」「云蓝」「桃雾」3 款背景。'
-    },
-    {
-      title: '优化视图菜单与背景选择体验。',
-      text: '手机端视图菜单改为底部抽屉，设置背景时为上方服装展示区留出空间，方便对比效果。电脑端拓宽背景选择菜单，背景图调整为每行 4 款。'
-    },
-    {
-      title: '完善个人衣橱收集状态说明。',
-      text: '明确衣橱收集情况由导入数据推算，可能存在遗漏或误判；「已拥有」和「未拥有」均可能与游戏内实际情况不一致，散件及进化、焕新形态也可能识别不完整，请以游戏内衣橱为准。'
-    },
-    {
-      title: '补充美鸭梨数据导入指引。',
-      text: '新增手机端 Chrome 运行书签的方法说明。'
+      title: '头像框编辑支持直接应用和下载。',
+      text: '账号头像的编辑窗口提供「下载」操作，方便将账号头像与头像框搭配保存到本地。'
     }
   ],
   historyTitle: '历史版本记录',
   history: [
+    {
+      version: 'v3.0.2',
+      date: '2026.11.30',
+      items: [
+        {
+          title: '支持查看自定义饰品参数。',
+          text: '解析搭配码或照片后，点击对应自定义饰品即可查看各区域的缩放、位移和旋转等数值，但具体数值还以游戏内解析结果为准。如有参数字段不准确欢迎反馈帮助完善自定义饰品参数解析。'
+        },
+        {
+          title: '各功能模块支持独立页面地址。',
+          text: '各模块支持通过独立地址直接访问，刷新页面可保留当前位置，也可使用浏览器前进、后退切换。打开网站根地址 nikkicube.pages.dev 时，电脑端显示主页，手机端进入搭配码，不再恢复上次使用的模块。想要打开网站恢复上次使用模块，收藏对应模块的网址即可。'
+        },
+        {
+          title: '新增暖暖档案背景。',
+          text: '共鸣记录与个人衣橱新增「春曦」「云蓝」「桃雾」3 款背景。'
+        },
+        {
+          title: '优化视图菜单与背景选择体验。',
+          text: '手机端视图菜单改为底部抽屉，设置背景时为上方服装展示区留出空间，方便对比效果。电脑端拓宽背景选择菜单，背景图调整为每行 4 款。'
+        },
+        {
+          title: '完善个人衣橱收集状态说明。',
+          text: '明确衣橱收集情况由导入数据推算，可能存在遗漏或误判；「已拥有」和「未拥有」均可能与游戏内实际情况不一致，散件及进化、焕新形态也可能识别不完整，请以游戏内衣橱为准。'
+        },
+        {
+          title: '补充美鸭梨数据导入指引。',
+          text: '新增手机端 Chrome 运行书签的方法说明。'
+        }
+      ]
+    },
     {
       version: 'v3.0.1',
       date: '2026.11.28',
@@ -120,35 +138,53 @@ export const updateLogEn: FullLocaleMessages['updateLog'] = {
   helpAbout: 'Help',
   currentTitle: 'Current version',
   currentVersion,
-  currentDate: 'Updated 2026.11.30',
+  currentDate: 'Updated 2026.12.03',
   currentItems: [
     {
-      title: 'View customized accessory parameters.',
-      text: 'After decoding an outfit code or a photo, click a customized accessory to view values such as scale, position, and rotation for each region. Please refer to the decoded in-game results for the actual values. If any parameter fields are inaccurate, please send feedback to help improve customized accessory parameter decoding.'
+      title: 'Home wallpapers now support automatic rotation.',
+      text: 'Add multiple photos by selecting, dragging in, or pasting them, and save up to 10 custom wallpapers. Select at least two photos to rotate automatically, with an adjustable interval of 1–10 seconds.'
     },
     {
-      title: 'Individual page URLs for each module.',
-      text: 'Each module supports direct access through its own URL. Refreshing keeps your current page, and browser back and forward navigation is supported. Opening the root address, nikkicube.pages.dev, shows Home on desktop and Outfit Codes on mobile, without restoring the last module. Bookmark a module’s URL to return directly to that module when opening the site.'
+      title: 'Dye requirement labels in outfit parsing.',
+      text: 'Piece cards now show dye requirements such as “Complete Set”, “Grow Up”, “Evolution 1”, and “Evolution 2”, making it easier to check the dye requirements for the current outfit.'
     },
     {
-      title: 'New Nikki Archive backgrounds.',
-      text: 'Added Spring dawn, Cloud blue, and Peach mist backgrounds for Resonance Records and Personal Wardrobe.'
-    },
-    {
-      title: 'Improved the View menu and background selection.',
-      text: 'On mobile, the View menu now opens as a bottom drawer, leaving space above for the outfit display when choosing a background so you can compare the results. On desktop, the background selection menu is wider, with four backgrounds per row.'
-    },
-    {
-      title: 'Clearer wardrobe collection status information.',
-      text: 'Wardrobe collection status is inferred from imported data and may contain omissions or incorrect classifications. Both “Owned” and “Not owned” may differ from your actual in-game collection, and individual pieces and evolution or glow-up variants may be incompletely identified. Please refer to your in-game wardrobe.'
-    },
-    {
-      title: 'More guidance for importing Pear-Pal data.',
-      text: 'Added instructions for running the bookmark in Chrome on mobile.'
+      title: 'Apply and download from the avatar frame editor.',
+      text: 'The account avatar editor now offers a Download action, so you can save your account avatar together with its selected frame to your device.'
     }
   ],
   historyTitle: 'Previous releases',
   history: [
+    {
+      version: 'v3.0.2',
+      date: '2026.11.30',
+      items: [
+        {
+          title: 'View customized accessory parameters.',
+          text: 'After decoding an outfit code or a photo, click a customized accessory to view values such as scale, position, and rotation for each region. Please refer to the decoded in-game results for the actual values. If any parameter fields are inaccurate, please send feedback to help improve customized accessory parameter decoding.'
+        },
+        {
+          title: 'Individual page URLs for each module.',
+          text: 'Each module supports direct access through its own URL. Refreshing keeps your current page, and browser back and forward navigation is supported. Opening the root address, nikkicube.pages.dev, shows Home on desktop and Outfit Codes on mobile, without restoring the last module. Bookmark a module’s URL to return directly to that module when opening the site.'
+        },
+        {
+          title: 'New Nikki Archive backgrounds.',
+          text: 'Added Spring dawn, Cloud blue, and Peach mist backgrounds for Resonance Records and Personal Wardrobe.'
+        },
+        {
+          title: 'Improved the View menu and background selection.',
+          text: 'On mobile, the View menu now opens as a bottom drawer, leaving space above for the outfit display when choosing a background so you can compare the results. On desktop, the background selection menu is wider, with four backgrounds per row.'
+        },
+        {
+          title: 'Clearer wardrobe collection status information.',
+          text: 'Wardrobe collection status is inferred from imported data and may contain omissions or incorrect classifications. Both “Owned” and “Not owned” may differ from your actual in-game collection, and individual pieces and evolution or glow-up variants may be incompletely identified. Please refer to your in-game wardrobe.'
+        },
+        {
+          title: 'More guidance for importing Pear-Pal data.',
+          text: 'Added instructions for running the bookmark in Chrome on mobile.'
+        }
+      ]
+    },
     {
       version: 'v3.0.1',
       date: '2026.11.28',

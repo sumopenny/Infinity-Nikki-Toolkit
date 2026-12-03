@@ -326,6 +326,28 @@ const getDyeCondition = (
   return DYE_UNLOCK_LABELS[language][highestCondition] || (language === 'en' ? 'Unknown' : '未知')
 }
 
+/** 列表只读取染色条件，共用详情规则，不预加载每件部件的完整详情。 */
+export async function loadParseDyeConditions(
+  items: {
+    id: number
+    clothType: number | null
+    dyes: LookbookDyeSwatch[]
+    hasSpecialEffect: boolean
+  }[],
+  language: Language
+): Promise<Map<number, string>> {
+  const catalog = await loadCatalogSnapshot(language)
+  return new Map(
+    items.flatMap((item): [number, string][] => {
+      if (isMakeupClothType(item.clothType) || isMakeupCatalogItem(catalog, item.id)) return []
+      const row = findDyeRow(catalog, getDyeCatalogItemId(catalog, item.id))
+      return [
+        [item.id, getDyeCondition(item.dyes, row?.slice(1) ?? [], language, item.hasSpecialEffect)]
+      ]
+    })
+  )
+}
+
 const createDetail = async (
   itemId: number,
   outfitId: number | null,

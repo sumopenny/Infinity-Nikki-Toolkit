@@ -52,7 +52,8 @@ it('preserves upload and album controls in the normal simulator', async () => {
     await flushPromises()
     expect(wrapper.find('.album-toggle').exists()).toBe(true)
     expect(wrapper.find('.upload-photo').exists()).toBe(true)
-    expect(wrapper.get('.save-avatar').text()).toBe('保存')
+    expect(wrapper.get('.save-avatar').text()).toBe('下载')
+    expect(wrapper.find('.apply-avatar').exists()).toBe(false)
   } finally {
     wrapper.unmount()
   }
@@ -66,7 +67,11 @@ it('loads the current avatar, hides photo selection, and applies without downloa
     expect(wrapper.find('.album-toggle').exists()).toBe(false)
     expect(wrapper.find('.upload-photo').exists()).toBe(false)
     expect(wrapper.find('input[type="file"]').exists()).toBe(false)
-    await wrapper.get('.save-avatar').trigger('click')
+    expect(wrapper.findAll('.avatar-save-actions button').map((button) => button.text())).toEqual([
+      '应用',
+      '下载'
+    ])
+    await wrapper.get('.apply-avatar').trigger('click')
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({ image: 'data:image/png;base64,AAAA' })
     )
@@ -83,9 +88,9 @@ it('keeps the editor open on save failure and allows retry', async () => {
   const wrapper = create(save)
   try {
     await flushPromises()
-    await wrapper.get('.save-avatar').trigger('click')
+    await wrapper.get('.apply-avatar').trigger('click')
     expect(wrapper.text()).toContain('保存失败')
-    await wrapper.get('.save-avatar').trigger('click')
+    await wrapper.get('.apply-avatar').trigger('click')
     expect(save).toHaveBeenCalledTimes(2)
   } finally {
     wrapper.unmount()
@@ -99,6 +104,74 @@ it('does not apply changes when cancelled', async () => {
     await flushPromises()
     await wrapper.get('header button').trigger('click')
     expect(save).not.toHaveBeenCalled()
+    expect(requestBlobDownload).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('downloads from the profile editor without applying or closing, and blocks concurrent operations', async () => {
+  let finish!: BlobCallback
+  const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+    finish = callback
+  })
+  const apply = vi.fn()
+  const wrapper = create(apply)
+  try {
+    await flushPromises()
+    await wrapper.get('.download-avatar').trigger('click')
+    expect(wrapper.get('.download-avatar').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.apply-avatar').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.download-avatar').attributes('aria-busy')).toBe('true')
+    expect(wrapper.get('.apply-avatar').attributes('aria-busy')).toBe('false')
+    await wrapper.get('.apply-avatar').trigger('click')
+    const blob = new Blob(['png'], { type: 'image/png' })
+    finish(blob)
+    await flushPromises()
+    expect(encode).toHaveBeenCalledTimes(1)
+    expect(requestBlobDownload).toHaveBeenCalledWith(expect.stringMatching(/\.png$/), blob)
+    expect(apply).not.toHaveBeenCalled()
+    expect(wrapper.find('.avatar-panel').exists()).toBe(true)
+    expect(wrapper.get('.apply-avatar').attributes('disabled')).toBeUndefined()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('allows retrying a failed download without applying', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')
+    .mockImplementationOnce((callback) => callback(null))
+    .mockImplementationOnce((callback) => callback(new Blob(['png'], { type: 'image/png' })))
+  const apply = vi.fn()
+  const wrapper = create(apply)
+  try {
+    await flushPromises()
+    await wrapper.get('.download-avatar').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('保存失败')
+    expect(requestBlobDownload).not.toHaveBeenCalled()
+    await wrapper.get('.download-avatar').trigger('click')
+    await flushPromises()
+    expect(requestBlobDownload).toHaveBeenCalledTimes(1)
+    expect(apply).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('保存失败')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('discards a pending download when the editor is closed', async () => {
+  let finish!: BlobCallback
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+    finish = callback
+  })
+  const wrapper = create()
+  try {
+    await flushPromises()
+    await wrapper.get('.download-avatar').trigger('click')
+    await wrapper.get('header button').trigger('click')
+    finish(new Blob(['png'], { type: 'image/png' }))
+    await flushPromises()
     expect(requestBlobDownload).not.toHaveBeenCalled()
   } finally {
     wrapper.unmount()

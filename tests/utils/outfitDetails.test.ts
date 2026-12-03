@@ -1,6 +1,10 @@
 import { getCatalogImageSource } from '../../src/utils/gongeo/catalogImage'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearOutfitDetailCache, loadOutfitDetail } from '../../src/utils/outfit/outfitDetails'
+import {
+  clearOutfitDetailCache,
+  loadOutfitDetail,
+  loadParseDyeConditions
+} from '../../src/utils/outfit/outfitDetails'
 
 const nativeFetch = globalThis.fetch
 let remoteFetch: ReturnType<typeof vi.fn>
@@ -28,6 +32,21 @@ afterEach(() => {
 })
 
 describe('loadOutfitDetail', () => {
+  it('uses the same dye unlock rules for list badges and excludes makeup', async () => {
+    const conditions = await loadParseDyeConditions(
+      [
+        { id: 1020100001, clothType: 10, dyes: sampleDyes, hasSpecialEffect: false },
+        { id: 1025740294, clothType: 74, dyes: [], hasSpecialEffect: true },
+        { id: 1020840001, clothType: 84, dyes: [], hasSpecialEffect: false }
+      ],
+      'zh'
+    )
+    expect(conditions.get(1020100001)).toBe('一进可染')
+    expect(conditions.get(1025740294)).toBe('满进可染')
+    expect(conditions.has(1020840001)).toBe(false)
+    expect(remoteFetch).not.toHaveBeenCalled()
+  })
+
   it('uses the part-to-outfit relation and maps palette, area, dye stage, and variant', async () => {
     const detail = await loadOutfitDetail(1020100001, 10347, 'zh', '时光讯号-发型', sampleDyes)
 

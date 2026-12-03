@@ -6,6 +6,20 @@ export const STORED_IMAGE_EXTENSIONS = ['webp', 'png', 'jpg', 'jpeg', 'gif', 'bm
 export async function inspectStoredImage(blob: Blob, decode = true) {
   if (!blob.size || blob.size > MAX_IMAGE_BYTES) throw new Error('Image size is invalid')
   const bytes = await blob.arrayBuffer()
+  const { extension, type } = inspectImageSignature(bytes)
+  const normalized = new Blob([bytes], { type })
+  if (decode) await validateImageBlob(normalized)
+  return { blob: normalized, extension, bytes }
+}
+
+/** 壁纸仅检查文件头，完整性由后续转换或预加载验证。 */
+export async function inspectImageHeader(blob: Blob) {
+  if (!blob.size || blob.size > MAX_IMAGE_BYTES) throw new Error('Image size is invalid')
+  const { extension, type } = inspectImageSignature(await blob.slice(0, 64).arrayBuffer())
+  return { blob: blob.type === type ? blob : blob.slice(0, blob.size, type), extension }
+}
+
+function inspectImageSignature(bytes: ArrayBuffer) {
   const head = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 64))
   const text = (start: number, end: number) => String.fromCharCode(...head.slice(start, end))
   let extension: string
@@ -23,11 +37,7 @@ export async function inspectStoredImage(blob: Blob, decode = true) {
   )
     extension = 'avif'
   else throw new Error('Image signature is unsupported or invalid')
-  const normalized = new Blob([bytes], {
-    type: extension === 'jpg' ? 'image/jpeg' : `image/${extension}`
-  })
-  if (decode) await validateImageBlob(normalized)
-  return { blob: normalized, extension, bytes }
+  return { extension, type: extension === 'jpg' ? 'image/jpeg' : `image/${extension}` }
 }
 
 export function matchesStoredImageExtension(path: string, extension: string): boolean {

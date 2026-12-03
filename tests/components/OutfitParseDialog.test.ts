@@ -406,6 +406,10 @@ describe('OutfitParseDialog', () => {
     })
     await wrapper.setProps({ visible: true })
     await flushPromises()
+    await vi.waitFor(() => {
+      expect(wrapper.get('.outfit-parse-condition').text()).toBe('满进')
+    })
+    expect(wrapper.find('.outfit-detail-panel').exists()).toBe(false)
     await wrapper.get('.outfit-parse-item-button').trigger('click')
     await flushPromises()
 

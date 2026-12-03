@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { homeWallpaperMessages } from '../i18n/messages/homeWallpaper'
 import HomeWallpaperDialog from './HomeWallpaperDialog.vue'
 import HomeWaterSurface from './HomeWaterSurface.vue'
 import { useHomeWallpaper } from '../composables/useHomeWallpaper'
@@ -21,7 +22,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   navigate: [view: AlbumView]
   openHelp: []
-  status: [message: string, tone: 'error']
+  status: [message: string, tone: 'error' | 'info']
+  wallpaperLoading: [message: string | null]
 }>()
 const t = (zh: string, en: string) => (props.language === 'zh' ? zh : en)
 const backupNotice = computed(() => {
@@ -53,21 +55,36 @@ const collections = computed(() => [
   }
 ])
 const wallpaperOpen = ref(false)
-const wallpaper = useHomeWallpaper((failure) => {
-  const messages = {
-    load: t('壁纸加载失败，请重试。', 'Wallpaper failed to load. Please retry.'),
-    upload: t(
-      '图片处理失败，请检查格式、大小后重试。',
-      'Image processing failed. Check the format and size.'
-    ),
-    storage: t(
-      '壁纸保存失败，原壁纸已保留。',
-      'Could not save wallpaper. The previous wallpaper is unchanged.'
-    )
-  }
-  emit('status', messages[failure], 'error')
-})
-const { style: wallpaperStyle, source: wallpaperSource } = wallpaper
+const wallpaper = useHomeWallpaper(
+  (failure) => {
+    const messages = {
+      limit: homeWallpaperMessages[props.language].limit,
+      load: t('壁纸加载失败，请重试。', 'Wallpaper failed to load. Please retry.'),
+      upload: t(
+        '图片处理失败，请检查格式、大小后重试。',
+        'Image processing failed. Check the format and size.'
+      ),
+      storage: t(
+        '部分照片未能保存或移除，请重试。',
+        'Some photos could not be saved or removed. Please retry.'
+      )
+    }
+    emit('status', messages[failure], failure === 'limit' ? 'info' : 'error')
+  },
+  computed(() => wallpaperOpen.value || props.disabled)
+)
+const { style: wallpaperStyle, source: wallpaperSource, loadedImage: wallpaperImage } = wallpaper
+function releaseWallpaper(el: Element) {
+  wallpaper.releaseSource((el as HTMLElement).dataset.source ?? '')
+}
+// 直接派生现有忙碌状态；自动轮换不产生顶部通知。
+watch(
+  [wallpaper.uploading, () => props.language],
+  ([busy, language]) =>
+    emit('wallpaperLoading', busy ? homeWallpaperMessages[language].working : null),
+  { immediate: true, flush: 'sync' }
+)
+onBeforeUnmount(() => emit('wallpaperLoading', null))
 const wallpaperTrigger = ref<HTMLButtonElement | null>(null)
 const heroTilt = ref<HTMLDivElement | null>(null)
 let tiltFrame: number | undefined
@@ -152,9 +169,25 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
     data-testid="desktop-home"
     @click.self="wallpaperOpen && closeWallpaper()"
   >
-    <Teleport v-if="wallpaperSource" to="#home-wallpaper-layer">
-      <div class="home-wallpaper-image" :style="wallpaperStyle" aria-hidden="true">
-        <HomeWaterSurface v-if="waterEffectEnabled !== false" :source="wallpaperSource" :paused="wallpaperOpen || disabled" />
+    <Teleport defer to="#home-wallpaper-layer">
+      <Transition name="home-wallpaper-fade" @after-leave="releaseWallpaper">
+        <div
+          v-if="wallpaperSource"
+          :key="wallpaperSource"
+          class="home-wallpaper-image"
+          :style="wallpaperStyle"
+          :data-source="wallpaperSource"
+          aria-hidden="true"
+        >
+        </div>
+      </Transition>
+      <div
+        v-if="wallpaperSource && waterEffectEnabled !== false"
+        class="home-wallpaper-water"
+        :style="wallpaperStyle"
+        aria-hidden="true"
+      >
+        <HomeWaterSurface :image="wallpaperImage" :paused="wallpaperOpen || disabled" />
       </div>
     </Teleport>
     <div class="home-hero-copy" @click.self="wallpaperOpen && closeWallpaper()">
@@ -299,14 +332,38 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   color: white;
   color: color-mix(in srgb, var(--share-ink), white var(--home-text-lightness, 100%));
 }
-.home-wallpaper-image {
+.home-wallpaper-image,
+.home-wallpaper-water {
   position: absolute;
   inset: calc(-2 * var(--home-background-blur, 0px));
+  filter: blur(var(--home-background-blur, 0px));
+  pointer-events: none;
+}
+.home-wallpaper-image {
+  z-index: 2;
   background-image: var(--home-wallpaper, none);
   background-size: cover;
   background-position: center;
-  filter: blur(var(--home-background-blur, 0px));
-  pointer-events: none;
+}
+.home-wallpaper-water {
+  z-index: 3;
+}
+.home-wallpaper-fade-enter-active {
+  transition: opacity 450ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.home-wallpaper-fade-enter-from {
+  opacity: 0;
+}
+/* Keep the old image opaque underneath until the new image finishes fading in. */
+.home-wallpaper-fade-leave-active {
+  z-index: 1;
+  transition: opacity 450ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-wallpaper-fade-enter-active,
+  .home-wallpaper-fade-leave-active {
+    transition: none;
+  }
 }
 .home-hero-copy {
   align-self: center;

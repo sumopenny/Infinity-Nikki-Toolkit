@@ -145,13 +145,18 @@ export function createHomeWaterRenderer(canvas: HTMLCanvasElement, image: HTMLIm
       precision mediump float;
       varying vec2 uv;
       uniform sampler2D wallpaper;
+      uniform sampler2D previousWallpaper;
       uniform sampler2D normals;
       uniform vec2 cover;
+      uniform vec2 previousCover;
+      uniform float blend;
       uniform vec2 size;
       void main() {
         vec2 slope = (texture2D(normals, uv).rg * 255. - 128.) / 24. * 2.5;
         vec2 displaced = clamp(uv + slope * 6. / size, vec2(0.), vec2(1.));
         vec3 color = texture2D(wallpaper, (displaced - .5) * cover + .5).rgb;
+        vec3 previousColor = texture2D(previousWallpaper, (displaced - .5) * previousCover + .5).rgb;
+        color = mix(previousColor, color, blend);
         float light = clamp((slope.x * .6 - slope.y) * 5., -22., 22.) / 255.;
         gl_FragColor = vec4(color + light, 1.);
       }
@@ -171,7 +176,7 @@ export function createHomeWaterRenderer(canvas: HTMLCanvasElement, image: HTMLIm
     const position = gl.getAttribLocation(program, 'position')
     gl.enableVertexAttribArray(position)
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const texture = gl.createTexture()
       if (!texture) throw new Error('Texture unavailable')
       textures.push(texture)
@@ -187,11 +192,42 @@ export function createHomeWaterRenderer(canvas: HTMLCanvasElement, image: HTMLIm
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
     if (gl.getError() !== gl.NO_ERROR) throw new Error('Wallpaper texture unavailable')
     gl.uniform1i(gl.getUniformLocation(program, 'wallpaper'), 0)
+    gl.uniform1i(gl.getUniformLocation(program, 'previousWallpaper'), 2)
     gl.uniform1i(gl.getUniformLocation(program, 'normals'), 1)
     const coverLocation = gl.getUniformLocation(program, 'cover')
     const sizeLocation = gl.getUniformLocation(program, 'size')
+    const previousCoverLocation = gl.getUniformLocation(program, 'previousCover')
+    const blendLocation = gl.getUniformLocation(program, 'blend')
+    let dimensions = [image.naturalWidth, image.naturalHeight]
+    let previousDimensions = dimensions
+    let fadeStarted = -Infinity
+    // Both samplers must be complete even before the first transition.
+    gl.activeTexture(gl.TEXTURE2)
+    gl.bindTexture(gl.TEXTURE_2D, textures[0])
+    function setCover(
+      location: WebGLUniformLocation | null,
+      dimensions: number[],
+      width: number,
+      height: number
+    ) {
+      const scale = Math.max(width / dimensions[0]!, height / dimensions[1]!)
+      gl!.uniform2f(location, width / (dimensions[0]! * scale), height / (dimensions[1]! * scale))
+    }
     return {
-      draw(field: HomeWaterField, width: number, height: number) {
+      setImage(next: HTMLImageElement, now = performance.now()) {
+        // Reuse two image textures and the same shader/field throughout the slideshow.
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, textures[2])
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, next)
+        if (gl.getError() !== gl.NO_ERROR) throw new Error('Wallpaper texture unavailable')
+        ;[textures[0], textures[2]] = [textures[2]!, textures[0]!]
+        gl.activeTexture(gl.TEXTURE2)
+        gl.bindTexture(gl.TEXTURE_2D, textures[2])
+        previousDimensions = dimensions
+        dimensions = [next.naturalWidth, next.naturalHeight]
+        fadeStarted = now
+      },
+      draw(field: HomeWaterField, width: number, height: number, now = performance.now()) {
         const ratio = Math.min(
           window.devicePixelRatio || 1,
           1.5,
@@ -204,12 +240,10 @@ export function createHomeWaterRenderer(canvas: HTMLCanvasElement, image: HTMLIm
           canvas.height = pixelHeight
         }
         gl.viewport(0, 0, canvas.width, canvas.height)
-        const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight)
-        gl.uniform2f(
-          coverLocation,
-          width / (image.naturalWidth * scale),
-          height / (image.naturalHeight * scale)
-        )
+        setCover(coverLocation, dimensions, width, height)
+        setCover(previousCoverLocation, previousDimensions, width, height)
+        const progress = Math.max(0, Math.min(1, (now - fadeStarted) / 450))
+        gl.uniform1f(blendLocation, progress * progress * (3 - 2 * progress))
         gl.uniform2f(sizeLocation, width, height)
         gl.activeTexture(gl.TEXTURE1)
         gl.bindTexture(gl.TEXTURE_2D, textures[1])
@@ -225,6 +259,7 @@ export function createHomeWaterRenderer(canvas: HTMLCanvasElement, image: HTMLIm
           field.encodeNormals()
         )
         gl.drawArrays(gl.TRIANGLES, 0, 6)
+        return progress < 1
       },
       dispose
     }

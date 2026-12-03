@@ -2,16 +2,13 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createHomeWaterRenderer, HomeWaterField } from '../utils/homeWaterRipple'
 
-const props = defineProps<{ source: string; paused: boolean }>()
+const props = defineProps<{ image: HTMLImageElement | null; paused: boolean }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
 let renderer: ReturnType<typeof createHomeWaterRenderer> = null
 let field = new HomeWaterField(2, 2)
 let preference: MediaQueryList | undefined
 let observer: ResizeObserver | undefined
-let image: HTMLImageElement | undefined
-let timeout: ReturnType<typeof setTimeout> | undefined
-let generation = 0
 let frame = 0
 let lastTime = 0
 let accumulator = 0
@@ -35,14 +32,7 @@ function stop() {
 }
 
 function release() {
-  generation++
   stop()
-  clearTimeout(timeout)
-  if (image) {
-    image.onload = image.onerror = null
-    image.removeAttribute('src')
-    image = undefined
-  }
   renderer?.dispose()
   renderer = null
 }
@@ -50,6 +40,7 @@ function release() {
 function resize() {
   const bounds = canvas.value?.getBoundingClientRect()
   if (!bounds?.width || !bounds.height) return
+  if (width === bounds.width && height === bounds.height) return
   width = bounds.width
   height = bounds.height
   const gridWidth = Math.max(64, Math.min(280, Math.round(width / 4)))
@@ -59,25 +50,21 @@ function resize() {
 }
 
 function refresh() {
-  release()
-  if (!mounted || !preference?.matches || !props.source || !canvas.value) return
-  const current = generation
-  const candidate = new Image()
-  image = candidate
-  candidate.crossOrigin = 'anonymous'
-  const fail = () => {
-    if (current === generation) release()
+  if (!mounted || !preference?.matches || !props.image || !canvas.value) {
+    release()
+    return
   }
-  candidate.onerror = fail
-  timeout = setTimeout(fail, 15000)
-  candidate.onload = () => {
-    if (current !== generation || !canvas.value) return
-    clearTimeout(timeout)
-    candidate.onload = candidate.onerror = null
-    renderer = createHomeWaterRenderer(canvas.value, candidate)
-    resize()
+  try {
+    if (renderer) renderer.setImage(props.image)
+    else {
+      renderer = createHomeWaterRenderer(canvas.value, props.image)
+      resize()
+    }
+    if (renderer && !frame && !props.paused && !document.hidden)
+      frame = requestAnimationFrame(animate)
+  } catch {
+    release()
   }
-  candidate.src = props.source
 }
 
 function animate(now: number) {
@@ -113,9 +100,9 @@ function animate(now: number) {
     peak = field.step()
     accumulator -= 1000 / 60
   }
-  renderer.draw(field, width, height)
+  const fading = renderer.draw(field, width, height, now)
   ready.value = true
-  if ((peak < 0.003 && now - lastInput > 500) || now - lastInput > 20000) stop()
+  if (!fading && ((peak < 0.003 && now - lastInput > 500) || now - lastInput > 20000)) stop()
   else frame = requestAnimationFrame(animate)
 }
 
@@ -166,7 +153,7 @@ function contextLost(event: Event) {
   release()
 }
 
-watch(() => props.source, refresh)
+watch(() => props.image, refresh)
 watch(
   () => props.paused,
   (paused) => {
@@ -209,6 +196,7 @@ onBeforeUnmount(() => {
     :class="{ 'is-ready': ready }"
     aria-hidden="true"
     @webglcontextlost="contextLost"
+    @webglcontextrestored="refresh"
   />
 </template>
 
