@@ -139,7 +139,11 @@ import HelpAboutDialog from './components/HelpAboutDialog.vue'
 import PrivacyPolicyDialog from './components/PrivacyPolicyDialog.vue'
 import AlbumEntryHelp from './components/AlbumEntryHelp.vue'
 import AlbumViewSwitcher, { type AlbumView } from './components/AlbumViewSwitcher.vue'
-import DesktopHome from './components/DesktopHome.vue'
+const DesktopHome = lazyFeature(
+  () => import('./components/DesktopHome.vue'),
+  () => language.value
+)
+import MobileHome from './components/MobileHome.vue'
 import CleanupAccountPicker from './components/CleanupAccountPicker.vue'
 import CleanupDialog from './components/CleanupDialog.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
@@ -427,10 +431,7 @@ const topBarRef = ref<InstanceType<typeof TopBar> | null>(null)
 // 筛选栏提供当前位置，顶栏保留唯一点赞实例。
 provide('mobileLikeTarget', ref<HTMLElement | null>(null))
 function viewForLayout(view: AlbumView): AlbumView {
-  return compactLayout.value &&
-    (view === 'all' || view === 'trash' || view === 'landing' || view === 'backup')
-    ? 'outfits'
-    : view
+  return compactLayout.value && (view === 'trash' || view === 'backup') ? 'outfits' : view
 }
 const activeView = computed<AlbumView>({
   get: () => (router.currentRoute.value.meta.view as AlbumView) ?? 'landing',
@@ -454,8 +455,6 @@ const directoryState = ref<DirectoryState>({ type: 'none' })
 const gameAlbum = shallowRef<GameAlbumBinding | null>(null)
 const gameAlbumText = computed(() => gameAlbumMessages[language.value])
 const { profiles: gameAlbumProfiles, loadProfile: loadGameAlbumProfile } = useGameAlbumProfiles()
-const savedProfileUid = readLocalStorage('nikki-manual-profile-uid')
-if (savedProfileUid) void loadGameAlbumProfile(savedProfileUid)
 const gameAlbumProfile = computed(() =>
   gameAlbum.value ? (gameAlbumProfiles.get(gameAlbum.value.uid) ?? undefined) : undefined
 )
@@ -2460,9 +2459,13 @@ function importAllDataFromMenu() {
   <div
     ref="appShellRef"
     class="app-shell"
-    :class="{ 'is-homepage-shell': activeView === 'landing' }"
+    :class="{ 'is-homepage-shell': activeView === 'landing' && !compactLayout }"
   >
-    <div v-if="activeView === 'landing'" id="home-wallpaper-layer" aria-hidden="true"></div>
+    <div
+      v-if="activeView === 'landing' && !compactLayout"
+      id="home-wallpaper-layer"
+      aria-hidden="true"
+    ></div>
     <SkeletonSweep global />
     <PageScrollbar
       :label="language === 'zh' ? '页面滚动' : 'Page scroll'"
@@ -2511,6 +2514,7 @@ function importAllDataFromMenu() {
             : locale.topBar
       "
       :search-query="searchQuery"
+      @open-home="changeAlbumView('landing')"
       @choose-directory="chooseDirectory"
       @choose-game-directory="chooseGameDirectory"
       @restore-directory-access="restoreDirectoryAccess"
@@ -2540,51 +2544,6 @@ function importAllDataFromMenu() {
       @update-search="searchQuery = $event"
     />
 
-    <div
-      v-if="
-        compactLayout &&
-        !directorySupported &&
-        ((activeView === 'outfits' && !outfits.length) ||
-          (activeView === 'home' && !homeSchemesCount) ||
-          (isCameraFavoritesView && !cameraFavoriteCodes.length))
-      "
-      class="mobile-import-start"
-    >
-      <div class="mobile-import-start-heading">
-        <svg
-          class="mobile-import-start-devices"
-          viewBox="0 0 76 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="3" y="4" width="22" height="15" rx="1.5" />
-          <path d="M1 22h26M3 19l-2 3m24-3 2 3" />
-          <rect x="34" y="2" width="17" height="21" rx="2" />
-          <path d="M41 20h3" />
-          <rect x="60" y="5" width="12" height="18" rx="2" />
-          <path d="M65 20h2" />
-        </svg>
-        <strong>{{
-          mobileText('跨设备、跨浏览器迁移数据', 'Move data between devices and browsers')
-        }}</strong>
-      </div>
-      <p>{{
-        mobileText(
-          '不同设备、浏览器之间，都可以通过「更多」中的「导出全部数据」导出备份文件，进行数据迁移。',
-          'To move data between devices and browsers, open “More” and select “Export all data” to create a backup file.'
-        )
-      }}</p>
-      <p class="mobile-import-start-hint">{{
-        mobileText(
-          '在新浏览器中点击「更多」→「导入全部数据」完成数据迁移。',
-          'In the new browser, select “More” → “Import all data” to complete the data transfer.'
-        )
-      }}</p>
-    </div>
     <AllDataBackup
       ref="allDataBackupRef"
       :language="language"
@@ -2616,7 +2575,7 @@ function importAllDataFromMenu() {
     <main
       class="album-layout"
       :class="{
-        'is-homepage': activeView === 'landing',
+        'is-homepage': activeView === 'landing' && !compactLayout,
         'without-album':
           !hasAlbum &&
           activeView !== 'backup' &&
@@ -2632,7 +2591,7 @@ function importAllDataFromMenu() {
     >
       <div class="sidebar-column">
         <div
-          v-if="activeView === 'landing'"
+          v-if="activeView === 'landing' && !compactLayout"
           class="home-sidebar-material material-surface"
           aria-hidden="true"
         ></div>
@@ -2747,7 +2706,20 @@ function importAllDataFromMenu() {
         class="album-content"
         :aria-label="mobileText('主页', 'Home')"
       >
+        <MobileHome
+          v-if="compactLayout"
+          :language="language"
+          :disabled="navigationBusy"
+          :load-profile="loadGameAlbumProfile"
+          @navigate="changeAlbumView"
+          @open-help="openHelpAbout"
+          @edit-avatar-frame="openProfileAvatarEditor"
+          @open-parse-tools="openParseTools"
+          @open-avatar-simulator="openAvatarSimulator"
+          @open-fortune-time="isFortuneTimeVisible = true"
+        />
         <DesktopHome
+          v-else
           :language="language"
           :water-effect-enabled="homeWaterEffectEnabled"
           :backup-status="directoryBackupStatus"

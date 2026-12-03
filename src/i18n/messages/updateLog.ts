@@ -10,7 +10,11 @@ export const updateLogZh: FullLocaleMessages['updateLog'] = {
   currentDate: '2026.12.03 更新',
   currentItems: [
     {
-      title: '主页壁纸支持多图轮换。',
+      title: '手机端新增独立主页。',
+      text: '手机打开网站首页时，可在主页查看角色资料，快速进入搭配码、家园方案、相机参数和暖暖档案。主页也提供解析工具、头像模拟器、抽卡吉时的快捷入口，以及跨设备数据迁移指引。'
+    },
+    {
+      title: '电脑端主页壁纸支持多图轮换。',
       text: '支持多选、拖入或粘贴添加照片，最多保存 10 张自定义壁纸。勾选至少两张照片即可自动轮换，间隔可在 1–10 秒之间调整。'
     },
     {
@@ -141,7 +145,11 @@ export const updateLogEn: FullLocaleMessages['updateLog'] = {
   currentDate: 'Updated 2026.12.03',
   currentItems: [
     {
-      title: 'Home wallpapers now support automatic rotation.',
+      title: 'A dedicated home page on mobile.',
+      text: 'Open the site on your phone to view your character profile and jump to Outfit Codes, Home Schemes, Camera Parameters, or Nikki Archive. The mobile home page also includes shortcuts to Parsing Tools, Avatar Simulator, and Lucky Pull Times, plus instructions for transferring data between devices.'
+    },
+    {
+      title: 'Desktop home wallpapers now support automatic rotation.',
       text: 'Add multiple photos by selecting, dragging in, or pasting them, and save up to 10 custom wallpapers. Select at least two photos to rotate automatically, with an adjustable interval of 1–10 seconds.'
     },
     {

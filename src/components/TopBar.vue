@@ -12,6 +12,7 @@ import { vSegmentedIndicator } from '../utils/segmentedIndicator'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowDown,
+  Box,
   CircleUserRound,
   CircleCheck,
   ArrowUpRight,
@@ -97,6 +98,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  openHome: []
   chooseDirectory: []
   chooseGameDirectory: []
   restoreDirectoryAccess: []
@@ -1031,20 +1033,6 @@ function openDonate() {
                 v-if="!compact"
                 ><ScanSearch :size="16" /><span>{{ messages.parseTools }}</span></button
               >
-              <button
-                v-if="compact && directorySupported !== false"
-                type="button"
-                role="menuitem"
-                :disabled="isBusy || albumReadOnly"
-                :title="albumReadOnly ? readOnlyHint : undefined"
-                @click="runMenuAction(() => emit('openCleanup'))"
-                ><Eraser :size="18" /><span>{{ messages.specialCleanup }}</span></button
-              >
-              <p v-if="compact && directorySupported === false" class="mobile-capability-note">{{
-                language === 'zh'
-                  ? '专项清理需在支持目录授权的电脑浏览器使用。'
-                  : 'Cleanup requires a supported desktop browser with folder access.'
-              }}</p>
             </div>
           </Transition>
         </Teleport>
@@ -1104,8 +1092,18 @@ function openDonate() {
                 class="more-menu-content"
                 @scroll.passive="updateMenuScroll"
               >
+                <div v-if="compact" class="more-menu-group">
+                  <button
+                    type="button"
+                    :disabled="isBusy"
+                    @click="runMenuAction(() => emit('openHome'))"
+                    ><Box :size="18" aria-hidden="true" /><span>{{
+                      language === 'zh' ? '主页' : 'Home'
+                    }}</span></button
+                  >
+                </div>
                 <MobileProfileCard
-                  v-if="compact && loadProfile"
+                  v-if="compact && loadProfile && activeView !== 'landing'"
                   :language="language"
                   :load-profile="loadProfile"
                   @edit-avatar-frame="(uid) => emit('editAvatarFrame', uid)"

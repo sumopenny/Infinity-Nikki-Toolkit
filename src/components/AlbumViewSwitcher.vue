@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DesktopMenuTransition from './DesktopMenuTransition.vue'
-import { ChevronLeft, House, CircleCheck, CircleAlert, LoaderCircle } from 'lucide-vue-next'
+import { ChevronLeft, Box, CircleCheck, CircleAlert, LoaderCircle } from 'lucide-vue-next'
 import { onBeforeUnmount, ref } from 'vue'
 import { useCompactLayout } from '../composables/useCompactLayout'
 import type { LocaleMessages } from '../i18n'
@@ -80,7 +80,7 @@ function selectView(view: AlbumView) {
         @click="selectView('landing')"
       >
         <span class="home-nav-label"
-          ><House :size="16" aria-hidden="true" />{{ homeLabel ?? '主页' }}</span
+          ><Box :size="16" aria-hidden="true" />{{ homeLabel ?? '主页' }}</span
         >
       </button>
     </div>

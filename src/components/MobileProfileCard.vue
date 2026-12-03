@@ -7,6 +7,7 @@ import GameAlbumProfileCard from './GameAlbumProfileCard.vue'
 import ProfileUidForm from './ProfileUidForm.vue'
 
 const props = defineProps<{
+  standalone?: boolean
   language: Language
   loadProfile: (uid: string) => Promise<GameAlbumProfile | null>
 }>()
@@ -78,7 +79,11 @@ if (uid.value) void query(false)
 </script>
 
 <template>
-  <section class="mobile-profile" :aria-label="t('我的角色', 'My character')">
+  <section
+    class="mobile-profile"
+    :class="{ 'has-uid': !!uid, 'is-standalone': standalone }"
+    :aria-label="t('我的角色', 'My character')"
+  >
     <GameAlbumProfileCard
       v-if="uid"
       :uid="uid"
@@ -135,6 +140,19 @@ if (uid.value) void query(false)
 <style scoped>
 .mobile-profile {
   margin-bottom: 12px;
+}
+.mobile-profile.is-standalone {
+  margin-bottom: 0;
+}
+.mobile-profile.is-standalone.has-uid {
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-strong);
+}
+.mobile-profile.is-standalone :deep(.album-profile) {
+  margin-bottom: 0;
+  border-bottom: 0;
 }
 .mobile-profile p {
   padding: 0 10px;

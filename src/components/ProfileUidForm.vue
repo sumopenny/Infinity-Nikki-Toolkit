@@ -95,14 +95,22 @@ const emit = defineEmits<{ submit: []; cancel: [] }>()
   box-shadow: var(--input-focus-shadow);
 }
 .profile-uid-form button {
+  display: flex;
+  box-sizing: border-box;
   flex-shrink: 0;
   width: auto;
   min-height: 28px;
+  align-items: center;
   justify-content: center;
   padding: 4px;
+  border: 1px solid transparent;
   border-radius: 12px;
   font-size: 12px;
   line-height: 1.5;
+  transition:
+    background var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
 }
 .profile-uid-form .profile-uid-submit {
   border: 1px solid var(--accent-border-subtle);
@@ -117,13 +125,19 @@ const emit = defineEmits<{ submit: []; cancel: [] }>()
   outline: 2px solid var(--pink-deep);
   outline-offset: 2px;
 }
+.profile-uid-form button:hover:not(:disabled),
+.profile-uid-form button:focus-visible:not(:disabled) {
+  border-color: var(--menu-hover-border);
+  background: var(--menu-hover-bg);
+  color: var(--menu-hover-text);
+}
 .profile-uid-form.is-initial {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--accent-border-subtle);
-  border-radius: 20px;
+  border-radius: 18px;
   background: var(--surface-accent-subtle);
 }
 .is-initial input {

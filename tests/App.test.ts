@@ -17,6 +17,8 @@ import { defineComponent, nextTick } from 'vue'
 function mount(component: typeof App, options: any = {}) {
   const router = createAppRouter(createMemoryHistory())
   return vueMount(component, {
+    // 壁纸 Teleport 按选择器定位，挂载到真实 document 才能找到目标。
+    attachTo: document.body,
     ...options,
     global: { ...options.global, plugins: [...(options.global?.plugins ?? []), router] }
   })
@@ -697,7 +699,7 @@ describe('App lifecycle coordination', () => {
     expect(document.title).toBe('Page not found · NikkiCube-Infinity Nikki Toolkit')
   })
 
-  it('opens outfits on compact startup regardless of the obsolete saved module', async () => {
+  it('keeps the mobile root on home on startup and remount regardless of the obsolete saved module', async () => {
     vi.stubGlobal('matchMedia', (media: string) => ({
       matches: media === '(max-width: 899px)',
       addEventListener() {},
@@ -708,8 +710,66 @@ describe('App lifecycle coordination', () => {
     const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
     try {
       await flushPromises()
-      expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe('outfits')
+      expect(wrapper.getComponent({ name: 'TopBar' }).props('activeView')).toBe('landing')
+      expect((wrapper.vm as any).$router.currentRoute.value.path).toBe('/')
+      expect(wrapper.find('.mobile-home').exists()).toBe(true)
       expect(localStorage.getItem('infinity-nikki-active-view')).toBe('wardrobe')
+      const reloaded = mount(App, { global: { stubs: { Teleport: true } } })
+      try {
+        await flushPromises()
+        expect((reloaded.vm as any).$router.currentRoute.value.path).toBe('/')
+        expect(reloaded.find('.mobile-home').exists()).toBe(true)
+      } finally {
+        reloaded.unmount()
+      }
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('opens the mobile home from More and shares existing navigation without migration notices on business pages', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: media === '(max-width: 899px)',
+      addEventListener() {},
+      removeEventListener() {}
+    }))
+    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
+    const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
+    try {
+      await flushPromises()
+      const top = wrapper.getComponent({ name: 'TopBar' })
+      await (wrapper.vm as any).$router.push('/outfits')
+      await flushPromises()
+      expect(top.props('activeView')).toBe('outfits')
+      expect(wrapper.find('.mobile-import-start').exists()).toBe(false)
+      top.vm.$emit('openHome')
+      await flushPromises()
+      expect(top.props('activeView')).toBe('landing')
+      expect(wrapper.findComponent({ name: 'DesktopHome' }).exists()).toBe(false)
+      expect(wrapper.find('#home-wallpaper-layer').exists()).toBe(false)
+      expect(wrapper.findComponent({ name: 'MobileProfileCard' }).exists()).toBe(true)
+      expect(wrapper.findAll('.mobile-import-start')).toHaveLength(1)
+      expect(wrapper.findAll('.mobile-navigation button')).toHaveLength(4)
+      expect(wrapper.findAll('.mobile-home-entry')).toHaveLength(4)
+      expect(wrapper.get('.mobile-home').text()).not.toContain('打开相册')
+      const router = (wrapper.vm as any).$router
+      for (const [index, path] of [
+        '/outfits',
+        '/home',
+        '/camera',
+        '/archive/resonance'
+      ].entries()) {
+        await wrapper.findAll('.mobile-home-entry')[index]!.trigger('click')
+        await flushPromises()
+        expect(router.currentRoute.value.path).toBe(path)
+        expect(wrapper.find('.mobile-import-start').exists()).toBe(false)
+        await vi.waitFor(() =>
+          expect(wrapper.getComponent({ name: 'MobileNavigation' }).props('disabled')).toBe(false)
+        )
+        router.back()
+        await vi.waitFor(() => expect(wrapper.find('.mobile-home').exists()).toBe(true))
+      }
     } finally {
       wrapper.unmount()
       vi.unstubAllGlobals()
@@ -773,7 +833,7 @@ describe('App lifecycle coordination', () => {
         wrapper.getComponent({ name: 'AllDataBackup' }).vm.$emit('busy', false)
         await flushPromises()
       }
-      const expected = saved === 'home' ? 'home' : 'outfits'
+      const expected = saved === 'trash' ? 'outfits' : saved
       expect(top.props('activeView')).toBe(expected)
       query.matches = false
       listeners.forEach((fn) => fn())
@@ -1232,7 +1292,8 @@ describe('App lifecycle coordination', () => {
         navigation.vm.$emit('changeView', 'all')
         await flushPromises()
         expect(topBar.props('thumbnailModeDisabled')).toBe(false)
-        expect(topBar.props('thumbnailMode')).toBe(compact ? 'portrait-standard' : 'wide')
+        // 手机端现在可以进入真正的相册，不再重定向到搭配码。
+        expect(topBar.props('thumbnailMode')).toBe('wide')
       } finally {
         wrapper.unmount()
         vi.unstubAllGlobals()

@@ -4,6 +4,7 @@ import { defineComponent, h, provide, ref } from 'vue'
 import { messages } from '../../src/i18n'
 import AlbumViewSwitcher from '../../src/components/AlbumViewSwitcher.vue'
 import TopBar from '../../src/components/TopBar.vue'
+import MobileHome from '../../src/components/MobileHome.vue'
 import AdaptiveFilterPanel from '../../src/components/AdaptiveFilterPanel.vue'
 import CollectionFilterBar from '../../src/components/CollectionFilterBar.vue'
 import CollectionActions from '../../src/components/CollectionActions.vue'
@@ -53,7 +54,7 @@ describe('mobile navigation and collection controls', () => {
     const view = ref('outfits')
     const language = ref<'zh' | 'en'>('zh')
     const root = defineComponent({
-      components: { TopBar, CollectionFilterBar },
+      components: { TopBar, CollectionFilterBar, MobileHome },
       setup() {
         provide('mobileLikeTarget', ref<HTMLElement | null>(null))
         return {
@@ -73,7 +74,8 @@ describe('mobile navigation and collection controls', () => {
       },
       template: `<div>
         <TopBar v-bind="topBarProps" :language="language" :active-view="view" />
-        <CollectionFilterBar v-if="view !== 'favorites' && view !== 'trash'" :key="view"
+        <MobileHome v-if="view === 'landing'" :language="language" :disabled="false" :load-profile="async () => null" />
+        <CollectionFilterBar v-if="view !== 'favorites' && view !== 'trash' && view !== 'landing'" :key="view"
           tag-picker :entries="[{key:'all',label:'All'}]" active="all" :count="0" :language="language" />
         <section v-show="view === 'favorites'" class="retained-camera">
           <CollectionFilterBar tag-picker :like-active="view === 'favorites'"
@@ -99,7 +101,7 @@ describe('mobile navigation and collection controls', () => {
     button.click()
     await flushPromises()
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    for (const nextView of ['home', 'resonance', 'favorites', 'outfits']) {
+    for (const nextView of ['landing', 'home', 'resonance', 'favorites', 'landing', 'outfits']) {
       view.value = nextView
       await flushPromises()
       expect(document.querySelector('.collection-like-target .like-counter')).toBe(button)
@@ -196,7 +198,12 @@ describe('mobile navigation and collection controls', () => {
       )
     ).toBe(false)
     expect(document.body.style.overflow).toBe('clip')
-    wrapper.vm.closeMenus()
+    const homeButton = [...sheet.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === '主页'
+    )!
+    expect(homeButton).toBeDefined()
+    homeButton.click()
+    expect(wrapper.emitted('openHome')).toEqual([[]])
     await flushPromises()
     await vi.waitFor(() => expect(document.querySelector('.mobile-menu-sheet')).toBeNull())
     await vi.waitFor(() => expect(document.body.style.overflow).not.toBe('clip'))

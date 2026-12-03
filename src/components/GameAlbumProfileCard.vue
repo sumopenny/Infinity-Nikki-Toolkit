@@ -303,12 +303,28 @@ function onAvatarError(event: Event) {
 }
 
 .album-profile .album-profile-edit-uid {
+  display: flex;
+  box-sizing: border-box;
   width: 24px;
   min-height: 30px;
+  align-items: center;
   justify-content: center;
   padding: 2px 4px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--menu-hover-text);
   font-size: 12px;
+  transition:
+    background var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.album-profile .album-profile-edit-uid:hover:not(:disabled),
+.album-profile .album-profile-edit-uid:focus-visible:not(:disabled) {
+  border-color: var(--menu-hover-border);
+  background: var(--menu-hover-bg);
+  color: var(--menu-hover-text);
 }
 
 .album-profile-times {

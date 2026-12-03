@@ -141,15 +141,11 @@ it.each([false, true, undefined])(
       ]
       expect(
         menu.findAll('[role="menuitem"]').map((button) => button.text().replace(/^✦\s*/, ''))
-      ).toEqual(
-        directorySupported === false ? tools : [...tools, messages.zh.topBar.specialCleanup]
-      )
+      ).toEqual(tools)
+      expect(menu.text()).not.toContain(messages.zh.topBar.specialCleanup)
       await wrapper.setProps({ isLoading: true, albumReadOnly: true })
       menu = wrapper.get('.header-dropdown')
       expect(menu.findAll('[role="menuitem"]')[0].attributes('disabled')).toBeUndefined()
-      if (directorySupported !== false) {
-        expect(menu.findAll('[role="menuitem"]')[3].attributes('disabled')).toBeDefined()
-      }
       await menu.get('.mobile-menu-heading button').trigger('click')
       expect(triggers[2].attributes('aria-expanded')).toBe('false')
       await triggers[3].trigger('click')
