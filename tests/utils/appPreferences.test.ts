@@ -342,3 +342,22 @@ it('keeps language, document lang, persisted preference and confirmation in sync
     wrapper.unmount()
   }
 })
+
+it('restores, bounds and persists water controls while respecting persistence suppression', async () => {
+  mockSystemTheme(false)
+  localStorage.setItem('infinity-nikki-home-water-strength', '999')
+  localStorage.setItem('infinity-nikki-home-water-decay', 'invalid')
+  const { preferences, wrapper, pause } = setup()
+  expect(preferences.homeWaterStrength.value).toBe(200)
+  expect(preferences.homeWaterDecay.value).toBe(50)
+  preferences.homeWaterStrength.value = 75
+  preferences.homeWaterDecay.value = 80
+  await nextTick()
+  expect(localStorage.getItem('infinity-nikki-home-water-strength')).toBe('75')
+  expect(localStorage.getItem('infinity-nikki-home-water-decay')).toBe('80')
+  pause()
+  preferences.homeWaterDecay.value = 10
+  await nextTick()
+  expect(localStorage.getItem('infinity-nikki-home-water-decay')).toBe('80')
+  wrapper.unmount()
+})

@@ -207,6 +207,7 @@ function paste(event: ClipboardEvent) {
                 >{{ t('文字明暗', 'Text lightness') }} <strong>{{ lightness }}%</strong></span
               >
               <input
+                class="settings-range"
                 type="range"
                 min="0"
                 max="100"
@@ -225,6 +226,7 @@ function paste(event: ClipboardEvent) {
                 >{{ t('背景模糊度', 'Background blur') }} <strong>{{ blur }}px</strong></span
               >
               <input
+                class="settings-range"
                 type="range"
                 min="0"
                 max="20"
@@ -247,6 +249,7 @@ function paste(event: ClipboardEvent) {
                 <strong>{{ intervalLabel }}</strong>
               </div>
               <input
+                class="settings-range"
                 type="range"
                 min="0"
                 :max="wallpaperIntervals.length - 1"
@@ -473,45 +476,6 @@ function paste(event: ClipboardEvent) {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-}
-.wallpaper-lightness input[type='range'] {
-  appearance: none;
-  width: 100%;
-  min-width: 0;
-  height: 16px;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.wallpaper-lightness input[type='range']::-webkit-slider-runnable-track {
-  height: 8px;
-  border-radius: 99px;
-  background: var(--param-slider-track);
-}
-.wallpaper-lightness input[type='range']::-moz-range-track {
-  height: 8px;
-  border-radius: 99px;
-  background: var(--param-slider-track);
-}
-.wallpaper-lightness input[type='range']::-webkit-slider-thumb {
-  appearance: none;
-  box-sizing: border-box;
-  width: 16px;
-  height: 16px;
-  margin-top: -4px;
-  border: 2px solid var(--surface);
-  border-radius: 50%;
-  background: var(--pink-deep);
-  box-shadow: var(--param-slider-thumb-shadow);
-}
-.wallpaper-lightness input[type='range']::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--surface);
-  border-radius: 50%;
-  background: var(--pink-deep);
-  box-shadow: var(--param-slider-thumb-shadow);
 }
 .wallpaper-lightness-labels {
   color: var(--muted);

@@ -490,3 +490,44 @@ body .wardrobe-form-nav.is-horizontal button[aria-pressed='true'] strong {
   --archive-background-image:
     var(--archive-background-overlay), var(--archive-background-source, url('../../img/云绸.webp'));
 }
+
+/* 壁纸与水波设置共用的范围滑条。 */
+.settings-range {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.settings-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--param-slider-track);
+}
+.settings-range::-moz-range-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--param-slider-track);
+}
+.settings-range::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-top: -4px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--pink-deep);
+  box-shadow: var(--param-slider-thumb-shadow);
+}
+.settings-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--pink-deep);
+  box-shadow: var(--param-slider-thumb-shadow);
+}

@@ -42,7 +42,7 @@ export class HomeWaterField {
     }
   }
 
-  step() {
+  step(damping = this.damping) {
     let peak = 0
     for (let y = 1; y < this.height - 1; y++) {
       for (let x = 1; x < this.width - 1; x++) {
@@ -54,7 +54,7 @@ export class HomeWaterField {
             this.current[i + this.width]) *
             0.5 -
             this.previous[i]) *
-          this.damping
+          damping
         this.next[i] = value
         peak = Math.max(peak, Math.abs(value))
       }

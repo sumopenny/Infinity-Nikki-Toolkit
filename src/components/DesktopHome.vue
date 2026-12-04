@@ -17,6 +17,8 @@ const props = defineProps<{
   homeSchemesCount: number
   favoriteCount: number
   waterEffectEnabled?: boolean
+  waterStrength?: number
+  waterDecay?: number
   backupStatus?: BackupButtonStatus
 }>()
 const emit = defineEmits<{
@@ -187,7 +189,12 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
         :style="wallpaperStyle"
         aria-hidden="true"
       >
-        <HomeWaterSurface :image="wallpaperImage" :paused="wallpaperOpen || disabled" />
+        <HomeWaterSurface
+          :image="wallpaperImage"
+          :paused="wallpaperOpen || disabled"
+          :strength="waterStrength"
+          :decay="waterDecay"
+        />
       </div>
     </Teleport>
     <div class="home-hero-copy" @click.self="wallpaperOpen && closeWallpaper()">

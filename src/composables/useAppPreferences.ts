@@ -74,6 +74,19 @@ export function useAppPreferences({ compactLayout, canPersist, onStatus }: AppPr
   watch(homeWaterEffectEnabled, (value) => {
     if (canPersist()) writeLocalStorage(HOME_WATER_EFFECT_KEY, String(value))
   })
+  function waterPreference(key: string, fallback: number, maximum: number) {
+    const stored = readLocalStorage(key)
+    const parsed = stored?.trim() ? Number(stored) : NaN
+    const value = ref(
+      Number.isFinite(parsed) ? Math.max(0, Math.min(maximum, Math.round(parsed))) : fallback
+    )
+    watch(value, (next) => {
+      if (canPersist()) writeLocalStorage(key, String(next))
+    })
+    return value
+  }
+  const homeWaterStrength = waterPreference('infinity-nikki-home-water-strength', 100, 200)
+  const homeWaterDecay = waterPreference('infinity-nikki-home-water-decay', 50, 100)
   let themeSwitchFrame: number | undefined
   const thumbnailMode = ref<ThumbnailMode>(
     isThumbnailMode(storedThumbnailMode) ? storedThumbnailMode : 'default'
@@ -225,6 +238,8 @@ export function useAppPreferences({ compactLayout, canPersist, onStatus }: AppPr
     themeMode,
     autoParseActionsEnabled,
     homeWaterEffectEnabled,
+    homeWaterStrength,
+    homeWaterDecay,
     thumbnailMode,
     outfitThumbnailMode,
     homeThumbnailMode,

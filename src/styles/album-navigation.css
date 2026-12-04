@@ -87,6 +87,46 @@
   box-shadow: none;
 }
 
+.home-water-controls {
+  display: grid;
+  gap: 16px;
+  padding: 4px 10px 14px;
+}
+.home-water-slider {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+}
+.home-water-slider > span,
+.home-water-slider > small {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.home-water-slider strong {
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.home-water-slider small {
+  opacity: 0.7;
+}
+.home-water-reset {
+  justify-self: end;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.home-water-reset:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .home-water-toggle {
   display: flex;
   align-items: center;

@@ -1,8 +1,23 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createHomeWaterRenderer, HomeWaterField } from '../utils/homeWaterRipple'
 
-const props = defineProps<{ image: HTMLImageElement | null; paused: boolean }>()
+const props = withDefaults(
+  defineProps<{
+    image: HTMLImageElement | null
+    paused: boolean
+    strength?: number
+    decay?: number
+  }>(),
+  { strength: 100, decay: 50 }
+)
+const strength = computed(
+  () => Math.max(0, Math.min(200, Number.isFinite(props.strength) ? props.strength : 100)) / 100
+)
+// 50 对应原来的 0.95；即使选最慢也会逐渐消退。
+const damping = computed(
+  () => 0.99 - Math.max(0, Math.min(100, Number.isFinite(props.decay) ? props.decay : 50)) * 0.0008
+)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
 let renderer: ReturnType<typeof createHomeWaterRenderer> = null
@@ -76,7 +91,7 @@ function animate(now: number) {
   if (pending) {
     const point = pending
     pending = null
-    if (point.click) field.disturb(point.x, point.y, 2.8)
+    if (point.click) field.disturb(point.x, point.y, 2.8 * strength.value)
     else if (pointer) {
       const distance = Math.hypot(
         (point.x - pointer.x) * field.width,
@@ -87,17 +102,17 @@ function animate(now: number) {
         field.disturb(
           pointer.x + ((point.x - pointer.x) * i) / count,
           pointer.y + ((point.y - pointer.y) * i) / count,
-          Math.min(0.85, 0.28 + distance * 0.025)
+          Math.min(0.85, 0.28 + distance * 0.025) * strength.value
         )
       }
-    } else field.disturb(point.x, point.y, 0.45)
+    } else field.disturb(point.x, point.y, 0.45 * strength.value)
     pointer = point
     lastInput = now
   }
   accumulator += Math.min(50, lastTime ? now - lastTime : 1000 / 60)
   lastTime = now
   while (accumulator >= 1000 / 60) {
-    peak = field.step()
+    peak = field.step(damping.value)
     accumulator -= 1000 / 60
   }
   const fading = renderer.draw(field, width, height, now)
@@ -109,6 +124,7 @@ function animate(now: number) {
 function move(event: PointerEvent) {
   if (
     event.pointerType !== 'mouse' ||
+    strength.value === 0 ||
     !renderer ||
     props.paused ||
     !preference?.matches ||
@@ -154,12 +170,9 @@ function contextLost(event: Event) {
 }
 
 watch(() => props.image, refresh)
-watch(
-  () => props.paused,
-  (paused) => {
-    if (paused) stop()
-  }
-)
+watch([() => props.paused, strength], ([paused, power]) => {
+  if (paused || power === 0) stop()
+})
 onMounted(() => {
   mounted = true
   if (typeof window.matchMedia !== 'function' || typeof ResizeObserver === 'undefined') return

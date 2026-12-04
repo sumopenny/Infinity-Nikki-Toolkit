@@ -403,6 +403,8 @@ const {
   themeMode,
   autoParseActionsEnabled,
   homeWaterEffectEnabled,
+  homeWaterStrength,
+  homeWaterDecay,
   thumbnailMode,
   outfitThumbnailMode,
   homeThumbnailMode,
@@ -418,6 +420,10 @@ const {
     publishStatus(status)
   }
 })
+function resetHomeWaterSettings() {
+  homeWaterStrength.value = 100
+  homeWaterDecay.value = 50
+}
 const directorySupported = supportsDirectoryAuthorization()
 const mobileFiltersOpen = ref(false)
 const mobileCollectionPicker = computed(
@@ -2616,10 +2622,60 @@ function importAllDataFromMenu() {
           @change-view="changeAlbumView"
         />
 
-        <label v-if="activeView === 'landing' && !compactLayout" class="home-water-toggle">
-          <span>{{ mobileText('水波效果', 'Water ripple effect') }}</span>
-          <input v-model="homeWaterEffectEnabled" type="checkbox" role="switch" />
-        </label>
+        <section
+          v-if="activeView === 'landing' && !compactLayout"
+          :aria-label="mobileText('水波效果', 'Water ripple effect')"
+        >
+          <label class="home-water-toggle">
+            <span>{{ mobileText('水波效果', 'Water ripple effect') }}</span>
+            <input v-model="homeWaterEffectEnabled" type="checkbox" role="switch" />
+          </label>
+          <div v-if="homeWaterEffectEnabled" class="home-water-controls">
+            <label class="home-water-slider">
+              <span
+                >{{ mobileText('波纹强度', 'Ripple strength') }}
+                <strong>{{ homeWaterStrength }}%</strong></span
+              >
+              <input
+                v-model.number="homeWaterStrength"
+                class="settings-range"
+                type="range"
+                min="0"
+                max="200"
+                step="5"
+              />
+              <small
+                ><span>{{ mobileText('弱', 'Weak') }}</span
+                ><span>{{ mobileText('强', 'Strong') }}</span></small
+              >
+            </label>
+            <label class="home-water-slider">
+              <span
+                >{{ mobileText('消退速度', 'Fade speed') }}
+                <strong>{{ homeWaterDecay }}</strong></span
+              >
+              <input
+                v-model.number="homeWaterDecay"
+                class="settings-range"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+              />
+              <small
+                ><span>{{ mobileText('慢', 'Slow') }}</span
+                ><span>{{ mobileText('快', 'Fast') }}</span></small
+              >
+            </label>
+            <button
+              type="button"
+              class="home-water-reset"
+              :disabled="homeWaterStrength === 100 && homeWaterDecay === 50"
+              @click="resetHomeWaterSettings"
+              >{{ mobileText('恢复默认', 'Reset to default') }}</button
+            >
+          </div>
+        </section>
 
         <aside
           v-if="activeView === 'wardrobe'"
@@ -2725,6 +2781,8 @@ function importAllDataFromMenu() {
           v-else
           :language="language"
           :water-effect-enabled="homeWaterEffectEnabled"
+          :water-strength="homeWaterStrength"
+          :water-decay="homeWaterDecay"
           :backup-status="directoryBackupStatus"
           :nickname="gameAlbumProfile?.nickname"
           :disabled="navigationBusy"
