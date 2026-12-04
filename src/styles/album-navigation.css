@@ -952,26 +952,15 @@
   font-weight: 750;
 }
 
-.date-select-button {
-  display: grid;
-  width: 30px;
-  height: 30px;
+.date-select-label {
+  --checkbox-size: 24px;
+  --checkbox-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 30px;
   margin-left: auto;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: var(--surface-strong);
-  color: transparent;
-}
-
-/* 悬停仅提示边框，勾号只反映实际选中状态；日期选择与导入选项共用。 */
-.date-select-button:hover,
-.date-select-button.active {
-  border-color: var(--pink-deep);
-}
-
-.date-select-button.active {
-  color: var(--pink-deep);
 }
 
 .photo-grid {

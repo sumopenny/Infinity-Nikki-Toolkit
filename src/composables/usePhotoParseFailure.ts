@@ -14,7 +14,6 @@ export function usePhotoParseFailure(
   },
   onSubmit: (uid: string) => void
 ) {
-  const emit = (_: 'submitUid', uid: string) => onSubmit(uid)
   const showNonOriginalPhotoHint = computed(() => needsOriginalPhotoHint(props.errorCodes ?? []))
   const uidInput = ref('')
   const uidField = ref<HTMLInputElement | null>(null)
@@ -33,7 +32,7 @@ export function usePhotoParseFailure(
     uidFeedback.value = ''
     uidAttempt.value += 1
     uidParsing.value = true
-    emit('submitUid', uidInput.value.trim())
+    onSubmit(uidInput.value.trim())
   }
   watch(
     () => [props.progress.stage, props.error] as const,

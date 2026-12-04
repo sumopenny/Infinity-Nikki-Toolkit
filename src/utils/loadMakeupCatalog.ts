@@ -2,7 +2,7 @@ import { registerCacheReset } from './cacheLifecycle'
 import { catalogResources, loadCatalogNames } from './gongeo/catalogResources'
 import { getCatalogImageSource } from './gongeo/catalogImage'
 import { wardrobeVariantLabels } from './wardrobe/wardrobePresentation'
-import { itemVariant } from './wardrobe/wardrobeCatalog'
+import { itemVariant, outfitVariant } from './wardrobe/wardrobeVariants'
 import { wardrobeGameVersionFromSource } from './wardrobe/wardrobeFilters'
 import type { MakeupEntry, MakeupRelations, MakeupRelatedOutfit } from './makeupCatalog'
 
@@ -37,12 +37,12 @@ async function buildMakeupCatalog(): Promise<MakeupCatalogData> {
       en: enOutfits['outfit.' + id + '.name'] || id
     },
     image: getCatalogImageSource('outfit', id),
-    variant: id.length === 7 ? Number(id.slice(-2)) : 0
+    variant: outfitVariant(id)
   }))
   for (const [outfitId, makeupIds] of makeupOutfits) {
     const key = String(outfitId)
     if (!outfitIds.has(key) || !Array.isArray(makeupIds)) continue
-    const variant = key.length === 7 ? Number(key.slice(-2)) : 0
+    const variant = outfitVariant(key)
     if (!wardrobeVariantLabels.zh[variant]) continue
     for (const makeupId of makeupIds) {
       const id = String(makeupId)

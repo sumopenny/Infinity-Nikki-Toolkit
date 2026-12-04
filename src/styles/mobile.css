@@ -451,7 +451,6 @@
     min-height: var(--mobile-compact-control-size);
     margin: 0;
     padding: 0 6px;
-    border-radius: 12px;
     color: var(--pink-deep);
     white-space: nowrap;
   }

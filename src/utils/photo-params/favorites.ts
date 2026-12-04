@@ -52,7 +52,6 @@ export class DuplicateCameraCodeError extends Error {
 export const cloneFavorite = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 async function transact<T>(
-  mode: 'readwrite',
   action: (
     records: DatabaseStore<'readwrite', typeof RECORDS>,
     covers: DatabaseStore<'readwrite', typeof COVERS>,
@@ -60,7 +59,7 @@ async function transact<T>(
   ) => Promise<T>
 ): Promise<T> {
   try {
-    return await runDatabaseTransaction([RECORDS, COVERS, TAGS], mode, (tx) =>
+    return await runDatabaseTransaction([RECORDS, COVERS, TAGS], 'readwrite', (tx) =>
       action(tx.objectStore(RECORDS), tx.objectStore(COVERS), tx.objectStore(TAGS))
     )
   } catch (error) {
@@ -111,7 +110,7 @@ export async function saveCameraFavoriteTags(next: string[]): Promise<string[]> 
     if (next.some((tag) => !isValidNewCameraFavoriteTag(tag) && !existing.has(tag)))
       throw new Error('新增标签最多5个字符，不能包含逗号')
   }
-  return transact('readwrite', async (records, _covers, tags) => {
+  return transact(async (records, _covers, tags) => {
     const [list, current] = await Promise.all([records.getAll(), tags.get('order')])
     const order = cameraFavoriteTags({ records: list, tags: [...next, ...(current ?? [])] })
     await tags.put(order, 'order')
@@ -148,7 +147,7 @@ export async function saveCameraFavorite(
   )
     throw new Error('新增标签最多5个字符，不能包含逗号')
   if (Boolean(clean.cover) !== Boolean(cover)) throw new Error('封面不完整')
-  await transact('readwrite', async (records, covers, tags) => {
+  await transact(async (records, covers, tags) => {
     const current = await records.get(clean.id)
     if (JSON.stringify(current) !== JSON.stringify(expected))
       throw new Error('相机参数已变化，请刷新后重试')
@@ -280,7 +279,7 @@ export async function applyCameraImport(
   choices: Record<string, 'local' | 'incoming'>
 ): Promise<number> {
   const conflictIds = new Set(plan.conflicts.map((record) => record.id))
-  return transact('readwrite', async (records, covers, tags) => {
+  return transact(async (records, covers, tags) => {
     const [current, order] = await Promise.all([records.getAll(), tags.get('order')])
     const stable = (items: CameraFavorite[]) =>
       JSON.stringify([...items].sort((a, b) => a.id.localeCompare(b.id)))
@@ -316,7 +315,7 @@ export async function deleteCameraFavorites(
   confirmed = false
 ): Promise<void> {
   const expected = new Map(items.map((item) => [item.id, JSON.stringify(item)]))
-  await transact('readwrite', async (records, covers) => {
+  await transact(async (records, covers) => {
     for (const [id, snapshot] of expected) {
       if (JSON.stringify(await records.get(id)) !== snapshot)
         throw new Error('相机参数已变化，请刷新后重试')
@@ -327,7 +326,7 @@ export async function deleteCameraFavorites(
 }
 
 export async function deleteCameraFavoriteTag(tag: string): Promise<void> {
-  await transact('readwrite', async (records, _covers, tags) => {
+  await transact(async (records, _covers, tags) => {
     const order = await tags.get('order')
     await tags.put(
       (order ?? []).filter((value: string) => value !== tag),

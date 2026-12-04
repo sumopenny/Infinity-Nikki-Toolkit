@@ -5,6 +5,7 @@ import { topBarZh, topBarEn } from '../i18n/messages/topBar'
 import type { AlbumView } from './AlbumViewSwitcher.vue'
 import type { GameAlbumProfile } from '../composables/useGameAlbumProfiles'
 import type { Language } from '../i18n'
+import OfficialSiteLink from './OfficialSiteLink.vue'
 import MobileProfileCard from './MobileProfileCard.vue'
 import DataMigrationNotice from './DataMigrationNotice.vue'
 
@@ -62,10 +63,10 @@ const collections = computed(() => [
   <div class="mobile-home">
     <div class="mobile-home-welcome">
       <div ref="likeTarget" class="collection-like-target"></div>
-      <h1
-        ><span aria-hidden="true">✨</span
-        >{{ t('欢迎回到暖立方', 'Welcome back to NikkiCube') }}</h1
-      >
+      <OfficialSiteLink :messages="toolLabels" />
+      <h1>
+        {{ t('欢迎回到暖立方', 'Welcome back to NikkiCube') }}<span aria-hidden="true">✨</span>
+      </h1>
     </div>
     <MobileProfileCard
       standalone
@@ -253,5 +254,13 @@ const collections = computed(() => [
 }
 .mobile-home-tools-heading svg {
   flex-shrink: 0;
+}
+</style>
+
+<style scoped>
+.mobile-home-welcome .official-site-link {
+  height: var(--mobile-compact-control-size);
+  flex-shrink: 0;
+  margin: 0;
 }
 </style>

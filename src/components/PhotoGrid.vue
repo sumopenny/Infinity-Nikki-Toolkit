@@ -5,7 +5,7 @@ import { vImageSkeleton } from '../utils/imageSkeleton'
 import { optimizedImageKitUrl } from '../utils/imagekit'
 import { vCardReveal } from '../utils/cardReveal'
 import { computed } from 'vue'
-import { Check, Edit3, Heart, ScanSearch, Share2 } from 'lucide-vue-next'
+import { Edit3, Heart, ScanSearch, Share2 } from 'lucide-vue-next'
 import type { LocaleMessages } from '../i18n'
 import type { ThumbnailMode, ThumbnailSize } from '../types/thumbnail'
 import type { ActionGroup, DateGroup, PhotoItem, PhotoDisplayItem } from '../utils/photoGrouping'
@@ -136,17 +136,15 @@ function handleFavoriteClick(photoId: string, event: MouseEvent) {
             :alt="group.title"
           />{{ group.title }} · {{ messages.photoCount(group.photos.length) }}</h2
         >
-        <button
-          class="date-select-button"
-          type="button"
-          :class="{ active: selectedGroups.has(group.key) }"
-          :aria-pressed="selectedGroups.has(group.key)"
-          :title="messages.selectDay"
-          :aria-label="messages.selectDay"
-          @click="toggleGroup(group)"
-        >
-          <Check :size="16" aria-hidden="true" />
-        </button>
+        <label class="date-select-label app-checkbox-label" :title="messages.selectDay">
+          <input
+            class="app-checkbox"
+            type="checkbox"
+            :checked="selectedGroups.has(group.key)"
+            :aria-label="messages.selectDay"
+            @change="toggleGroup(group)"
+          />
+        </label>
       </div>
 
       <WindowedPhotoBatch

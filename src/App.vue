@@ -431,7 +431,9 @@ const topBarRef = ref<InstanceType<typeof TopBar> | null>(null)
 // 筛选栏提供当前位置，顶栏保留唯一点赞实例。
 provide('mobileLikeTarget', ref<HTMLElement | null>(null))
 function viewForLayout(view: AlbumView): AlbumView {
-  return compactLayout.value && (view === 'trash' || view === 'backup') ? 'outfits' : view
+  return compactLayout.value && (view === 'all' || view === 'trash' || view === 'backup')
+    ? 'landing'
+    : view
 }
 const activeView = computed<AlbumView>({
   get: () => (router.currentRoute.value.meta.view as AlbumView) ?? 'landing',
@@ -1814,8 +1816,8 @@ function changeAlbumView(view: AlbumView) {
 const removeRouteGuard = router.beforeEach(async (to, from) => {
   if (navigationBusy.value) return false
   const view = to.meta.view as AlbumView | undefined
-  if (view && viewForLayout(view) !== view)
-    return { path: viewPaths[viewForLayout(view)], replace: true }
+  const layoutView = view && viewForLayout(view)
+  if (layoutView && layoutView !== view) return { path: viewPaths[layoutView], replace: true }
   if (view === 'trash' && isCompatibleAlbum.value) {
     showStatus({ message: compatibleMessages.value.trash, tone: 'info' })
     return false
@@ -1861,7 +1863,8 @@ onBeforeUnmount(() => {
 })
 onMounted(() => {
   const view = router.currentRoute.value.meta.view as AlbumView | undefined
-  if (view && viewForLayout(view) !== view) void router.replace(viewPaths[viewForLayout(view)])
+  const layoutView = view && viewForLayout(view)
+  if (layoutView && layoutView !== view) void router.replace(viewPaths[layoutView])
   else if (view === 'trash') void refreshAlbum(false)
 })
 

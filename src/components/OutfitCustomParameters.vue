@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { Language } from '../i18n'
 import type { OutfitCustomization } from '../utils/outfit/customization'
 
-defineProps<{ customization: OutfitCustomization; language: Language }>()
+const props = defineProps<{ customization: OutfitCustomization; language: Language }>()
+const multiplePatterns = computed(
+  () => new Set(props.customization.regions.map((entry) => entry.pattern)).size > 1
+)
 
 const labels = {
   zh: {
@@ -53,9 +57,7 @@ const labels = {
       class="custom-region"
     >
       <h4>
-        <span v-if="new Set(customization.regions.map((entry) => entry.pattern)).size > 1"
-          >{{ labels[language].pattern }} {{ region.pattern }} ·
-        </span>
+        <span v-if="multiplePatterns">{{ labels[language].pattern }} {{ region.pattern }} · </span>
         {{ labels[language].region }} {{ region.region }}
       </h4>
       <dl class="custom-states">

@@ -10,7 +10,8 @@ import {
   OUTFIT_IGNORED_CODES_STORE
 } from '../file-system/database'
 import { convertImageForStorage, inspectStoredImage } from '../storedImage'
-import { displayOutfit } from './outfitImageLoader'
+import { datePartsFromTimestamp } from '../photoGrouping'
+import { formatFileSize } from '../file-system/photoUrl'
 import { sha256Hex } from '../sha256'
 import {
   createOutfitId,
@@ -43,6 +44,19 @@ export interface OutfitSnapshot {
   ignoredCodes: string[]
 }
 export { runDatabaseTransaction as outfitTransaction } from '../file-system/transaction'
+
+/** File-system handles never enter the global collection display model. */
+function displayOutfit(record: OutfitRecord, size: number): OutfitItem {
+  return {
+    ...record,
+    ...datePartsFromTimestamp(Date.parse(record.createdAt))!,
+    name: record.image,
+    url: null,
+    fileSize: size,
+    fileSizeText: size ? formatFileSize(size) : '--',
+    loadImageBlob: () => readOutfitImage(record.id)
+  }
+}
 export async function hashOutfitBlob(blob: Blob): Promise<string> {
   return sha256Hex(await blob.arrayBuffer())
 }
@@ -142,9 +156,7 @@ export async function readOutfitCollection(): Promise<{
 }> {
   const { records, tags, sizes, unreadableCount } = await readOutfitRecords()
   return {
-    outfits: records.map((record) =>
-      displayOutfit(record, sizes.get(record.id)!, () => readOutfitImage(record.id))
-    ),
+    outfits: records.map((record) => displayOutfit(record, sizes.get(record.id)!)),
     tags,
     unreadableCount
   }
@@ -236,7 +248,7 @@ export async function saveOutfit(input: SaveOutfitInput): Promise<OutfitItem> {
       return { record, size: prepared?.size ?? previous?.imageSize ?? 0 }
     }
   )
-  return displayOutfit(saved.record, saved.size, () => readOutfitImage(saved.record.id))
+  return displayOutfit(saved.record, saved.size)
 }
 export async function saveOutfitTags(values: string[], expected?: string[]): Promise<string[]> {
   const tags = normalizeOutfitTagList(values)

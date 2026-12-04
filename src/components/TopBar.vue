@@ -50,6 +50,7 @@ import { useModalPresence } from '../composables/useModalPresence'
 import type { AlbumView } from './AlbumViewSwitcher.vue'
 import { archiveBackgrounds, useArchiveBackground } from '../composables/useArchiveBackground'
 import LikeCounter from './LikeCounter.vue'
+import OfficialSiteLink from './OfficialSiteLink.vue'
 import DesktopInstallDialog from './DesktopInstallDialog.vue'
 import GameAlbumProfileCard from './GameAlbumProfileCard.vue'
 import MobileProfileCard from './MobileProfileCard.vue'
@@ -542,19 +543,7 @@ function openDonate() {
     ></Teleport>
     <div v-show="!compact" class="header-actions">
       <span class="header-star-hint" :title="messages.starHint">{{ messages.starHint }}</span>
-      <a
-        class="official-site-link"
-        href="https://nikki3.pages.dev"
-        target="_blank"
-        rel="noopener noreferrer"
-        :title="messages.officialSiteHint"
-        :aria-label="messages.officialSiteHint"
-      >
-        <span class="official-site-glow" aria-hidden="true"></span>
-        <Globe :size="16" aria-hidden="true" class="official-site-icon" />
-        <span class="official-site-text">{{ messages.officialSite }}</span>
-        <span class="official-site-spark" aria-hidden="true">✦</span>
-      </a>
+      <OfficialSiteLink :messages="messages" />
       <!-- 移动同一个点赞实例，切换布局时保留计数和未完成请求。 -->
       <Teleport :to="mobileLikeTarget || 'body'" :disabled="!compact || !mobileLikeTarget">
         <LikeCounter
@@ -926,6 +915,12 @@ function openDonate() {
                         @click="runMenuAction(() => emit('changeThumbnailMode', option.value))"
                       >
                         <span class="radio-mark"></span>
+                        <span
+                          class="thumbnail-ratio-icon"
+                          :class="{ 'is-portrait': option.value.startsWith('portrait-') }"
+                          :style="{ '--thumbnail-ratio': option.label.replace(':', '/') }"
+                          aria-hidden="true"
+                        ></span>
                         <span>{{ option.label }}</span>
                       </button>
                     </div>

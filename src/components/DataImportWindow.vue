@@ -7,7 +7,6 @@ import {
   diagnosticMetadata
 } from '../utils/errorReporting/errorReporter'
 import { computed, nextTick, ref, watch } from 'vue'
-import { Check } from 'lucide-vue-next'
 import ResonanceImportDialog from './ResonanceImportDialog.vue'
 import PearpalRegionPicker from './PearpalRegionPicker.vue'
 import { messages } from '../i18n'
@@ -573,29 +572,21 @@ async function copyScript(kind: 'bookmark' | 'console') {
         role="group"
         :aria-label="text('选择导入内容', 'Choose data to import')"
       >
-        <label class="cleanup-account-all"
+        <label class="cleanup-account-all app-checkbox-label"
           ><input
             v-model="selectedResonance"
             type="checkbox"
+            class="app-checkbox"
             :disabled="confirming || preview.resonance === null"
-          /><span
-            class="date-select-button"
-            :class="{ active: selectedResonance }"
-            aria-hidden="true"
-            ><Check :size="16" /></span
-          ><span>{{ text('导入共鸣记录', 'Import resonance records') }}</span></label
+          /><span>{{ text('导入共鸣记录', 'Import resonance records') }}</span></label
         >
-        <label class="cleanup-account-all"
+        <label class="cleanup-account-all app-checkbox-label"
           ><input
             v-model="selectedWardrobe"
             type="checkbox"
+            class="app-checkbox"
             :disabled="confirming || preview.wardrobe === null"
-          /><span
-            class="date-select-button"
-            :class="{ active: selectedWardrobe }"
-            aria-hidden="true"
-            ><Check :size="16" /></span
-          ><span>{{ text('导入衣橱记录', 'Import wardrobe records') }}</span></label
+          /><span>{{ text('导入衣橱记录', 'Import wardrobe records') }}</span></label
         >
       </div>
       <p v-if="preview.resonance === null">{{
@@ -666,7 +657,7 @@ async function copyScript(kind: 'bookmark' | 'console') {
   max-height: 240px;
   overflow: auto;
 }
-/* 保留原生复选框语义，外观复用日期选择按钮；两个选项固定同行。 */
+/* 两个导入选项固定同行，勾选框使用全局共享样式。 */
 .data-import-targets {
   display: flex;
   flex-wrap: nowrap;
@@ -674,30 +665,8 @@ async function copyScript(kind: 'bookmark' | 'console') {
   margin: 16px 0;
 }
 .data-import-targets label {
-  position: relative;
   min-width: 0;
   flex: 0 1 auto;
-}
-.data-import-targets input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.data-import-targets .date-select-button {
-  margin-left: 0;
-  flex-shrink: 0;
-}
-.data-import-targets input:focus-visible + .date-select-button {
-  outline: 2px solid var(--pink-deep);
-  outline-offset: 2px;
-}
-.data-import-targets input:disabled ~ span {
-  opacity: 0.5;
-}
-.data-import-targets input:disabled + .date-select-button {
-  border-color: var(--line);
-  color: transparent;
 }
 .data-import-error {
   color: var(--notice-error);

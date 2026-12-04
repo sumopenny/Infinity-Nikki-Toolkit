@@ -39,7 +39,7 @@
   padding: 0;
   margin: 0;
   border: 1.5px solid var(--surface-accent-border);
-  border-radius: 6px;
+  border-radius: var(--checkbox-radius, 6px);
   background: var(--surface-strong);
   cursor: inherit;
   transition:
