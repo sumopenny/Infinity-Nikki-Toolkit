@@ -42,7 +42,7 @@ import {
 import { readOutfitLibrary, type OutfitItem } from '../src/utils/outfit/outfitFileSystem'
 import { importOutfitBackup } from '../src/utils/outfit/outfitBackup'
 import { decodeCameraParams } from '../src/utils/photo-params/wasmClient'
-import { readOutfitCollection } from '../src/utils/outfit/outfitStorage'
+import { readOutfitCollection, readOutfitCount } from '../src/utils/outfit/outfitStorage'
 import {
   getSavedGameAlbumUid,
   getSavedX6GameDirectoryHandle,
@@ -78,7 +78,7 @@ vi.mock('../src/utils/outfit/outfitFileSystem', async (importOriginal) => {
 
 vi.mock('../src/utils/outfit/outfitStorage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/utils/outfit/outfitStorage')>()
-  return { ...actual, readOutfitCollection: vi.fn() }
+  return { ...actual, readOutfitCollection: vi.fn(), readOutfitCount: vi.fn().mockResolvedValue(0) }
 })
 vi.mock('../src/utils/file-system/directoryStorage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/utils/file-system/directoryStorage')>()
@@ -204,6 +204,48 @@ function mountAlbum(options = {}) {
 }
 
 describe('App lifecycle coordination', () => {
+  it('loads the home count without constructing the outfit collection', async () => {
+    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
+    vi.mocked(readOutfitCount).mockResolvedValue(7)
+    const wrapper = mount(App)
+    await flushPromises()
+    expect(readOutfitCount).toHaveBeenCalledOnce()
+    expect(readOutfitCollectionMock).not.toHaveBeenCalled()
+    expect(readOutfitLibraryMock).not.toHaveBeenCalled()
+    expect(wrapper.getComponent({ name: 'AlbumViewSwitcher' }).props('outfitsCount')).toBe(7)
+  })
+
+  it('defers an authorized album scan on direct wardrobe entry and resumes it without a permission prompt', async () => {
+    const requestPermission = vi.fn(async () => 'granted' as const)
+    const directory = {
+      name: 'Album',
+      kind: 'directory',
+      queryPermission: vi.fn(async () => 'granted' as const),
+      requestPermission
+    } as unknown as FileSystemDirectoryHandle
+    getSavedAlbumDirectoryHandleMock.mockResolvedValue(directory)
+    readAlbumDirectoryMock.mockResolvedValue({
+      directoryHandle: directory,
+      directoryName: 'Album',
+      photos: []
+    })
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/archive/wardrobe')
+    await router.isReady()
+    const wrapper = vueMount(App, {
+      attachTo: document.body,
+      global: { plugins: [router], stubs: { PersonalWardrobe: true } }
+    })
+    await flushPromises()
+    expect(readAlbumDirectoryMock).not.toHaveBeenCalled()
+    expect(requestPermission).not.toHaveBeenCalled()
+    await router.push('/album')
+    await flushPromises()
+    await vi.waitFor(() => expect(readAlbumDirectoryMock).toHaveBeenCalledOnce())
+    expect(requestPermission).not.toHaveBeenCalled()
+    expect(wrapper.getComponent({ name: 'AlbumViewSwitcher' }).props('activeView')).toBe('all')
+  })
+
   it.each([true, false, undefined])(
     'uses JSON favorite %s despite old browser storage and retains state on failure',
     async (favorite) => {
@@ -299,6 +341,7 @@ describe('App lifecycle coordination', () => {
     vi.clearAllMocks()
     getSavedX6GameDirectoryHandleMock.mockResolvedValue(null)
     vi.mocked(getSavedGameAlbumUid).mockResolvedValue(undefined)
+    vi.mocked(readOutfitCount).mockResolvedValue(0)
     readOutfitCollectionMock.mockResolvedValue({ outfits: [], tags: [], unreadableCount: 0 })
     listRecentlyDeletedMock.mockResolvedValue([])
     saveAlbumDirectoryHandleMock.mockResolvedValue(undefined)
@@ -881,7 +924,7 @@ describe('App lifecycle coordination', () => {
       ReturnType<typeof decodeCameraParams>
     >)
     const save = vi.fn().mockResolvedValue(undefined)
-    const wrapper = mountAlbum({
+    const wrapper = mount(App, {
       global: {
         stubs: {
           Teleport: true,
@@ -1648,7 +1691,25 @@ describe('App lifecycle coordination', () => {
       kind: 'directory',
       name: 'NikkiPhotos_HighQuality'
     } as FileSystemDirectoryHandle
-    const outfit = { id: 'outfit-1', url: 'blob:outfit' } as OutfitItem
+    const outfit: OutfitItem = {
+      id: 'outfit-1',
+      url: 'blob:outfit',
+      code: '',
+      name: '',
+      note: '',
+      tags: [],
+      timestamp: 1,
+      fileSizeText: '--',
+      version: 1,
+      image: 'outfit.webp',
+      createdAt: '2026-07-31T00:00:00.000Z',
+      updatedAt: '2026-07-31T00:00:00.000Z',
+      dateKey: '2026-07-31',
+      year: '2026',
+      monthDay: '07月31日',
+      displayDate: '2026年07月31日',
+      timeText: '08:00'
+    }
     const revokeObjectUrl = vi.fn()
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl })
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(directoryHandle)
@@ -1659,7 +1720,15 @@ describe('App lifecycle coordination', () => {
     })
     readOutfitCollectionMock.mockResolvedValue({ outfits: [outfit], tags: [], unreadableCount: 0 })
 
+    readOutfitLibraryMock.mockResolvedValue({
+      outfits: [outfit],
+      tags: [],
+      importedSharedCount: 0,
+      failedCount: 0
+    })
     const wrapper = mountAlbum()
+    await flushPromises()
+    wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'outfits')
     await flushPromises()
     await vi.waitFor(
       () =>

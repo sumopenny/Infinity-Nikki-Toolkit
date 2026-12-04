@@ -13,7 +13,7 @@ const props = defineProps<{
   nickname?: string | null
   disabled: boolean
   allCount: number
-  outfitsCount: number
+  outfitsCount: number | null
   homeSchemesCount: number
   favoriteCount: number
   waterEffectEnabled?: boolean
@@ -309,7 +309,7 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
           </svg>
         </span>
         <span class="home-overview-text">
-          <strong>{{ numberFormat.format(item.count) }}</strong>
+          <strong>{{ item.count === null ? '—' : numberFormat.format(item.count) }}</strong>
           <span>{{ item.label }}</span>
         </span>
       </button>

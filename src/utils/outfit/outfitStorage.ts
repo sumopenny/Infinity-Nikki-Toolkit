@@ -97,7 +97,8 @@ export async function readOutfitImage(id: string): Promise<Blob> {
     throw new Error('outfit_image_missing')
   return image.blob
 }
-export async function readOutfitRecords(): Promise<{
+export async function readOutfitRecords(summaryOnly = false): Promise<{
+  count: number
   records: OutfitRecord[]
   tags: string[]
   sizes: Map<string, number>
@@ -115,6 +116,7 @@ export async function readOutfitRecords(): Promise<{
         tx.objectStore(OUTFIT_IMAGES_STORE).getAllKeys()
       ])
       const records: OutfitRecord[] = []
+      let count = 0
       const tags = normalizeOutfitTagList(rawTags)
       const sizes = new Map<string, number>()
       const availableImages = new Set(imageKeys)
@@ -137,17 +139,24 @@ export async function readOutfitRecords(): Promise<{
           skipped.missingImage++
           continue
         }
-        records.push(record)
-        sizes.set(record.id, record.imageSize ?? 0)
+        count++
+        if (!summaryOnly) {
+          records.push(record)
+          sizes.set(record.id, record.imageSize ?? 0)
+        }
       }
       records.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-      return { records, tags, sizes, unreadableCount: rawRecords.length - records.length }
+      return { records, tags, sizes, count, unreadableCount: rawRecords.length - count }
     }
   )
   if (result.unreadableCount) {
     reportPartialFailure('outfits', 'read-collection', result.unreadableCount, skipped)
   }
   return result
+}
+/** 首页采用同一有效记录校验，不排序或创建列表、日期字段和图片读取闭包。 */
+export async function readOutfitCount(): Promise<number> {
+  return (await readOutfitRecords(true)).count
 }
 export async function readOutfitCollection(): Promise<{
   outfits: OutfitItem[]

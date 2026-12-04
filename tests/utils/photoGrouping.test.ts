@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { useAlbumViewModel } from '../../src/composables/useAlbumViewModel'
+import { useAlbumWorkspace } from '../../src/composables/useAlbumWorkspace'
 import { messages } from '../../src/i18n'
 import { resourceName } from '../../src/utils/photo-params/resourceManifest'
 import { describe, expect, it } from 'vitest'
@@ -84,14 +84,11 @@ it('sorts action groups by the displayed language even when names were cached in
       }
     ])
   )
-  const model = useAlbumViewModel({
-    photos: ref(photos),
+  const model = useAlbumWorkspace({
     outfits: ref([]),
-    recentlyDeleted: ref([]),
-    favoriteIds: ref(new Set()),
     photoFavoritesOnly: ref(false),
     activeView: ref('all'),
-    activeOutfitFilter: ref('all'),
+    visibleOutfits: ref([]),
     searchQuery: ref(''),
     currentPreview: ref(null),
     thumbnailMode: ref('default'),
@@ -103,6 +100,7 @@ it('sorts action groups by the displayed language even when names were cached in
     actionInfo: ref(actionInfo),
     actionSort: ref('name')
   })
+  model.photos.value = photos
   for (const current of ['zh', 'en', 'zh'] as const) {
     language.value = current
     expect(model.actionGroups.value.map((group) => group.actionName)).toEqual(

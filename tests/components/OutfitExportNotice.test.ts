@@ -24,19 +24,21 @@ it.each([false, true])('retires the outfit export loading notice on failure=%s',
   const options = {
     activeOperation: ref(null),
     isAnyFileOperationBusy: ref(false),
-    outfits: ref([{}]),
-    outfitTags: ref([]),
-    outfitLocale: computed(() => ({
-      exporting: 'Generating',
-      operations: { exportSucceeded: () => 'Exported' }
+    activeView: ref('outfits'),
+    searchQuery: ref(''),
+    locale: computed(() => ({
+      ...messages.zh,
+      outfit: {
+        ...messages.zh.outfit,
+        exporting: 'Generating',
+        operations: { ...messages.zh.outfit.operations, exportSucceeded: () => 'Exported' }
+      }
     })),
     publishStatus: notice.publishStatus,
-    showOutfitStatus: (message: string, tone: 'info', loading: boolean, source?: string) =>
-      notice.showStatus({ message, tone, loading, source }),
-    showOutfitStorageError: (_error: unknown, source?: string) =>
-      notice.showStatus({ message: 'Failed', tone: 'error', source })
+    createErrorStatus: () => ({ type: 'custom', message: 'Failed', tone: 'error' })
   } as unknown as Parameters<typeof useOutfitWorkspace>[0]
   const workspace = useOutfitWorkspace(options)
+  workspace.outfitTags.value = ['tag']
   const pending = workspace.exportOutfits()
   await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
   expect(notice.notices.value.some((item) => item.loading)).toBe(true)

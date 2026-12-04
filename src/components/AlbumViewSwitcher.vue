@@ -24,7 +24,7 @@ defineProps<{
   backupStatus?: { state: 'pending' | 'syncing' | 'success' | 'warning'; label: string }
   homeLabel?: string
   allCount: number
-  outfitsCount: number
+  outfitsCount: number | null
   homeSchemesCount: number
   resonanceLabel?: string
   favoriteCount: number
@@ -138,7 +138,7 @@ function selectView(view: AlbumView) {
       >
         <span>{{ item.label }}</span>
         <small v-if="item.view !== 'resonance'">{{
-          item.countText ?? messages.count(item.count)
+          item.countText ?? (item.count === null ? '—' : messages.count(item.count))
         }}</small>
         <ChevronLeft
           v-else

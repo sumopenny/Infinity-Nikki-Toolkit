@@ -140,7 +140,7 @@ export function useDirectorySession(options: DirectorySessionOptions) {
     remembered.value = null
   }
 
-  async function restoreSavedDirectory() {
+  async function restoreSavedDirectory(loadAlbum = true) {
     activeOperation.value = 'loading'
     try {
       const compatible = readLocalStorage(ALBUM_ACCESS_MODE_KEY) === 'compatible'
@@ -177,7 +177,27 @@ export function useDirectorySession(options: DirectorySessionOptions) {
         showInfo(text.value.restoreHint)
         return
       }
-      await openRememberedAlbum(album, 'startup')
+      if (loadAlbum) await openRememberedAlbum(album, 'startup')
+    } catch (error) {
+      if (directoryTimeout(error)) {
+        remembered.value = null
+        authorizedGameDirectory.value = null
+      }
+      publishStatus(createErrorStatus(error, { type: 'restoreFailed' }))
+    } finally {
+      finishLoading()
+    }
+  }
+
+  /** 进入需要相册的页面时恢复已授权目录；后台路径只查询权限，绝不弹授权窗口。 */
+  async function resumeSavedDirectory() {
+    const saved = remembered.value
+    if (!saved || isAnyFileOperationBusy.value) return
+    activeOperation.value = 'loading'
+    try {
+      if (!(await ensureReadWritePermission(saved.game?.root ?? saved.directory, false))) return
+      if (saved !== remembered.value) return
+      await openRememberedAlbum(saved, 'startup')
     } catch (error) {
       if (directoryTimeout(error)) {
         remembered.value = null
@@ -282,6 +302,7 @@ export function useDirectorySession(options: DirectorySessionOptions) {
 
   return {
     restoreSavedDirectory,
+    resumeSavedDirectory,
     canRestoreDirectory,
     restoreDirectoryAccess,
     chooseDirectory,

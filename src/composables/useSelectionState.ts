@@ -1,7 +1,6 @@
 // 选择状态管理：处理照片、搭配和回收站项目的选择、全选及收藏联动。
-import { computed, watch, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import type { PhotoItem, RecentlyDeletedPhoto } from '../utils/photoGrouping'
-import type { OutfitItem } from '../utils/outfit/outfitTypes'
 
 function toggleId(ids: Set<string>, id: string) {
   const next = new Set(ids)
@@ -18,106 +17,23 @@ function toggleVisible(ids: Set<string>, items: { id: string }[], selected: bool
 export function useSelectionState(options: {
   recentlyDeleted: Ref<RecentlyDeletedPhoto[]>
   visiblePhotos: Ref<PhotoItem[]>
-  visibleOutfits: Ref<OutfitItem[]>
   dateGroups: Ref<Array<{ dateKey: string; photos: PhotoItem[] }>>
   favoriteIds: Ref<Set<string>>
   selectedIds: Ref<Set<string>>
-  selectedOutfitIds: Ref<Set<string>>
   trashSelectedIds: Ref<Set<string>>
 }) {
-  const {
-    visiblePhotos,
-    visibleOutfits,
-    dateGroups,
-    favoriteIds,
-    selectedIds,
-    selectedOutfitIds,
-    trashSelectedIds,
-    recentlyDeleted
-  } = options
-  // 筛选或刷新后剔除不可操作项目，避免列表无勾选却仍留在选择模式。
-  for (const [items, selection] of [
-    [visiblePhotos, selectedIds],
-    [visibleOutfits, selectedOutfitIds],
-    [recentlyDeleted, trashSelectedIds]
-  ] as const) {
-    watch(
-      () => items.value.map((item) => item.id),
-      (ids) => {
-        const visible = new Set(ids)
-        const next = new Set([...selection.value].filter((id) => visible.has(id)))
-        if (next.size !== selection.value.size) selection.value = next
-      }
-    )
-  }
+  const { visiblePhotos, dateGroups, favoriteIds, selectedIds, trashSelectedIds, recentlyDeleted } =
+    options
+  const album = useItemSelection(visiblePhotos, selectedIds)
+  const trash = useItemSelection(recentlyDeleted, trashSelectedIds)
   const scopedSelectedPhotos = computed(() =>
     visiblePhotos.value.filter((photo) => selectedIds.value.has(photo.id))
-  )
-  const selectedCount = computed(() => scopedSelectedPhotos.value.length)
-  const selectedOutfitCount = computed(
-    () => visibleOutfits.value.filter((outfit) => selectedOutfitIds.value.has(outfit.id)).length
-  )
-  const trashSelectedCount = computed(
-    () => recentlyDeleted.value.filter((photo) => trashSelectedIds.value.has(photo.id)).length
-  )
-  const allSelected = computed(
-    () =>
-      visiblePhotos.value.length > 0 &&
-      visiblePhotos.value.every((photo) => selectedIds.value.has(photo.id))
-  )
-  const allOutfitsSelected = computed(
-    () =>
-      visibleOutfits.value.length > 0 &&
-      visibleOutfits.value.every((outfit) => selectedOutfitIds.value.has(outfit.id))
-  )
-  const allTrashSelected = computed(
-    () =>
-      recentlyDeleted.value.length > 0 &&
-      recentlyDeleted.value.every((photo) => trashSelectedIds.value.has(photo.id))
   )
   const allSelectedFavorited = computed(
     () =>
       scopedSelectedPhotos.value.length > 0 &&
       scopedSelectedPhotos.value.every((photo) => favoriteIds.value.has(photo.id))
   )
-
-  const toggleAll = () => {
-    selectedIds.value = toggleVisible(selectedIds.value, visiblePhotos.value, allSelected.value)
-  }
-  const toggleAllOutfits = () => {
-    selectedOutfitIds.value = toggleVisible(
-      selectedOutfitIds.value,
-      visibleOutfits.value,
-      allOutfitsSelected.value
-    )
-  }
-  const toggleOutfit = (id: string) => {
-    selectedOutfitIds.value = toggleId(selectedOutfitIds.value, id)
-  }
-  const togglePhoto = (id: string) => {
-    selectedIds.value = toggleId(selectedIds.value, id)
-  }
-  const toggleTrashPhoto = (id: string) => {
-    trashSelectedIds.value = toggleId(trashSelectedIds.value, id)
-  }
-
-  const toggleAllTrash = () => {
-    trashSelectedIds.value = allTrashSelected.value
-      ? new Set()
-      : new Set(recentlyDeleted.value.map((photo) => photo.id))
-  }
-
-  const clearAlbumSelection = () => {
-    selectedIds.value = new Set()
-  }
-
-  const clearOutfitSelection = () => {
-    selectedOutfitIds.value = new Set()
-  }
-
-  const clearTrashSelection = () => {
-    trashSelectedIds.value = new Set()
-  }
 
   const toggleDate = (dateKey: string) => {
     const group = dateGroups.value.find((item) => item.dateKey === dateKey)
@@ -133,22 +49,50 @@ export function useSelectionState(options: {
 
   return {
     scopedSelectedPhotos,
-    selectedCount,
-    selectedOutfitCount,
-    trashSelectedCount,
-    allSelected,
-    allOutfitsSelected,
-    allTrashSelected,
+    selectedCount: album.count,
+    trashSelectedCount: trash.count,
+    allSelected: album.allSelected,
+    allTrashSelected: trash.allSelected,
     allSelectedFavorited,
-    toggleAll,
-    toggleAllOutfits,
-    toggleOutfit,
-    togglePhoto,
-    toggleTrashPhoto,
-    toggleAllTrash,
-    clearAlbumSelection,
-    clearOutfitSelection,
-    clearTrashSelection,
+    toggleAll: album.toggleAll,
+    togglePhoto: album.toggle,
+    toggleTrashPhoto: trash.toggle,
+    toggleAllTrash: trash.toggleAll,
+    clearAlbumSelection: album.clear,
+    clearTrashSelection: trash.clear,
     toggleDate
+  }
+}
+
+/** 单个工作区持有选择集合，筛选变化后自动剔除不可操作项目。 */
+export function useItemSelection<T extends { id: string }>(
+  items: Ref<T[]>,
+  selectedIds = ref(new Set<string>())
+) {
+  watch(
+    () => items.value.map((item) => item.id),
+    (ids) => {
+      const visible = new Set(ids)
+      const next = new Set([...selectedIds.value].filter((id) => visible.has(id)))
+      if (next.size !== selectedIds.value.size) selectedIds.value = next
+    }
+  )
+  const count = computed(() => items.value.filter((item) => selectedIds.value.has(item.id)).length)
+  const allSelected = computed(
+    () => items.value.length > 0 && items.value.every((item) => selectedIds.value.has(item.id))
+  )
+  return {
+    selectedIds,
+    count,
+    allSelected,
+    toggle: (id: string) => {
+      selectedIds.value = toggleId(selectedIds.value, id)
+    },
+    toggleAll: () => {
+      selectedIds.value = toggleVisible(selectedIds.value, items.value, allSelected.value)
+    },
+    clear: () => {
+      selectedIds.value = new Set()
+    }
   }
 }

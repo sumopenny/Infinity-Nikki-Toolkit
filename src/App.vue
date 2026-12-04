@@ -41,8 +41,6 @@ import { lazyFeature } from './utils/lazyFeature'
 import { isAlbumPhoto, isDirectoryPhoto } from './utils/photoGrouping'
 import { rotateDirectoryPhoto, rotateStoredPhoto } from './utils/rotatePhotoSource'
 import { formatFileSize } from './utils/file-system/photoUrl'
-import { createPhotoThumbnailCache } from './utils/photoThumbnail'
-import { outfitBackupMessage } from './utils/outfit/outfitBackupMessage'
 import { readCompatibleAlbum } from './utils/file-system/compatibleAlbum'
 import { exportCompatiblePhotos } from './utils/file-system/compatiblePhotoExport'
 import { requestBlobDownload } from './utils/backup/downloadFallback'
@@ -152,7 +150,7 @@ import DateSidebar from './components/DateSidebar.vue'
 import Lightbox from './components/Lightbox.vue'
 import OperationNotice from './components/OperationNotice.vue'
 import PageScrollbar from './components/PageScrollbar.vue'
-import NoteDialog from './components/NoteDialog.vue'
+import AlbumNoteDialog from './components/AlbumNoteDialog.vue'
 const OutfitEditor = lazyFeature(
   () => import('./components/OutfitEditor.vue'),
   () => language.value,
@@ -258,21 +256,9 @@ const PhotoParamsDialog = lazyFeature(
     cancel: closePhotoParams
   }
 )
-const CameraFavorites = lazyFeature(
-  () => import('./components/CameraFavorites.vue'),
-  () => language.value,
-  {
-    active: () => !!pendingCameraFavorite.value,
-    cancel: () => {
-      pendingCameraFavorite.value = null
-      cameraMounted.value = isCameraFavoritesView.value
-    },
-    page: true
-  }
-)
+import CameraWorkspace from './components/CameraWorkspace.vue'
 import AllDataBackup from './components/AllDataBackup.vue'
-import { loadResonanceRecords } from './utils/resonance/resonanceStorage'
-import { normalizeCameraCode, readCameraFavorites } from './utils/photo-params/favorites'
+import { normalizeCameraCode } from './utils/photo-params/favorites'
 import type { ThumbnailMode, ThumbnailSize } from './types/thumbnail'
 import {
   type ActionSort,
@@ -301,24 +287,15 @@ import {
   getSavedCameraParamUids,
   saveGameAlbumDirectory
 } from './utils/file-system/directoryStorage'
-import {
-  PhotoMetadataError,
-  readAlbumMetadata,
-  savePhotoNote,
-  savePhotoFavorites
-} from './utils/file-system/photoMetadata'
+import { savePhotoFavorites } from './utils/file-system/photoMetadata'
 import { readPhotoBlob, releasePhotoUrl, releasePhotoUrls } from './utils/file-system/photoUrl'
 import { preparePhotoTransfer, runPhotoTransfer } from './utils/file-system/photoTransfer'
 import {
-  readOutfitLibrary,
   type OutfitItem,
-  type OutfitLibraryResult,
   type SharedOutfitSource,
   MAX_OUTFIT_CODE_LENGTH,
   normalizeOutfitCode
 } from './utils/outfit/outfitFileSystem'
-import { readOutfitCollection } from './utils/outfit/outfitStorage'
-import { DuplicateOutfitCodeError } from './utils/outfit/outfitTypes'
 import {
   useOperationNotice,
   type StatusState,
@@ -326,8 +303,7 @@ import {
 } from './composables/useOperationNotice'
 import { copyTextToClipboard } from './utils/clipboard'
 import { useConfirmDialog } from './composables/useConfirmDialog'
-import { useAlbumViewModel } from './composables/useAlbumViewModel'
-import { useSelectionState } from './composables/useSelectionState'
+import { useAlbumWorkspace } from './composables/useAlbumWorkspace'
 import { usePhotoParams } from './composables/usePhotoParams'
 import { usePhotoActionParsing } from './composables/usePhotoActionParsing'
 import { usePhotoTransfer } from './composables/usePhotoTransfer'
@@ -364,19 +340,11 @@ function readStoredAboutState() {
 let suppressLocalPersistence = false
 const storedAboutState = readStoredAboutState()
 
-const photos = ref<PhotoItem[]>([])
-const albumThumbnailCache = createPhotoThumbnailCache()
-const outfits = ref<OutfitItem[]>([])
-const unreadableOutfitCount = ref(0)
 const homeSchemesCount = ref(0)
 let homeCountGeneration = 0
 const resonanceRecords = ref<ResonanceRecord[]>([])
 const resonanceBannerOrder = ref<ResonanceBannerOrder>('newest')
 const resonanceRarityFilter = ref<ResonanceRarityFilter>('all')
-const outfitTags = ref<string[]>([])
-const activeOutfitFilter = ref<OutfitFilter>('all')
-const editingOutfit = ref<OutfitItem | null>(null)
-const isOutfitEditorVisible = ref(false)
 const parseCodeInput = ref('')
 const cameraParamsInput = ref('')
 const normalizedCameraParamsInput = computed(() => cameraParamsInput.value.trim())
@@ -408,27 +376,10 @@ const isX6GameAutoPromptDismissed = ref(
   readLocalStorage(X6GAME_AUTO_PROMPT_DISMISSED_KEY) === 'true'
 )
 const didCancelX6GameAutoPrompt = ref(false)
-const outfitSidebarRef = ref<InstanceType<typeof OutfitSidebar> | null>(null)
-const outfitEditorRef = ref<InstanceType<typeof OutfitEditor> | null>(null)
 const outfitImportInput = ref<HTMLInputElement | null>(null)
 const photoImportInput = ref<HTMLInputElement | null>(null)
-const recentlyDeleted = ref<RecentlyDeletedPhoto[]>([])
-// Retain album and trash thumbnails across view changes under one cache budget.
-watch(
-  [photos, recentlyDeleted],
-  ([items, deleted]) => albumThumbnailCache.retainPhotos(new Set([...items, ...deleted])),
-  { flush: 'post' }
-)
-const selectedIds = ref<Set<string>>(new Set())
-const selectedOutfitIds = ref<Set<string>>(new Set())
-const trashSelectedIds = ref<Set<string>>(new Set())
-const favoriteIds = computed(
-  () => new Set(photos.value.filter((photo) => photo.favorite).map((photo) => photo.id))
-)
 const searchQuery = ref('')
-const noteDialogPhoto = ref<PhotoItem | null>(null)
-const noteDialogBaseline = ref('')
-const isNoteDialogVisible = ref(false)
+const albumNoteDialogRef = ref<InstanceType<typeof AlbumNoteDialog> | null>(null)
 // 首次打开后保留组件，使关闭监听、焦点恢复及退出动画继续按原流程执行。
 const mountedDialogs = ref(new Set<string>())
 function retainDialogAfterOpen(name: string, visible: import('vue').Ref<boolean>) {
@@ -441,7 +392,6 @@ function retainDialogAfterOpen(name: string, visible: import('vue').Ref<boolean>
   )
 }
 retainDialogAfterOpen('OutfitParseDialog', isOutfitParseVisible)
-retainDialogAfterOpen('OutfitEditor', isOutfitEditorVisible)
 
 retainDialogAfterOpen('HelpAboutDialog', isHelpAboutVisible)
 retainDialogAfterOpen('UpdateLogDialog', isUpdateLogVisible)
@@ -601,7 +551,7 @@ watch(
   ([path, language, title]) => updatePageMetadata(path, language, title),
   { immediate: true }
 )
-const cameraFavoritesRef = ref<InstanceType<typeof CameraFavorites> | null>(null)
+const cameraWorkspaceRef = ref<InstanceType<typeof CameraWorkspace> | null>(null)
 const allDataBackupRef = ref<InstanceType<typeof AllDataBackup> | null>(null)
 const wardrobeRef = ref<InstanceType<typeof PersonalWardrobe> | null>(null)
 const resonanceRecordsRef = ref<InstanceType<typeof ResonanceRecords> | null>(null)
@@ -619,22 +569,21 @@ function handleAllBackupBusy(busy: boolean) {
   else if (activeOperation.value === 'all-data-backup') activeOperation.value = null
 }
 const homeWorkspaceRef = ref<InstanceType<typeof HomeSchemeWorkspace> | null>(null)
-async function reloadResonanceState() {
-  if (resonanceRecordsRef.value) return resonanceRecordsRef.value.reload()
-  resonanceRecords.value = await loadResonanceRecords()
-}
 async function refreshModules(modules: string[], message: string, source?: string) {
   const refreshers: Record<string, () => unknown> = {
     outfits: () => {
       selectedOutfitIds.value = new Set()
       if (currentPreview.value && 'code' in currentPreview.value) currentPreview.value = null
-      return reloadOutfitCollection()
+      return refreshOutfitCollection()
     },
     home: refreshHomeAfterImport,
-    camera: () =>
-      cameraFavoritesRef.value ? cameraFavoritesRef.value.reload() : refreshCameraFavoriteCodes(),
+    camera: () => cameraWorkspaceRef.value?.reload(),
     wardrobe: () => wardrobeRef.value?.reload(),
-    resonance: reloadResonanceState
+    // 未挂载页面进入时自行读取最新存档，不为刷新而加载页面或额外保存脏标记。
+    resonance: () => {
+      if (resonanceRecordsRef.value) return resonanceRecordsRef.value.reload()
+      resonanceRecords.value = []
+    }
   }
   const updates = await Promise.allSettled(
     [...new Set(modules)]
@@ -680,54 +629,16 @@ function refreshAfterAllImport() {
 }
 const cameraFavoriteCodes = ref<string[]>([])
 const cameraFavoriteModal = ref(false)
-const cameraMounted = ref(false)
-let cameraCodesGeneration = 0
-const pendingCameraFavorite = shallowRef<(() => void) | null>(null)
-function updateCameraFavoriteCodes(codes: string[]) {
-  cameraCodesGeneration++
-  cameraFavoriteCodes.value = codes
-}
-/** 首屏只读取记录元数据，维持收藏计数和“已收藏”标记，不加载封面或编辑器。 */
-async function refreshCameraFavoriteCodes() {
-  const generation = ++cameraCodesGeneration
-  const library = await readCameraFavorites(false)
-  if (!appDisposed && generation === cameraCodesGeneration)
-    cameraFavoriteCodes.value = library.records.map((record) => record.code)
-}
-function refreshCameraFavoriteMetadata() {
-  void refreshCameraFavoriteCodes().catch((error) => {
-    if (!appDisposed) captureDiagnosticError(error, { module: 'camera', action: 'load-count' })
-  })
-}
 function saveCameraFavoriteFromParams() {
   const result = photoParamsResult.value
-  if (!result || pendingCameraFavorite.value) return
-  const photo = photoParamsPhoto.value
-  const open = () => {
-    // 异步下载期间来源窗口可能已关闭或切换到另一份解析结果。
-    if (!isPhotoParamsVisible.value || photoParamsResult.value !== result) return
-    void cameraFavoritesRef.value?.openFromResult(result, photo)
-  }
-  if (cameraFavoritesRef.value) open()
-  else {
-    pendingCameraFavorite.value = open
-    cameraMounted.value = true
-  }
+  if (!result) return
+  void cameraWorkspaceRef.value?.openFromResult(
+    result,
+    photoParamsPhoto.value,
+    () => isPhotoParamsVisible.value && photoParamsResult.value === result
+  )
 }
-watch(cameraFavoritesRef, (view) => {
-  if (!view || !pendingCameraFavorite.value) return
-  const open = pendingCameraFavorite.value
-  pendingCameraFavorite.value = null
-  open()
-})
 const isCameraFavoritesView = computed(() => activeView.value === 'favorites')
-watch(
-  isCameraFavoritesView,
-  (active) => {
-    if (active) cameraMounted.value = true
-  },
-  { immediate: true, flush: 'sync' }
-)
 // 共鸣、衣橱及相机参数均禁用比例设置；相机参数另支持独立的大小设置。
 const isThumbnailModeDisabled = computed(() => isCameraFavoritesView.value || isArchiveView.value)
 const photoParamsSaved = computed(() =>
@@ -783,6 +694,64 @@ const {
   isUserCancelledFilePicker,
   dispose: disposeStatusNotice
 } = useOperationNotice(locale, operations)
+
+const outfitLocale = computed(() => locale.value.outfit)
+const {
+  showOutfitStatus,
+  showOutfitStorageError,
+  showOutfitRefreshResult,
+  selectedOutfitCount,
+  allOutfitsSelected,
+  toggleOutfit,
+  toggleAllOutfits,
+  clearOutfitSelection,
+  outfitFilterEntries,
+  resetOutfitView,
+  outfitCount,
+  refreshOutfitSummary,
+  refreshOutfitCollection,
+  outfits,
+  outfitTags,
+  unreadableOutfitCount,
+  activeOutfitFilter,
+  editingOutfit,
+  isOutfitEditorVisible,
+  selectedOutfitIds,
+  visibleOutfits,
+  outfitSidebarRef,
+  outfitEditorRef,
+  changeOutfitFilter,
+  openOutfitEditor,
+  reloadOutfitCollection,
+  refreshOutfitLibrary,
+  handleSaveOutfit,
+  addOutfitTag,
+  reorderOutfitTags,
+  removeOutfitTag,
+  copyOutfitCode,
+  copyOutfitCodeValue,
+  removeOutfit,
+  deleteSelectedOutfits,
+  exportOutfits,
+  importOutfits
+} = useOutfitWorkspace({
+  activeView,
+  searchQuery,
+  ensureSharedOutfitSource,
+  language,
+  activeOperation,
+  isAnyFileOperationBusy,
+  locale,
+  currentPreview,
+  publishStatus,
+  createErrorStatus,
+  openConfirmDialog,
+  onImportPicked: () => {
+    suppressNextFocusRefresh.value = false
+  }
+})
+
+retainDialogAfterOpen('OutfitEditor', isOutfitEditorVisible)
 
 function createErrorStatus(error: unknown, fallback: StatusState): StatusState {
   const status = describeOperationError(error, fallback)
@@ -876,13 +845,30 @@ watch(
   { immediate: true, deep: true, flush: 'sync' }
 )
 const {
-  outfitLocale,
+  photos,
+  recentlyDeleted,
+  favoriteIds,
+  selectedIds,
+  trashSelectedIds,
+  albumThumbnailCache,
+  replacePhotos,
+  scopedSelectedPhotos,
+  selectedCount,
+  trashSelectedCount,
+  allSelected,
+  allTrashSelected,
+  allSelectedFavorited,
+  toggleAll,
+  togglePhoto,
+  toggleTrashPhoto,
+  toggleAllTrash,
+  clearAlbumSelection,
+  clearTrashSelection,
+  toggleDate,
   visiblePhotos,
-  visibleOutfits,
   previewPhotos,
   currentPreviewOutfit,
   formattedDateGroups,
-  dateGroups,
   yearGroups,
   visibleCount,
   favoriteCount,
@@ -892,14 +878,11 @@ const {
   directoryName,
   viewTitle,
   actionGroups
-} = useAlbumViewModel({
-  photos,
+} = useAlbumWorkspace({
   outfits,
-  recentlyDeleted,
-  favoriteIds,
   photoFavoritesOnly,
   activeView,
-  activeOutfitFilter,
+  visibleOutfits,
   searchQuery,
   currentPreview,
   thumbnailMode,
@@ -924,12 +907,7 @@ const mobileFilterCount = computed(() =>
 )
 const mobileFilterEntries = computed(() =>
   activeView.value === 'outfits'
-    ? [
-        { key: 'all', label: outfitLocale.value.all },
-        { key: 'pending', label: outfitLocale.value.pending },
-        { key: 'uncategorized', label: outfitLocale.value.uncategorized },
-        ...outfitTags.value.map((tag) => ({ key: `tag:${tag}`, label: tag }))
-      ]
+    ? outfitFilterEntries.value
     : activeView.value === 'resonance'
       ? [
           { key: 'all', label: mobileText('全部', 'All') },
@@ -975,7 +953,15 @@ watch(activeView, () => {
 })
 watch([compactLayout, navigationBusy], ([compact, busy]) => {
   mobileFiltersOpen.value = false
-  if (!compact) return
+  if (!compact) {
+    if (!busy && activeView.value === 'landing') {
+      void startupReady.then(() => {
+        if (!appDisposed && !compactLayout.value && activeView.value === 'landing')
+          return resumeSavedDirectory()
+      })
+    }
+    return
+  }
   isOutfitGuideVisible.value = false
   // 写任务或模态操作结束后再切换，避免中断任务；回到电脑布局不恢复旧照片页。
   if (busy) return
@@ -1009,35 +995,6 @@ function showNextPreview() {
     currentPreview.value = previewPhotos.value[currentPreviewIndex.value + 1]
   }
 }
-const {
-  scopedSelectedPhotos,
-  selectedCount,
-  selectedOutfitCount,
-  trashSelectedCount,
-  allSelected,
-  allOutfitsSelected,
-  allTrashSelected,
-  allSelectedFavorited,
-  toggleAll,
-  toggleAllOutfits,
-  toggleOutfit,
-  togglePhoto,
-  toggleTrashPhoto,
-  toggleAllTrash,
-  clearAlbumSelection,
-  clearOutfitSelection,
-  clearTrashSelection,
-  toggleDate
-} = useSelectionState({
-  recentlyDeleted,
-  visiblePhotos,
-  visibleOutfits,
-  dateGroups,
-  favoriteIds,
-  selectedIds,
-  selectedOutfitIds,
-  trashSelectedIds
-})
 const {
   mergeRecentlyDeleted,
   moveExportedPhotosToTrash,
@@ -1200,13 +1157,7 @@ async function replaceAlbum(
   if (options.game) authorizedGameDirectory.value = options.game.root
   isCompatibleAlbum.value = false
   writeLocalStorage(ALBUM_ACCESS_MODE_KEY, 'directory')
-  releasePhotoUrls(photos.value)
-  releasePhotoUrls(recentlyDeleted.value)
-  selectedIds.value = new Set()
-  trashSelectedIds.value = new Set()
-  currentPreview.value = null
-  photos.value = result.photos
-  recentlyDeleted.value = nextRecentlyDeleted
+  replacePhotos(result.photos, nextRecentlyDeleted)
   if (!options.preserveView) {
     photoFavoritesOnly.value = false
     activeView.value = 'all'
@@ -1270,13 +1221,15 @@ const { refreshAlbum, scheduleFocusRefresh, invalidatePendingRefreshes, suppress
     createErrorStatus,
     apply: applyRefreshResult,
     refreshCollections: async () => {
-      await updateOutfitLibrary(false, false)
-      if (!cameraMounted.value) refreshCameraFavoriteMetadata()
+      if (activeView.value === 'outfits') await updateOutfitLibrary(false, false)
+      else await refreshOutfitSummary()
+      cameraWorkspaceRef.value?.refreshMetadata()
     }
   })
 
 const {
   restoreSavedDirectory,
+  resumeSavedDirectory,
   chooseDirectory,
   canRestoreDirectory,
   chooseGameDirectory,
@@ -1384,8 +1337,7 @@ async function loadCompatibleAlbum(event: Event) {
     photos.value = result.photos
     albumNotes.value = result.notes
     activeView.value = 'all'
-    isNoteDialogVisible.value = false
-    noteDialogPhoto.value = null
+    albumNoteDialogRef.value?.reset()
     writeLocalStorage(ALBUM_ACCESS_MODE_KEY, 'compatible')
   } catch (error) {
     publishStatus(createErrorStatus(error, { type: 'readFailed' }))
@@ -1457,11 +1409,7 @@ function resetLoadedAlbumState() {
   invalidatePendingRefreshes()
   photoActionParsing.cancel()
   actionInfo.value = new Map()
-  releasePhotoUrls(photos.value)
-  releasePhotoUrls(recentlyDeleted.value)
-  photos.value = []
-  recentlyDeleted.value = []
-  selectedIds.value = new Set()
+  replacePhotos([])
   selectedOutfitIds.value = new Set()
   trashSelectedIds.value = new Set()
   currentPreview.value = null
@@ -1761,103 +1709,7 @@ async function ensureSharedOutfitSource(
   }
 }
 
-function applyOutfitTags(tags: string[]) {
-  outfitTags.value = tags
-  if (
-    activeOutfitFilter.value.startsWith('tag:') &&
-    !tags.includes(activeOutfitFilter.value.slice(4))
-  )
-    activeOutfitFilter.value = 'all'
-}
-
-/** 重新扫描搭配方案并应用结果；提示由上层流程统一决定。 */
-function applyOutfitLibraryResult(result: OutfitLibraryResult) {
-  const previousPreviewId = activeView.value === 'outfits' ? currentPreview.value?.id : null
-  releasePhotoUrls(outfits.value)
-  unreadableOutfitCount.value = result.unreadableCount ?? 0
-  outfits.value = result.outfits
-  applyOutfitTags(result.tags)
-  const validOutfitIds = new Set(result.outfits.map((outfit) => outfit.id))
-  selectedOutfitIds.value = new Set(
-    [...selectedOutfitIds.value].filter((id) => validOutfitIds.has(id))
-  )
-  if (previousPreviewId)
-    currentPreview.value = result.outfits.find((outfit) => outfit.id === previousPreviewId) ?? null
-}
-
-/** 扫描搭配方案并在当前任务仍有效时应用结果。 */
-let outfitLoadGeneration = 0
 let appDisposed = false
-async function reloadOutfitCollection() {
-  const generation = ++outfitLoadGeneration
-  const library = await readOutfitCollection()
-  if (appDisposed || generation !== outfitLoadGeneration) return
-  applyOutfitLibraryResult({ ...library, importedSharedCount: 0, failedCount: 0 })
-}
-async function refreshOutfitLibrary(
-  promptSharedAccess = false,
-  source?: SharedOutfitSource
-): Promise<OutfitLibraryResult> {
-  const generation = ++outfitLoadGeneration
-  const result = await readOutfitLibrary(
-    source ?? (await ensureSharedOutfitSource(promptSharedAccess))
-  )
-  if (!appDisposed && generation === outfitLoadGeneration) applyOutfitLibraryResult(result)
-  else releasePhotoUrls(result.outfits)
-  return result
-}
-function showOutfitStorageError(error: unknown, source?: string) {
-  captureDiagnosticError(error, { module: 'outfits', action: activeOperation.value ?? 'storage' })
-  const message =
-    error instanceof DuplicateOutfitCodeError
-      ? outfitLocale.value.duplicateCode
-      : activeOperation.value === 'importing-outfits'
-        ? (outfitBackupMessage(error, language.value) ??
-          (language.value === 'zh'
-            ? '搭配码备份导入失败，请确认文件是完整的搭配码 ZIP 备份后重试。'
-            : 'The outfit backup could not be imported. Check the ZIP file and try again.'))
-        : error instanceof DOMException && error.name === 'QuotaExceededError'
-          ? outfitLocale.value.storageFull
-          : error instanceof Error && error.message === 'outfit_record_changed'
-            ? outfitLocale.value.recordChanged
-            : error instanceof Error && error.message.startsWith('outfit_')
-              ? outfitLocale.value.operationFailed
-              : null
-  if (message) showOutfitStatus(message, 'warning', false, source)
-  else {
-    const status = createErrorStatus(error, { type: 'readFailed' })
-    publishStatus(
-      source
-        ? {
-            type: 'custom',
-            message: status.type === 'custom' ? status.message : locale.value.app.readFailedStatus,
-            tone: status.type === 'custom' ? status.tone : 'error',
-            source
-          }
-        : status
-    )
-  }
-}
-
-/** 显示搭配码更新结果。重复的共享搭配码保持静默，其它结果按状态提示。 */
-let lastOutfitWarning = ''
-function showOutfitRefreshResult(result: OutfitLibraryResult, announce = true) {
-  const added = result.importedSharedCount
-  let message =
-    added || result.failedCount ? outfitLocale.value.scanComplete(added, result.failedCount) : ''
-  if (result.sharedFailureStage && result.sharedFailureStage !== 'duplicate')
-    message += ' ' + outfitLocale.value.sharedImportResult[result.sharedFailureStage]
-  if (!message.trim())
-    message =
-      result.sharedFailureStage === 'duplicate'
-        ? outfitLocale.value.sharedImportResult.duplicate
-        : outfitLocale.value.upToDate
-  const signature = result.failedCount ? message.trim() : ''
-  if (!announce && !added && (!result.failedCount || signature === lastOutfitWarning)) return
-  lastOutfitWarning = signature
-  showOutfitStatus(message.trim(), result.failedCount ? 'warning' : 'success')
-}
-
 /**
  * 更新搭配码库。
  * 参数：announce 表示是否为用户明确触发，用户触发时立即显示“更新中”和完整结果；
@@ -1920,13 +1772,17 @@ const removeRouteEffects = router.afterEach((to, from, failure) => {
   const view = to.meta.view as AlbumView | undefined
   currentPreview.value = null
   selectedIds.value = new Set()
-  selectedOutfitIds.value = new Set()
+  resetOutfitView()
   trashSelectedIds.value = new Set()
-  activeOutfitFilter.value = 'all'
   if (view !== 'animations') loadAnimationOnEntry.value = false
   isOutfitGuideVisible.value =
     view === 'outfits' && !compactLayout.value && !isOutfitGuideDismissed.value
-  if (view === 'trash') void refreshAlbum(false)
+  if (view === 'all' || view === 'trash' || (view === 'landing' && !compactLayout.value)) {
+    void startupReady.then(() => {
+      if (!appDisposed && activeView.value === view) return resumeSavedDirectory()
+    })
+  }
+  if (view === 'trash' && albumDirectoryHandle.value) void refreshAlbum(false)
   if (view === 'outfits') {
     if (initialOutfitScanStarted) void updateOutfitLibrary(false, true)
     else {
@@ -2022,15 +1878,6 @@ function openHelpFromUpdateLog() {
   isHelpAboutVisible.value = true
 }
 
-function showOutfitStatus(
-  message: string,
-  tone: StatusTone = 'success',
-  loading = false,
-  source?: string
-) {
-  publishStatus({ type: 'custom', message, tone, loading, ...(source ? { source } : {}) })
-}
-
 function handleHomeSchemeStatus(
   message: string,
   tone: StatusTone,
@@ -2054,20 +1901,10 @@ function confirmHomeSchemeAction(
   })
 }
 
-function changeOutfitFilter(filter: OutfitFilter) {
-  selectedOutfitIds.value = new Set()
-  activeOutfitFilter.value = filter
-}
-
 function showSummaryTag(tag: string) {
   searchQuery.value = ''
   changeOutfitFilter(tag ? `tag:${tag}` : 'uncategorized')
   isOutfitSummaryVisible.value = false
-}
-
-function openOutfitEditor(outfit: OutfitItem | null = null) {
-  editingOutfit.value = outfit
-  isOutfitEditorVisible.value = true
 }
 
 /** 打开搭配码解析窗口。参数：目标搭配方案或直接输入的搭配码；空值时忽略。 */
@@ -2111,34 +1948,6 @@ function parseToolsOutfitCode(code: string) {
   openOutfitParse(normalizedCode)
 }
 
-async function editPhotoNote(photo: PhotoDisplayItem | null) {
-  const directory = albumDirectoryHandle.value
-  if (
-    notesBlocked.value ||
-    !directory ||
-    !photo ||
-    !('fileHandle' in photo) ||
-    isAnyFileOperationBusy.value
-  )
-    return
-  try {
-    // 每次打开都读取最新备注作为编辑基线；冲突后重开即可看到其他窗口的保存结果。
-    const metadata = await readAlbumMetadata(directory)
-    if (albumDirectoryHandle.value !== directory) return
-    photo.note = metadata.photos[photo.name]?.note ?? ''
-    // 相册刷新会更新照片对象，编辑基线需独立保存以维持跨窗口冲突检查。
-    noteDialogBaseline.value = photo.note
-    noteDialogPhoto.value = photo as PhotoItem
-    isNoteDialogVisible.value = true
-  } catch (error) {
-    if (error instanceof PhotoMetadataError)
-      captureDiagnosticError(error, { module: 'album', action: 'photo-note', stage: 'metadata' })
-    if (error instanceof PhotoMetadataError)
-      showStatus({ message: locale.value.grid.noteSaveErrors[error.code], tone: 'error' })
-    else publishStatus(createErrorStatus(error, { type: 'readFailed' }))
-  }
-}
-
 function openPhotoParams(photo: PhotoDisplayItem, share = false) {
   autoSharePhoto.value = share
   if (!isAlbumPhoto(photo)) return
@@ -2169,38 +1978,6 @@ async function copyRawCameraParams() {
   } else showStatus({ message: locale.value.app.copyFailed(raw), tone: 'error' })
 }
 
-function closeNoteDialog() {
-  if (isAnyFileOperationBusy.value) return
-  isNoteDialogVisible.value = false
-  noteDialogPhoto.value = null
-}
-
-async function saveNoteDialog(value: string) {
-  const directory = albumDirectoryHandle.value
-  const photo = noteDialogPhoto.value
-  if (!directory || !photo || isAnyFileOperationBusy.value) return
-  return operations.run('photo-note', async () => {
-    try {
-      // 保存时核对打开编辑器时的备注；冲突不关闭窗口，保留用户输入。
-      photo.note = await savePhotoNote(directory, photo.name, value, noteDialogBaseline.value)
-      if (directory === albumDirectoryHandle.value && photo === noteDialogPhoto.value) {
-        isNoteDialogVisible.value = false
-        noteDialogPhoto.value = null
-      }
-      showOutfitStatus(locale.value.grid.noteSaved)
-    } catch (error) {
-      if (error instanceof PhotoMetadataError)
-        captureDiagnosticError(error, { module: 'album', action: 'photo-note', stage: 'metadata' })
-      if (error instanceof PhotoMetadataError)
-        showStatus({ message: locale.value.grid.noteSaveErrors[error.code], tone: 'error' })
-      else publishStatus(createErrorStatus(error, { type: 'readFailed' }))
-    } finally {
-      const state = await inspectAlbumNotes(directory)
-      if (directory === albumDirectoryHandle.value) albumNotes.value = state
-    }
-  })
-}
-
 /** 关闭搭配码编辑窗口。参数：scan 表示关闭后是否自动重扫搭配码库；自动重扫属于后台行为，无变化时保持静默。 */
 async function closeOutfitEditor(scan = true) {
   if (isSavingOutfit.value) return
@@ -2209,44 +1986,6 @@ async function closeOutfitEditor(scan = true) {
   if (!scan) return
   await updateOutfitLibrary(false)
 }
-
-const {
-  handleSaveOutfit,
-  addOutfitTag,
-  reorderOutfitTags,
-  removeOutfitTag,
-  copyOutfitCode,
-  copyOutfitCodeValue,
-  removeOutfit,
-  deleteSelectedOutfits,
-  exportOutfits,
-  importOutfits
-} = useOutfitWorkspace({
-  language,
-  activeOperation,
-  isAnyFileOperationBusy,
-  outfitLocale,
-  locale,
-  editingOutfit,
-  isOutfitEditorVisible,
-  outfits,
-  outfitTags,
-  selectedOutfitIds,
-  currentPreview,
-  visibleOutfits,
-  outfitSidebarRef,
-  outfitEditorRef,
-  publishStatus,
-  reloadOutfitCollection,
-  applyOutfitTags,
-  applyOutfitLibraryResult,
-  showOutfitStatus,
-  showOutfitStorageError,
-  openConfirmDialog,
-  onImportPicked: () => {
-    suppressNextFocusRefresh.value = false
-  }
-})
 
 function chooseOutfitBackup() {
   if (isAnyFileOperationBusy.value) return
@@ -2479,7 +2218,6 @@ watch(
 )
 onMounted(() => {
   promptX6GameOnInitialOutfitScan = activeView.value === 'outfits'
-  if (!cameraMounted.value) refreshCameraFavoriteMetadata()
   activeOperation.value = 'loading'
   // 计数与收藏独立读取；目录恢复只更新相册。
   void updateHomeSchemeCount().catch((error) => {
@@ -2492,10 +2230,14 @@ onMounted(() => {
         tone: 'error'
       })
   })
-  const collectionReady = reloadOutfitCollection().catch((error) => {
+  const collectionReady = refreshOutfitCollection().catch((error) => {
     if (!appDisposed) showOutfitStorageError(error)
   })
-  const directoryReady = restoreSavedDirectory()
+  const directoryReady = restoreSavedDirectory(
+    activeView.value === 'all' ||
+      activeView.value === 'trash' ||
+      (activeView.value === 'landing' && !compactLayout.value)
+  )
   startupReady = Promise.allSettled([collectionReady, directoryReady])
   if (!updateLogDismissal.value) isUpdateLogVisible.value = true
   else showPendingDataReminder()
@@ -2516,8 +2258,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   appDisposed = true
-  albumThumbnailCache.dispose()
-  outfitLoadGeneration++
   invalidatePendingRefreshes()
   disposeStatusNotice()
   topBarResizeObserver?.disconnect()
@@ -2525,9 +2265,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('nuan-directory-restored', refreshAfterDirectoryRestore)
   window.removeEventListener('focus', scheduleFocusRefresh)
   document.removeEventListener('visibilitychange', scheduleFocusRefresh)
-  releasePhotoUrls(photos.value)
-  releasePhotoUrls(outfits.value)
-  releasePhotoUrls(recentlyDeleted.value)
 })
 /** 关闭顶部菜单后打开全部数据导入，保持两个操作的执行顺序。 */
 function importAllDataFromMenu() {
@@ -2681,7 +2418,7 @@ function importAllDataFromMenu() {
           :active-view="activeView"
           :home-label="mobileText('主页', 'Home')"
           :all-count="photos.length"
-          :outfits-count="outfits.length"
+          :outfits-count="outfitCount"
           :home-schemes-count="homeSchemesCount"
           :backup-status="directoryBackupStatus"
           :backup-label="mobileText('数据备份', 'Data backup')"
@@ -2859,7 +2596,7 @@ function importAllDataFromMenu() {
           :nickname="gameAlbumProfile?.nickname"
           :disabled="navigationBusy"
           :all-count="photos.length"
-          :outfits-count="outfits.length"
+          :outfits-count="outfitCount"
           :home-schemes-count="homeSchemesCount"
           :favorite-count="cameraFavoriteCodes.length"
           @navigate="changeAlbumView"
@@ -2978,26 +2715,7 @@ function importAllDataFromMenu() {
           @clear="changeMobileFilter(mobileFilterEntries[0]?.key ?? 'all')"
           @open="mobileFiltersOpen = true"
         />
-        <CameraFavorites
-          v-if="cameraMounted"
-          @open-filters="mobileFiltersOpen = true"
-          @close-filters="mobileFiltersOpen = false"
-          :filters-open="mobileFiltersOpen"
-          :disabled="activeOperation === 'all-data-backup'"
-          ref="cameraFavoritesRef"
-          sidebar-target="#album-sidebar-column"
-          :active="isCameraFavoritesView"
-          :thumbnail-size="thumbnailSizes.camera"
-          :language="language"
-          :messages="photoParamsMessages"
-          :search-query="searchQuery"
-          :confirm-action="confirmHomeSchemeAction"
-          @codes-change="updateCameraFavoriteCodes"
-          @modal-change="cameraFavoriteModal = $event"
-          @status="
-            (message, tone, files) => handleHomeSchemeStatus(message, tone, files, 'camera-export')
-          "
-        />
+        <div id="camera-workspace-target" style="display: contents"></div>
         <div
           v-if="
             !hasAlbum &&
@@ -3408,12 +3126,32 @@ function importAllDataFromMenu() {
           @toggle-date="toggleDate"
           @toggle-group="togglePhotoGroup"
           @open-preview="openPreview"
-          @edit-note="editPhotoNote"
+          @edit-note="albumNoteDialogRef?.open($event)"
           @parse-photo="openPhotoParams($event)"
           @share-photo="openPhotoParams($event, true)"
         />
       </section>
     </main>
+    <CameraWorkspace
+      content-target="#camera-workspace-target"
+      @open-filters="mobileFiltersOpen = true"
+      @close-filters="mobileFiltersOpen = false"
+      :filters-open="mobileFiltersOpen"
+      :disabled="activeOperation === 'all-data-backup'"
+      ref="cameraWorkspaceRef"
+      sidebar-target="#album-sidebar-column"
+      :active="isCameraFavoritesView"
+      :thumbnail-size="thumbnailSizes.camera"
+      :language="language"
+      :messages="photoParamsMessages"
+      :search-query="searchQuery"
+      :confirm-action="confirmHomeSchemeAction"
+      @codes-change="cameraFavoriteCodes = $event"
+      @modal-change="cameraFavoriteModal = $event"
+      @status="
+        (message, tone, files) => handleHomeSchemeStatus(message, tone, files, 'camera-export')
+      "
+    />
     <MobileNavigation
       :active-view="activeView"
       :disabled="allBackupDisabled"
@@ -3506,7 +3244,7 @@ function importAllDataFromMenu() {
         !isOutfitEditorVisible &&
         !isOutfitParseVisible &&
         !isPhotoParamsVisible &&
-        !isNoteDialogVisible &&
+        !albumNoteDialogRef?.visible &&
         !cameraFavoriteModal
       "
       :mode="activeView === 'trash' ? 'trash' : activeView === 'outfits' ? 'outfit' : 'album'"
@@ -3524,7 +3262,7 @@ function importAllDataFromMenu() {
       @permanently-delete-current="permanentlyDeleteCurrentTrashPreview"
       @copy-outfit="currentPreviewOutfit && copyOutfitCode(currentPreviewOutfit)"
       @edit-outfit="currentPreviewOutfit && openOutfitEditor(currentPreviewOutfit)"
-      @edit-photo-note="editPhotoNote(currentPreview)"
+      @edit-photo-note="albumNoteDialogRef?.open(currentPreview)"
       @parse-photo="currentPreview && openPhotoParams(currentPreview)"
     />
 
@@ -3652,19 +3390,15 @@ function importAllDataFromMenu() {
       @copy="copyOutfitCodeValue"
     />
 
-    <NoteDialog
-      :visible="isNoteDialogVisible"
-      :title="locale.grid.noteTitle"
-      :label="locale.grid.noteLabel"
-      :placeholder="locale.grid.notePlaceholder"
-      :initial-value="noteDialogPhoto?.note ?? ''"
-      :save-label="locale.grid.noteSave"
-      :cancel-label="locale.grid.noteCancel"
-      :close-label="locale.grid.noteClose"
-      :max-length="15"
-      :busy="isAnyFileOperationBusy"
-      @save="saveNoteDialog"
-      @cancel="closeNoteDialog"
+    <AlbumNoteDialog
+      ref="albumNoteDialogRef"
+      :directory="albumDirectoryHandle"
+      :blocked="notesBlocked"
+      :disabled="isAnyFileOperationBusy"
+      :locale="locale"
+      :create-error-status="createErrorStatus"
+      @status="publishStatus"
+      @notes-change="albumNotes = $event"
     />
 
     <OutfitGuideDialog

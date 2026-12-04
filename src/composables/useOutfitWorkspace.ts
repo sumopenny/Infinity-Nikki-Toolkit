@@ -1,19 +1,30 @@
+import { useItemSelection } from './useSelectionState'
 import { backupDeleteWarning } from '../utils/directory-backup/engine'
-import { reportPartialFailure } from '../utils/errorReporting/errorReporter'
+import { outfitBackupMessage } from '../utils/outfit/outfitBackupMessage'
+import { DuplicateOutfitCodeError } from '../utils/outfit/outfitTypes'
+import {
+  reportError as captureDiagnosticError,
+  reportPartialFailure
+} from '../utils/errorReporting/errorReporter'
 import { takeDownloadFiles } from '../utils/backup/downloadFallback'
 import {
   assertBackupKind,
   backupInputMessage,
   isBackupInputError
 } from '../utils/backup/backupDetector'
-import type { Ref, ComputedRef } from 'vue'
-import type { LocaleMessages, OutfitMessages } from '../i18n'
+import { ref, computed, onScopeDispose, getCurrentScope, type Ref, type ComputedRef } from 'vue'
+import type { AlbumView } from '../components/AlbumViewSwitcher.vue'
+import { readOutfitCollection, readOutfitCount } from '../utils/outfit/outfitStorage'
+import type { LocaleMessages } from '../i18n'
 import type { PhotoDisplayItem } from '../utils/photoGrouping'
 import type OutfitSidebar from '../components/OutfitSidebar.vue'
+import type { OutfitFilter } from '../components/OutfitSidebar.vue'
 import type OutfitEditor from '../components/OutfitEditor.vue'
 import type { ActiveOperation, StatusState, StatusTone } from './useOperationNotice'
 import type { useConfirmDialog } from './useConfirmDialog'
 import {
+  readOutfitLibrary,
+  type SharedOutfitSource,
   deleteOutfit,
   deleteOutfits,
   deleteOutfitTag,
@@ -32,57 +43,224 @@ import {
   normalizeOutfitTag,
   normalizeOutfitRecord
 } from '../utils/outfit/outfitTypes'
-import { releasePhotoUrl } from '../utils/file-system/photoUrl'
+import { releasePhotoUrl, releasePhotoUrls } from '../utils/file-system/photoUrl'
 import { copyTextToClipboard } from '../utils/clipboard'
 interface OutfitWorkspaceOptions {
+  activeView: Ref<AlbumView>
+  searchQuery: Ref<string>
+  ensureSharedOutfitSource: (prompt: boolean) => Promise<SharedOutfitSource | null>
   language?: Ref<'zh' | 'en'>
   activeOperation: Ref<ActiveOperation | null>
   isAnyFileOperationBusy: ComputedRef<boolean>
-  outfitLocale: ComputedRef<OutfitMessages>
   locale: ComputedRef<LocaleMessages>
-  editingOutfit: Ref<OutfitItem | null>
-  isOutfitEditorVisible: Ref<boolean>
-  outfits: Ref<OutfitItem[]>
-  outfitTags: Ref<string[]>
-  selectedOutfitIds: Ref<Set<string>>
   currentPreview: Ref<PhotoDisplayItem | null>
-  visibleOutfits: ComputedRef<OutfitItem[]>
-  outfitSidebarRef: Ref<InstanceType<typeof OutfitSidebar> | null>
-  outfitEditorRef: Ref<InstanceType<typeof OutfitEditor> | null>
   publishStatus: (status: StatusState) => void
-  reloadOutfitCollection: () => Promise<void>
-  applyOutfitTags: (tags: string[]) => void
-  applyOutfitLibraryResult: (result: OutfitLibraryResult) => void
-  showOutfitStatus: (message: string, tone?: StatusTone, loading?: boolean, source?: string) => void
-  showOutfitStorageError: (error: unknown, source?: string) => void
+  createErrorStatus: (error: unknown, fallback: StatusState) => StatusState
   openConfirmDialog: ReturnType<typeof useConfirmDialog>['openConfirmDialog']
   onImportPicked: () => void
 }
 /** 搭配操作控制器：集中编辑、标签、删除和备份命令，复用统一忙碌状态与业务存储校验。 */
 export function useOutfitWorkspace(options: OutfitWorkspaceOptions) {
   const {
+    activeView,
+    searchQuery,
+    ensureSharedOutfitSource,
     activeOperation,
     isAnyFileOperationBusy,
-    outfitLocale,
     locale,
-    editingOutfit,
-    isOutfitEditorVisible,
-    outfits,
-    outfitTags,
-    selectedOutfitIds,
     currentPreview,
-    visibleOutfits,
-    outfitSidebarRef,
-    outfitEditorRef,
     publishStatus,
-    reloadOutfitCollection,
-    applyOutfitTags,
-    applyOutfitLibraryResult,
-    showOutfitStatus,
-    showOutfitStorageError,
+    createErrorStatus,
     openConfirmDialog,
     onImportPicked
   } = options
+  const language = options.language ?? ref<'zh' | 'en'>('zh')
+  function showOutfitStatus(
+    message: string,
+    tone: StatusTone = 'success',
+    loading = false,
+    source?: string
+  ) {
+    publishStatus({ type: 'custom', message, tone, loading, ...(source ? { source } : {}) })
+  }
+
+  function showOutfitStorageError(error: unknown, source?: string) {
+    captureDiagnosticError(error, { module: 'outfits', action: activeOperation.value ?? 'storage' })
+    const message =
+      error instanceof DuplicateOutfitCodeError
+        ? outfitLocale.value.duplicateCode
+        : activeOperation.value === 'importing-outfits'
+          ? (outfitBackupMessage(error, language.value) ??
+            (language.value === 'zh'
+              ? '搭配码备份导入失败，请确认文件是完整的搭配码 ZIP 备份后重试。'
+              : 'The outfit backup could not be imported. Check the ZIP file and try again.'))
+          : error instanceof DOMException && error.name === 'QuotaExceededError'
+            ? outfitLocale.value.storageFull
+            : error instanceof Error && error.message === 'outfit_record_changed'
+              ? outfitLocale.value.recordChanged
+              : error instanceof Error && error.message.startsWith('outfit_')
+                ? outfitLocale.value.operationFailed
+                : null
+    if (message) showOutfitStatus(message, 'warning', false, source)
+    else {
+      const status = createErrorStatus(error, { type: 'readFailed' })
+      publishStatus(
+        source
+          ? {
+              type: 'custom',
+              message:
+                status.type === 'custom' ? status.message : locale.value.app.readFailedStatus,
+              tone: status.type === 'custom' ? status.tone : 'error',
+              source
+            }
+          : status
+      )
+    }
+  }
+
+  /** 显示搭配码更新结果。重复的共享搭配码保持静默，其它结果按状态提示。 */
+  let lastOutfitWarning = ''
+  function showOutfitRefreshResult(result: OutfitLibraryResult, announce = true) {
+    const added = result.importedSharedCount
+    let message =
+      added || result.failedCount ? outfitLocale.value.scanComplete(added, result.failedCount) : ''
+    if (result.sharedFailureStage && result.sharedFailureStage !== 'duplicate')
+      message += ' ' + outfitLocale.value.sharedImportResult[result.sharedFailureStage]
+    if (!message.trim())
+      message =
+        result.sharedFailureStage === 'duplicate'
+          ? outfitLocale.value.sharedImportResult.duplicate
+          : outfitLocale.value.upToDate
+    const signature = result.failedCount ? message.trim() : ''
+    if (!announce && !added && (!result.failedCount || signature === lastOutfitWarning)) return
+    lastOutfitWarning = signature
+    showOutfitStatus(message.trim(), result.failedCount ? 'warning' : 'success')
+  }
+
+  const outfitLocale = computed(() => locale.value.outfit)
+  const collection = ref<OutfitItem[] | null>(null)
+  const outfits = computed({
+    get: () => collection.value ?? [],
+    set: (items: OutfitItem[]) => {
+      collection.value = items
+    }
+  })
+  const summaryCount = ref<number | null>(null)
+  const outfitCount = computed(() => collection.value?.length ?? summaryCount.value)
+  async function refreshOutfitSummary() {
+    if (collection.value !== null) return reloadOutfitCollection()
+    const generation = ++outfitLoadGeneration
+    const count = await readOutfitCount()
+    if (!disposed && generation === outfitLoadGeneration) summaryCount.value = count
+  }
+  // 首次进入、导入或后台刷新共享这个入口；未打开搭配时只更新摘要。
+  async function refreshOutfitCollection() {
+    if (activeView.value === 'outfits' || collection.value !== null) return reloadOutfitCollection()
+    return refreshOutfitSummary()
+  }
+  const unreadableOutfitCount = ref(0)
+  const outfitTags = ref<string[]>([])
+  const activeOutfitFilter = ref<OutfitFilter>('all')
+  const editingOutfit = ref<OutfitItem | null>(null)
+  const isOutfitEditorVisible = ref(false)
+  const outfitSidebarRef = ref<InstanceType<typeof OutfitSidebar> | null>(null)
+  const outfitEditorRef = ref<InstanceType<typeof OutfitEditor> | null>(null)
+  const visibleOutfits = computed(() => {
+    const search = searchQuery.value.trim().toLocaleLowerCase()
+    return outfits.value.filter((outfit) => {
+      const filter = activeOutfitFilter.value
+      if (filter === 'pending' && outfit.code.trim()) return false
+      if (filter === 'uncategorized' && outfit.tags.length) return false
+      if (filter.startsWith('tag:') && outfit.tags[0] !== filter.slice(4)) return false
+      return (
+        !search ||
+        `${outfit.name} ${outfit.note} ${outfit.code}`.toLocaleLowerCase().includes(search)
+      )
+    })
+  })
+  const {
+    selectedIds: selectedOutfitIds,
+    count: selectedOutfitCount,
+    allSelected: allOutfitsSelected,
+    toggle: toggleOutfit,
+    toggleAll: toggleAllOutfits,
+    clear: clearOutfitSelection
+  } = useItemSelection(visibleOutfits)
+  const outfitFilterEntries = computed(() => [
+    { key: 'all', label: outfitLocale.value.all },
+    { key: 'pending', label: outfitLocale.value.pending },
+    { key: 'uncategorized', label: outfitLocale.value.uncategorized },
+    ...outfitTags.value.map((tag) => ({ key: `tag:${tag}`, label: tag }))
+  ])
+  function resetOutfitView() {
+    clearOutfitSelection()
+    activeOutfitFilter.value = 'all'
+  }
+  function changeOutfitFilter(filter: OutfitFilter) {
+    selectedOutfitIds.value = new Set()
+    activeOutfitFilter.value = filter
+  }
+  function openOutfitEditor(outfit: OutfitItem | null = null) {
+    editingOutfit.value = outfit
+    isOutfitEditorVisible.value = true
+  }
+  function applyOutfitTags(tags: string[]) {
+    outfitTags.value = tags
+    if (
+      activeOutfitFilter.value.startsWith('tag:') &&
+      !tags.includes(activeOutfitFilter.value.slice(4))
+    )
+      activeOutfitFilter.value = 'all'
+  }
+
+  /** 重新扫描搭配方案并应用结果；提示由上层流程统一决定。 */
+  function applyOutfitLibraryResult(result: OutfitLibraryResult) {
+    // 导入等直接应用结果也使旧读取失效，不能让迟到的快照覆盖已提交的新数据。
+    outfitLoadGeneration++
+    const previousPreviewId = activeView.value === 'outfits' ? currentPreview.value?.id : null
+    releasePhotoUrls(outfits.value)
+    unreadableOutfitCount.value = result.unreadableCount ?? 0
+    outfits.value = result.outfits
+    applyOutfitTags(result.tags)
+    const validOutfitIds = new Set(result.outfits.map((outfit) => outfit.id))
+    selectedOutfitIds.value = new Set(
+      [...selectedOutfitIds.value].filter((id) => validOutfitIds.has(id))
+    )
+    if (previousPreviewId)
+      currentPreview.value =
+        result.outfits.find((outfit) => outfit.id === previousPreviewId) ?? null
+  }
+
+  /** 扫描搭配方案并在当前任务仍有效时应用结果。 */
+  let outfitLoadGeneration = 0
+  let disposed = false
+  async function reloadOutfitCollection() {
+    const generation = ++outfitLoadGeneration
+    const library = await readOutfitCollection()
+    if (disposed || generation !== outfitLoadGeneration) {
+      releasePhotoUrls(library.outfits)
+      return
+    }
+    applyOutfitLibraryResult({ ...library, importedSharedCount: 0, failedCount: 0 })
+  }
+  async function refreshOutfitLibrary(
+    promptSharedAccess = false,
+    source?: SharedOutfitSource
+  ): Promise<OutfitLibraryResult> {
+    const generation = ++outfitLoadGeneration
+    const result = await readOutfitLibrary(
+      source ?? (await ensureSharedOutfitSource(promptSharedAccess))
+    )
+    if (!disposed && generation === outfitLoadGeneration) applyOutfitLibraryResult(result)
+    else releasePhotoUrls(result.outfits)
+    return result
+  }
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      disposed = true
+      outfitLoadGeneration++
+      releasePhotoUrls(outfits.value)
+    })
   /** 保存全局搭配并重新读取收藏库，成功后关闭编辑窗口。 */
   async function handleSaveOutfit(input: Omit<SaveOutfitInput, 'outfit'>) {
     if (isAnyFileOperationBusy.value) return
@@ -354,6 +532,34 @@ export function useOutfitWorkspace(options: OutfitWorkspaceOptions) {
   }
 
   return {
+    showOutfitStatus,
+    showOutfitStorageError,
+    showOutfitRefreshResult,
+    selectedOutfitCount,
+    allOutfitsSelected,
+    toggleOutfit,
+    toggleAllOutfits,
+    clearOutfitSelection,
+    outfitFilterEntries,
+    resetOutfitView,
+    outfitCount,
+    refreshOutfitSummary,
+    refreshOutfitCollection,
+    outfits,
+    outfitTags,
+    unreadableOutfitCount,
+    activeOutfitFilter,
+    editingOutfit,
+    isOutfitEditorVisible,
+    selectedOutfitIds,
+    visibleOutfits,
+    outfitSidebarRef,
+    outfitEditorRef,
+    changeOutfitFilter,
+    openOutfitEditor,
+    applyOutfitLibraryResult,
+    reloadOutfitCollection,
+    refreshOutfitLibrary,
     handleSaveOutfit,
     addOutfitTag,
     reorderOutfitTags,

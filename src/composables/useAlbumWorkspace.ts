@@ -1,6 +1,14 @@
-// 相册视图模型：集中计算筛选结果、日期分组、预览数据和界面展示文案。
+// 相册工作区：持有照片、回收站与选择状态，统一管理缩略图及照片 URL 生命周期。
 import type { AlbumView } from '../components/AlbumViewSwitcher.vue'
-import { computed, type ComputedRef, type Ref } from 'vue'
+import {
+  computed,
+  ref,
+  watch,
+  getCurrentScope,
+  onScopeDispose,
+  type ComputedRef,
+  type Ref
+} from 'vue'
 import { getThumbnailModeOptions, type LocaleMessages } from '../i18n'
 import {
   groupDatesByYear,
@@ -13,20 +21,19 @@ import {
   type PhotoItem,
   type RecentlyDeletedPhoto
 } from '../utils/photoGrouping'
+import { useSelectionState } from './useSelectionState'
+import { createPhotoThumbnailCache } from '../utils/photoThumbnail'
+import { releasePhotoUrls } from '../utils/file-system/photoUrl'
 import { formatFileSize } from '../utils/file-system/photoUrl'
 import type { OutfitItem } from '../utils/outfit/outfitTypes'
-import type { OutfitFilter } from '../components/OutfitSidebar.vue'
 import type { ThumbnailMode } from '../types/thumbnail'
 import { resourceName } from '../utils/photo-params/resourceManifest'
 
-export function useAlbumViewModel(options: {
-  photos: Ref<PhotoItem[]>
+export function useAlbumWorkspace(options: {
   outfits: Ref<OutfitItem[]>
-  recentlyDeleted: Ref<RecentlyDeletedPhoto[]>
-  favoriteIds: Ref<Set<string>>
   photoFavoritesOnly: Ref<boolean>
   activeView: Ref<AlbumView>
-  activeOutfitFilter: Ref<OutfitFilter>
+  visibleOutfits: Ref<OutfitItem[]>
   searchQuery: Ref<string>
   currentPreview: Ref<PhotoDisplayItem | null>
   thumbnailMode: Ref<ThumbnailMode>
@@ -41,13 +48,10 @@ export function useAlbumViewModel(options: {
   actionSort: Ref<ActionSort>
 }) {
   const {
-    photos,
     outfits,
-    recentlyDeleted,
-    favoriteIds,
     photoFavoritesOnly,
     activeView,
-    activeOutfitFilter,
+    visibleOutfits,
     searchQuery,
     currentPreview,
     thumbnailMode,
@@ -59,6 +63,37 @@ export function useAlbumViewModel(options: {
     actionInfo,
     actionSort
   } = options
+  const photos = ref<PhotoItem[]>([])
+  const recentlyDeleted = ref<RecentlyDeletedPhoto[]>([])
+  const selectedIds = ref(new Set<string>())
+  const trashSelectedIds = ref(new Set<string>())
+  const favoriteIds = computed(
+    () => new Set(photos.value.filter((photo) => photo.favorite).map((photo) => photo.id))
+  )
+  const albumThumbnailCache = createPhotoThumbnailCache()
+  // 相册与回收站共同使用一个预算，跨视图保留仍有效的缩略图。
+  watch(
+    [photos, recentlyDeleted],
+    ([items, deleted]) => {
+      albumThumbnailCache.retainPhotos(new Set([...items, ...deleted]))
+    },
+    { flush: 'post' }
+  )
+  function replacePhotos(items: PhotoItem[], deleted: RecentlyDeletedPhoto[] = []) {
+    releasePhotoUrls(photos.value)
+    releasePhotoUrls(recentlyDeleted.value)
+    selectedIds.value = new Set()
+    trashSelectedIds.value = new Set()
+    currentPreview.value = null
+    photos.value = items
+    recentlyDeleted.value = deleted
+  }
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      albumThumbnailCache.dispose()
+      releasePhotoUrls(photos.value)
+      releasePhotoUrls(recentlyDeleted.value)
+    })
   const outfitLocale = computed(() => locale.value.outfit)
   const normalizedSearch = computed(() => searchQuery.value.trim().toLocaleLowerCase())
 
@@ -73,18 +108,6 @@ export function useAlbumViewModel(options: {
     const source =
       activeView.value === 'all' && photoFavoritesOnly.value ? favoritePhotos.value : photos.value
     return source.filter((photo) => matchesSearch(`${photo.name} ${photo.note}`))
-  })
-  const visibleOutfits = computed(() => {
-    let result = outfits.value
-    if (activeOutfitFilter.value === 'pending')
-      result = result.filter((outfit) => !outfit.code.trim())
-    else if (activeOutfitFilter.value === 'uncategorized')
-      result = result.filter((outfit) => !outfit.tags.length)
-    if (activeOutfitFilter.value.startsWith('tag:')) {
-      const tag = activeOutfitFilter.value.slice(4)
-      result = result.filter((outfit) => outfit.tags[0] === tag)
-    }
-    return result.filter((outfit) => matchesSearch(`${outfit.name} ${outfit.note} ${outfit.code}`))
   })
   const previewPhotos = computed<(PhotoItem | OutfitItem)[]>(() => {
     if (activeView.value === 'trash') return recentlyDeleted.value
@@ -140,7 +163,23 @@ export function useAlbumViewModel(options: {
       ? locale.value.viewNav.photoFavorites
       : locale.value.viewNav.allPhotos
   })
+  const selection = useSelectionState({
+    recentlyDeleted,
+    visiblePhotos,
+    dateGroups,
+    favoriteIds,
+    selectedIds,
+    trashSelectedIds
+  })
   return {
+    ...selection,
+    photos,
+    recentlyDeleted,
+    favoriteIds,
+    selectedIds,
+    trashSelectedIds,
+    albumThumbnailCache,
+    replacePhotos,
     outfitLocale,
     visiblePhotos,
     visibleOutfits,

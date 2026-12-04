@@ -15,6 +15,7 @@ import {
   deleteOutfitTag,
   deleteOutfits,
   readOutfitCollection,
+  readOutfitCount,
   readOutfitSnapshot,
   outfitTransaction
 } from '../../src/utils/outfit/outfitStorage'
@@ -37,6 +38,7 @@ it('lists healthy outfits without changing unreadable records or silently export
     await store.put({ ...read, tags: ['旧标签'] })
     return store.put({ id: 'broken', version: 0 })
   })
+  expect(await readOutfitCount()).toBe(1)
   const result = await readOutfitCollection()
   expect(result.outfits.map((item) => item.id)).toEqual([healthy.id])
   expect(result.unreadableCount).toBe(3)
@@ -235,9 +237,9 @@ it('initializes default tags and announces only transactions that write', async 
   const dispatchEvent = vi.fn()
   vi.stubGlobal('window', { dispatchEvent })
   const initial = await readOutfitCollection()
-  expect(
-    await runStoreRequest(OUTFIT_TAGS_STORE, 'readonly', (s) => s.get('default'))
-  ).toEqual(initial.tags)
+  expect(await runStoreRequest(OUTFIT_TAGS_STORE, 'readonly', (s) => s.get('default'))).toEqual(
+    initial.tags
+  )
   expect(dispatchEvent).toHaveBeenCalledTimes(1)
   dispatchEvent.mockClear()
   await readOutfitCollection()
