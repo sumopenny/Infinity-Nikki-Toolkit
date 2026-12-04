@@ -833,7 +833,7 @@ describe('App lifecycle coordination', () => {
         wrapper.getComponent({ name: 'AllDataBackup' }).vm.$emit('busy', false)
         await flushPromises()
       }
-      const expected = saved === 'trash' ? 'outfits' : saved
+      const expected = saved === 'all' || saved === 'trash' ? 'landing' : saved
       expect(top.props('activeView')).toBe(expected)
       query.matches = false
       listeners.forEach((fn) => fn())

@@ -153,14 +153,28 @@ import Lightbox from './components/Lightbox.vue'
 import OperationNotice from './components/OperationNotice.vue'
 import PageScrollbar from './components/PageScrollbar.vue'
 import NoteDialog from './components/NoteDialog.vue'
-import OutfitEditor from './components/OutfitEditor.vue'
+const OutfitEditor = lazyFeature(
+  () => import('./components/OutfitEditor.vue'),
+  () => language.value,
+  {
+    active: () => isOutfitEditorVisible.value,
+    cancel: closeOutfitEditor
+  }
+)
 import OutfitGrid from './components/OutfitGrid.vue'
 const OutfitSummaryDialog = lazyFeature(
   () => import('./components/OutfitSummaryDialog.vue'),
   () => language.value
 )
 import OutfitGuideDialog from './components/OutfitGuideDialog.vue'
-import OutfitParseDialog from './components/OutfitParseDialog.vue'
+const OutfitParseDialog = lazyFeature(
+  () => import('./components/OutfitParseDialog.vue'),
+  () => language.value,
+  {
+    active: () => isOutfitParseVisible.value,
+    cancel: closeOutfitParse
+  }
+)
 import ParseToolsDialog from './components/ParseToolsDialog.vue'
 const isAvatarSimulatorVisible = ref(false)
 const profileAvatarEditor = shallowRef<{
@@ -193,11 +207,26 @@ const AvatarSimulatorDialog = lazyFeature(
 )
 import FortuneTimeDialog from './components/FortuneTimeDialog.vue'
 import OutfitSidebar, { type OutfitFilter } from './components/OutfitSidebar.vue'
-import HomeSchemeWorkspace from './components/HomeSchemeWorkspace.vue'
-import ResonanceRecords from './components/ResonanceRecords.vue'
-import PersonalWardrobe from './components/PersonalWardrobe.vue'
-import MakeupCatalog from './components/MakeupCatalog.vue'
-import ResonanceSidebar from './components/ResonanceSidebar.vue'
+const HomeSchemeWorkspace = lazyFeature(
+  () => import('./components/HomeSchemeWorkspace.vue'),
+  () => language.value
+)
+const ResonanceRecords = lazyFeature(
+  () => import('./components/ResonanceRecords.vue'),
+  () => language.value
+)
+const PersonalWardrobe = lazyFeature(
+  () => import('./components/PersonalWardrobe.vue'),
+  () => language.value
+)
+const MakeupCatalog = lazyFeature(
+  () => import('./components/MakeupCatalog.vue'),
+  () => language.value
+)
+const ResonanceSidebar = lazyFeature(
+  () => import('./components/ResonanceSidebar.vue'),
+  () => language.value
+)
 import PhotoGrid from './components/PhotoGrid.vue'
 import RecentlyDeletedGrid from './components/RecentlyDeletedGrid.vue'
 import SelectionBar from './components/SelectionBar.vue'
@@ -208,12 +237,39 @@ import MobileNavigation from './components/MobileNavigation.vue'
 import { useCompactLayout, useVisualViewport } from './composables/useCompactLayout'
 import TopBar from './components/TopBar.vue'
 import PhotoTransferProgressDialog from './components/PhotoTransferProgressDialog.vue'
-import CardShareDialog from './components/ShareImageDialog.vue'
+const CardShareDialog = lazyFeature(
+  () => import('./components/ShareImageDialog.vue'),
+  () => language.value,
+  {
+    active: () => !!sharingOutfit.value || (autoSharePhoto.value && isPhotoParamsVisible.value),
+    cancel: () => {
+      sharingOutfit.value ? (sharingOutfit.value = null) : closePhotoParams()
+    }
+  }
+)
 const sharingOutfit = ref<OutfitItem | null>(null)
 const autoSharePhoto = ref(false)
 const loadCardSharePhoto = () => readPhotoBlob(sharingOutfit.value!)
-import PhotoParamsDialog from './components/PhotoParamsDialog.vue'
-import CameraFavorites from './components/CameraFavorites.vue'
+const PhotoParamsDialog = lazyFeature(
+  () => import('./components/PhotoParamsDialog.vue'),
+  () => language.value,
+  {
+    active: () => isPhotoParamsVisible.value && !cameraFavoriteModal.value && !autoSharePhoto.value,
+    cancel: closePhotoParams
+  }
+)
+const CameraFavorites = lazyFeature(
+  () => import('./components/CameraFavorites.vue'),
+  () => language.value,
+  {
+    active: () => !!pendingCameraFavorite.value,
+    cancel: () => {
+      pendingCameraFavorite.value = null
+      cameraMounted.value = isCameraFavoritesView.value
+    },
+    page: true
+  }
+)
 import AllDataBackup from './components/AllDataBackup.vue'
 import { loadResonanceRecords } from './utils/resonance/resonanceStorage'
 import { normalizeCameraCode, readCameraFavorites } from './utils/photo-params/favorites'
@@ -626,7 +682,7 @@ const cameraFavoriteCodes = ref<string[]>([])
 const cameraFavoriteModal = ref(false)
 const cameraMounted = ref(false)
 let cameraCodesGeneration = 0
-let pendingCameraFavorite: (() => void) | null = null
+const pendingCameraFavorite = shallowRef<(() => void) | null>(null)
 function updateCameraFavoriteCodes(codes: string[]) {
   cameraCodesGeneration++
   cameraFavoriteCodes.value = codes
@@ -645,21 +701,23 @@ function refreshCameraFavoriteMetadata() {
 }
 function saveCameraFavoriteFromParams() {
   const result = photoParamsResult.value
-  if (!result || pendingCameraFavorite) return
+  if (!result || pendingCameraFavorite.value) return
   const photo = photoParamsPhoto.value
   const open = () => {
+    // 异步下载期间来源窗口可能已关闭或切换到另一份解析结果。
+    if (!isPhotoParamsVisible.value || photoParamsResult.value !== result) return
     void cameraFavoritesRef.value?.openFromResult(result, photo)
   }
   if (cameraFavoritesRef.value) open()
   else {
-    pendingCameraFavorite = open
+    pendingCameraFavorite.value = open
     cameraMounted.value = true
   }
 }
 watch(cameraFavoritesRef, (view) => {
-  if (!view || !pendingCameraFavorite) return
-  const open = pendingCameraFavorite
-  pendingCameraFavorite = null
+  if (!view || !pendingCameraFavorite.value) return
+  const open = pendingCameraFavorite.value
+  pendingCameraFavorite.value = null
   open()
 })
 const isCameraFavoritesView = computed(() => activeView.value === 'favorites')
@@ -896,7 +954,21 @@ function changeMobileFilter(key: string) {
     resonanceRarityFilter.value = key === 'all' ? 'all' : (Number(key) as ResonanceRarityFilter)
   else sidebarMode.value = key as 'date' | 'action'
 }
-watch(activeView, (view) => setDiagnosticModule(view), { immediate: true })
+watch(
+  activeView,
+  (view) => {
+    setDiagnosticModule(view)
+    // 进入搭配页一起准备常用编辑与解析工具；首页及其他页面不预取。
+    // 预取失败不阻断导航，实际打开时由 lazyFeature 提供重试和取消。
+    if (view === 'outfits') {
+      void Promise.all([
+        import('./components/OutfitEditor.vue'),
+        import('./components/OutfitParseDialog.vue')
+      ]).catch(() => {})
+    }
+  },
+  { immediate: true }
+)
 watch(activeView, () => {
   mobileFiltersOpen.value = false
   topBarRef.value?.closeMenus()

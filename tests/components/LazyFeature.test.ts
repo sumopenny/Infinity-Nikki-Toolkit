@@ -170,3 +170,41 @@ it('does not classify an ordinary feature error as a resource failure', async ()
     wrapper.unmount()
   }
 })
+
+it('uses a cancellable dialog for a cross-page action and retains page retry after cancellation', async () => {
+  vi.useFakeTimers()
+  const pendingAction = ref(false)
+  const ready = defineComponent({ template: '<p class="camera-ready">Ready</p>' })
+  const loader = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(ready)
+  const Feature = lazyFeature(loader, () => 'zh', {
+    active: () => pendingAction.value,
+    cancel: () => {
+      pendingAction.value = false
+    },
+    page: true
+  })
+  const wrapper = mount(defineComponent(() => () => h(Feature)))
+  try {
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(160)
+    expect(wrapper.get('[role="status"]').text()).toContain('页面加载失败')
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    pendingAction.value = true
+    await flushPromises()
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('窗口加载失败')
+    const cancel = [...dialog.querySelectorAll('button')].find(
+      (button) => button.textContent === '取消'
+    )!
+    cancel.click()
+    await flushPromises()
+    expect(pendingAction.value).toBe(false)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.camera-ready').exists()).toBe(true)
+    expect(loader).toHaveBeenCalledTimes(2)
+  } finally {
+    wrapper.unmount()
+  }
+})

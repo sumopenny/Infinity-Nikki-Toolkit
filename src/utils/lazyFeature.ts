@@ -7,7 +7,8 @@ import LazyDialogFallback from '../components/LazyDialogFallback.vue'
 export function lazyFeature<T extends Component>(
   loader: () => Promise<T | { default: T }>,
   language: () => Language,
-  dialog?: { active: () => boolean; cancel: () => void }
+  // 同时提供页面和跨功能弹窗的入口，在未打开弹窗时显示页内加载状态。
+  dialog?: { active: () => boolean; cancel: () => void; page?: boolean }
 ) {
   const retry = shallowRef<(() => void) | null>(null)
   const resourceFailed = shallowRef(false)
@@ -22,7 +23,7 @@ export function lazyFeature<T extends Component>(
     // 加载占位不接收业务组件的属性和事件，避免误透传到模态层。
     inheritAttrs: false,
     setup: () => () => {
-      if (dialog)
+      if (dialog && (!dialog.page || dialog.active()))
         return h(LazyDialogFallback, {
           active: dialog.active(),
           failed: !!retry.value,

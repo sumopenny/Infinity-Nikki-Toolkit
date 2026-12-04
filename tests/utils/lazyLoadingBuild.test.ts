@@ -2,7 +2,7 @@ import { build } from 'vite'
 import type { OutputChunk } from 'rollup'
 import { expect, it } from 'vitest'
 
-it('includes static components in the initial production dependency graph and keeps optional features separate', async () => {
+it('keeps business pages and catalog image maps outside the initial production graph', async () => {
   const result = await build({ logLevel: 'silent', build: { write: false } })
   if (Array.isArray(result) || !('output' in result))
     throw new Error('Expected a single app bundle')
@@ -38,18 +38,9 @@ it('includes static components in the initial production dependency graph and ke
     'ArchiveCloudDialog',
     'UpdateLogDialog',
     'HelpAboutDialog',
-    'OutfitEditor',
     'OutfitGuideDialog',
-    'OutfitParseDialog',
     'ParseToolsDialog',
     'FortuneTimeDialog',
-    'HomeSchemeWorkspace',
-    'ResonanceRecords',
-    'PersonalWardrobe',
-    'ResonanceSidebar',
-    'PhotoParamsDialog',
-    'ShareImageDialog',
-    'CameraFavorites',
     'CameraImportConflictDialog',
     'WardrobeRestoreRegionDialog'
   ]) {
@@ -58,7 +49,21 @@ it('includes static components in the initial production dependency graph and ke
       component
     ).toBe(true)
   }
-  for (const component of ['OutfitSummaryDialog', 'OutfitSummaryTrendChart']) {
+  for (const component of [
+    'OutfitEditor',
+    'OutfitParseDialog',
+    'HomeSchemeWorkspace',
+    'ResonanceRecords',
+    'PersonalWardrobe',
+    'ResonanceSidebar',
+    'PhotoParamsDialog',
+    'ShareImageDialog',
+    'CameraFavorites',
+    'MakeupCatalog',
+    'DesktopHome',
+    'OutfitSummaryDialog',
+    'OutfitSummaryTrendChart'
+  ]) {
     expect(
       modules.some((id) => id.includes(`/components/${component}.vue`)),
       component
@@ -69,12 +74,37 @@ it('includes static components in the initial production dependency graph and ke
   const initialCatalogFiles = modules
     .filter((id) => id.includes(catalogPrefix) && !id.endsWith('?url'))
     .map((id) => id.split(catalogPrefix)[1])
-  expect(initialCatalogFiles.sort()).toEqual([
-    'banners.json',
-    'filterMetadata.json',
-    'locales/en/banner.json',
-    'locales/zh/banner.json'
-  ])
+  expect(initialCatalogFiles).toEqual([])
+  expect(modules.some((id) => /\/data\/wardrobe\/.*Map\.json$/.test(id))).toBe(false)
+
+  // 检查每个页面完整的静态依赖闭包，不能仅把别的页面藏进共享 chunk。
+  const pages = [
+    'DesktopHome',
+    'HomeSchemeWorkspace',
+    'CameraFavorites',
+    'PersonalWardrobe',
+    'ResonanceRecords',
+    'MakeupCatalog'
+  ]
+  for (const page of pages) {
+    const chunk = [...chunks.values()].find((chunk) =>
+      Object.keys(chunk.modules).some((id) =>
+        id.replaceAll('\\', '/').includes(`/components/${page}.vue`)
+      )
+    )!
+    expect(chunk, page).toBeDefined()
+    initial.clear()
+    visit(chunk)
+    const dependencies = [...initial]
+      .flatMap((chunk) => Object.keys(chunk.modules))
+      .map((id) => id.replaceAll('\\', '/'))
+    for (const other of pages.filter((name) => name !== page)) {
+      expect(
+        dependencies.some((id) => id.includes(`/components/${other}.vue`)),
+        `${page} must not preload ${other}`
+      ).toBe(false)
+    }
+  }
   expect(modules.some((id) => id.endsWith('/lookbookWasmClient.ts'))).toBe(true)
   expect(modules.some((id) => id.endsWith('/homeSchemeMigration.ts'))).toBe(false)
 }, 60000)
