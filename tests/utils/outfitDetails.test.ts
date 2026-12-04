@@ -32,6 +32,37 @@ afterEach(() => {
 })
 
 describe('loadOutfitDetail', () => {
+  it.each([
+    [1020100001, '直接可染'],
+    [1022100001, '焕新可染'],
+    [1023100001, '一进可染'],
+    [1024100001, '二进可染'],
+    [1025100001, '满进可染'],
+    [2023100001, '一进可染']
+  ])('includes clothing evolution for undyed item %s in both views', async (id, expected) => {
+    const conditions = await loadParseDyeConditions(
+      [{ id, clothType: 10, dyes: [], hasSpecialEffect: false }],
+      'zh'
+    )
+    const detail = await loadOutfitDetail(id, null, 'zh', '测试', [], 10)
+    expect(conditions.get(id)).toBe(expected)
+    expect(detail.dyeCondition).toBe(expected)
+  })
+
+  it.each([
+    [1024100001, sampleDyes, '二进可染'],
+    [1023100001, [{ ...sampleDyes[0], paletteId: -1 }], '满进可染'],
+    [1024100001, [{ ...sampleDyes[0], paletteId: 999999 }], '未知']
+  ])('combines palette and clothing requirements for %s', async (id, dyes, expected) => {
+    const conditions = await loadParseDyeConditions(
+      [{ id, clothType: 10, dyes, hasSpecialEffect: false }],
+      'zh'
+    )
+    const detail = await loadOutfitDetail(id, null, 'zh', '测试', dyes, 10)
+    expect(conditions.get(id)).toBe(expected)
+    expect(detail.dyeCondition).toBe(expected)
+  })
+
   it('uses the same dye unlock rules for list badges and excludes makeup', async () => {
     const conditions = await loadParseDyeConditions(
       [

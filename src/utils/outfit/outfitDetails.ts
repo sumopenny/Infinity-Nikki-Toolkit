@@ -304,13 +304,16 @@ const getPaletteName = (paletteId: number, language: Language): string => {
 }
 
 const getDyeCondition = (
+  itemId: number,
   dyes: LookbookDyeSwatch[],
   dyeGroups: unknown[],
   language: Language,
   hasSpecialEffect = false
 ): string => {
   if (hasSpecialEffect) return DYE_UNLOCK_LABELS[language][5]
-  if (!dyes.length) return DYE_UNLOCK_LABELS[language][0]
+  // 衣服形态与染色条件的枚举不同：染色条件多一项‘集齐整套’。
+  const clothingCondition = [0, 2, 3, 4, 5][getVariantIndex(itemId)] ?? 0
+  if (!dyes.length) return DYE_UNLOCK_LABELS[language][clothingCondition]
   const conditions = new Set<number>()
   for (const dye of dyes) {
     if (dye.paletteId < 0) {
@@ -323,7 +326,8 @@ const getDyeCondition = (
     if (condition >= 0) conditions.add(condition)
   }
   const highestCondition = Math.max(...conditions, -1)
-  return DYE_UNLOCK_LABELS[language][highestCondition] || (language === 'en' ? 'Unknown' : '未知')
+  if (highestCondition < 0) return language === 'en' ? 'Unknown' : '未知'
+  return DYE_UNLOCK_LABELS[language][Math.max(highestCondition, clothingCondition)]
 }
 
 /** 列表只读取染色条件，共用详情规则，不预加载每件部件的完整详情。 */
@@ -342,7 +346,10 @@ export async function loadParseDyeConditions(
       if (isMakeupClothType(item.clothType) || isMakeupCatalogItem(catalog, item.id)) return []
       const row = findDyeRow(catalog, getDyeCatalogItemId(catalog, item.id))
       return [
-        [item.id, getDyeCondition(item.dyes, row?.slice(1) ?? [], language, item.hasSpecialEffect)]
+        [
+          item.id,
+          getDyeCondition(item.id, item.dyes, row?.slice(1) ?? [], language, item.hasSpecialEffect)
+        ]
       ]
     })
   )
@@ -421,7 +428,7 @@ const createDetail = async (
       ? language === 'en'
         ? 'None'
         : '无'
-      : getDyeCondition(dyes, dyeGroups, language, hasSpecialEffect),
+      : getDyeCondition(itemId, dyes, dyeGroups, language, hasSpecialEffect),
     dyes: paletteRows.sort((left, right) => {
       const areaOrder = Number(left.area.replace(/\D/g, '')) - Number(right.area.replace(/\D/g, ''))
       return areaOrder
