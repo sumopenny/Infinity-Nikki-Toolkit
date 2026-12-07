@@ -14,6 +14,7 @@ import {
   ArrowDown,
   Box,
   CircleUserRound,
+  Ticket,
   CircleCheck,
   ArrowUpRight,
   BookHeart,
@@ -106,6 +107,7 @@ const emit = defineEmits<{
   chooseCompatible: []
   clearDirectory: []
   openCleanup: []
+  openRedeemCodes: []
   openAvatarSimulator: []
   editAvatarFrame: [uid?: string]
   openFortuneTime: []
@@ -1005,6 +1007,12 @@ function openDonate() {
                 :title="albumReadOnly ? readOnlyHint : undefined"
                 @click="runMenuAction(() => emit('openCleanup'))"
                 ><Eraser :size="16" /><span>{{ messages.specialCleanup }}</span></button
+              >
+              <button
+                type="button"
+                role="menuitem"
+                @click="runMenuAction(() => emit('openRedeemCodes'))"
+                ><Ticket :size="17" aria-hidden="true" /><span>兑换码</span></button
               >
               <button
                 type="button"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { BookOpen, ChevronRight, CircleUserRound, Clock, ScanSearch, Wrench } from 'lucide-vue-next'
+import { BookOpen, ChevronRight, CircleUserRound, Clock, Ticket, Wrench } from 'lucide-vue-next'
 import { topBarZh, topBarEn } from '../i18n/messages/topBar'
 import type { AlbumView } from './AlbumViewSwitcher.vue'
 import type { GameAlbumProfile } from '../composables/useGameAlbumProfiles'
@@ -17,7 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   navigate: [view: AlbumView]
   editAvatarFrame: [uid: string]
-  openParseTools: []
+  openRedeemCodes: []
   openAvatarSimulator: []
   openFortuneTime: []
   openHelp: []
@@ -111,9 +111,9 @@ const collections = computed(() => [
         </h2>
       </div>
       <div class="mobile-home-tool-grid">
-        <button type="button" :disabled="disabled" @click="emit('openParseTools')"
-          ><ScanSearch :size="24" aria-hidden="true" /><span>{{
-            toolLabels.parseTools
+        <button type="button" :disabled="disabled" @click="emit('openRedeemCodes')"
+          ><Ticket :size="24" aria-hidden="true" /><span>{{
+            t('兑换码', 'Redeem codes')
           }}</span></button
         >
         <button type="button" :disabled="disabled" @click="emit('openAvatarSimulator')"

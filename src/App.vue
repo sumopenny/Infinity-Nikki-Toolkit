@@ -174,6 +174,12 @@ const OutfitParseDialog = lazyFeature(
   }
 )
 import ParseToolsDialog from './components/ParseToolsDialog.vue'
+const isRedeemCodesVisible = ref(false)
+const RedeemCodesDialog = lazyFeature(
+  () => import('./components/RedeemCodesDialog.vue'),
+  () => language.value,
+  { active: () => isRedeemCodesVisible.value, cancel: () => (isRedeemCodesVisible.value = false) }
+)
 const isAvatarSimulatorVisible = ref(false)
 const profileAvatarEditor = shallowRef<{
   url: string | null
@@ -2342,6 +2348,7 @@ function importAllDataFromMenu() {
       :read-only-hint="compatibleMessages.writeDisabled"
       @clear-directory="clearDirectory"
       @open-cleanup="openCleanupDialog"
+      @open-redeem-codes="isRedeemCodesVisible = true"
       @open-avatar-simulator="openAvatarSimulator"
       @edit-avatar-frame="openProfileAvatarEditor"
       @open-fortune-time="isFortuneTimeVisible = true"
@@ -2582,7 +2589,7 @@ function importAllDataFromMenu() {
           @navigate="changeAlbumView"
           @open-help="openHelpAbout"
           @edit-avatar-frame="openProfileAvatarEditor"
-          @open-parse-tools="openParseTools"
+          @open-redeem-codes="isRedeemCodesVisible = true"
           @open-avatar-simulator="openAvatarSimulator"
           @open-fortune-time="isFortuneTimeVisible = true"
         />
@@ -3344,6 +3351,11 @@ function importAllDataFromMenu() {
       @upload="photoParams.openForFile"
     />
 
+    <RedeemCodesDialog
+      v-if="isRedeemCodesVisible"
+      @close="isRedeemCodesVisible = false"
+      @copied="showStatus({ message: '复制成功', tone: 'success' })"
+    />
     <AvatarSimulatorDialog
       v-if="isAvatarSimulatorVisible"
       :photos="photos"

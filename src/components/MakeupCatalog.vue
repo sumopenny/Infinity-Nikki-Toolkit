@@ -425,10 +425,11 @@ const filtered = computed(() => {
   min-height: 32px;
   padding: 5px 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
+  border-radius: 14px;
+  background: var(--surface-strong);
   color: var(--text);
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.4;
   white-space: nowrap;
   cursor: pointer;
@@ -439,8 +440,8 @@ const filtered = computed(() => {
     color var(--motion-fast) ease;
 }
 .makeup-type-filters button:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: var(--pink-deep);
+  background: var(--interactive-hover-bg);
+  border-color: var(--interactive-hover-border);
 }
 .makeup-type-filters button:active:not(:disabled) {
   transform: translateY(0);
@@ -449,9 +450,10 @@ const filtered = computed(() => {
   cursor: not-allowed;
 }
 .makeup-type-filters button.active {
-  background: var(--pink-deep);
-  border-color: var(--pink-deep);
-  color: #fff;
+  background: var(--soft-accent);
+  border-color: var(--capsule-style-text);
+  color: var(--capsule-style-text);
+  font-weight: 600;
 }
 .makeup-type-filters button:focus-visible {
   outline: 2px solid var(--pink-deep);

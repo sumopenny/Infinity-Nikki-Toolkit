@@ -62,3 +62,9 @@ Pages 没有 Workers scheduled 入口。`.github/workflows/error-retention.yml` 
 `/backup`、`/album/favorites`、`/album/trash` 不加入 sitemap。Pages middleware 仅为这些页面的成功响应补充 `X-Robots-Tag: noindex, follow`，保留原响应正文、状态和深链回退；前端导航同步设置或移除对应 robots meta。robots.txt 不禁止抓取这些地址，以便爬虫读取 noindex。noindex 不是数据访问权限。
 
 上线后可向站长平台提交 `/sitemap.xml`。本地构建不代表已提交站点地图，也不保证搜索引擎立即收录。
+
+### 兑换码私密仓库
+
+`GET /api/redeem-codes` 读取 `sumopenny/nikki-codes` 的 main 分支 `data/codes.json`。在 nikkicube Pages 的生产/所需预览环境设置 Secret `NIKKI_CODES_GITHUB_TOKEN`：fine-grained token，仅授权此仓库 Contents: Read。不要使用 VITE_ 前缀，不提交令牌。设置后重新部署生效。本地开发继续走已有远程 Pages API 代理。
+
+服务端仅返回展示字段，30分钟内复用缓存，上游失败尝试使用最长24小时缓存；缓存会被平台清除，无缓存时返回503供用户重试。界面显示的更新时间是内容更新时间，不是最近一次采集成功时间。复制成功后个人标记存于本机浏览器，可撤销，未实际向游戏兑换。默认排除已到期记录，未知期限明确显示；日期使用北京时间。
