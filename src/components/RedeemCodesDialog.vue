@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { Copy, CheckCircle2, X } from 'lucide-vue-next'
 import { useModalFocus } from '../composables/useModalFocus'
 import { useBodyScrollLock } from '../utils/bodyScrollLock'
 import { copyTextToClipboard } from '../utils/clipboard'
+import { markRedeemCodesSeen } from '../composables/useRedeemCodeNotice'
+import { useRedeemCodes, type RedeemCode as Code } from '../composables/useRedeemCodes'
 const emit = defineEmits<{ close: []; copied: [] }>()
 const active = ref(true),
   panel = ref<HTMLElement | null>(null)
@@ -12,14 +14,18 @@ const close = () => {
 }
 useModalFocus(active, panel, close)
 useBodyScrollLock(active)
-type Code = { id: string; code: string; rewardsText: string; expiresAt: string | null }
-const codes = ref<Code[]>([]),
-  filter = ref('全部'),
-  loading = ref(false),
-  message = ref(''),
-  stale = ref(false),
-  updated = ref(''),
+const { catalog, codes, loading, stale, updated, error, load: loadCodes } = useRedeemCodes()
+const filter = ref('全部'),
+  localMessage = ref(''),
   now = ref(Date.now())
+const message = computed(() => localMessage.value || error.value)
+watch(
+  [catalog, active],
+  ([data, isActive]) => {
+    if (data && isActive) markRedeemCodesSeen(data.codes)
+  },
+  { immediate: true }
+)
 const claimed = ref<string[]>([])
 try {
   const value = JSON.parse(localStorage.getItem('nikki-claimed-codes') || '[]')
@@ -32,24 +38,9 @@ const visible = computed(() =>
       (filter.value === '全部' || claimed.value.includes(x.id) === (filter.value === '已兑换'))
   )
 )
-const controller = new AbortController()
-async function load() {
-  if (loading.value) return
-  loading.value = true
-  message.value = ''
-  try {
-    const r = await fetch('/api/redeem-codes', { signal: controller.signal })
-    if (!r.ok) throw Error()
-    const data = await r.json()
-    if (!Array.isArray(data.codes)) throw Error()
-    codes.value = data.codes
-    stale.value = data.stale
-    updated.value = data.dataUpdatedAt
-  } catch {
-    if (!controller.signal.aborted) message.value = '暂时无法获取兑换码，请重试。'
-  } finally {
-    loading.value = false
-  }
+function load() {
+  localMessage.value = ''
+  void loadCodes(true)
 }
 function mark(id: string, done: boolean) {
   claimed.value = done
@@ -58,14 +49,14 @@ function mark(id: string, done: boolean) {
   try {
     localStorage.setItem('nikki-claimed-codes', JSON.stringify(claimed.value))
   } catch {
-    message.value = '标记仅在本次窗口有效，浏览器未能保存。'
+    localMessage.value = '标记仅在本次窗口有效，浏览器未能保存。'
   }
 }
 async function copy(item: Code) {
   if (await copyTextToClipboard(item.code)) {
     mark(item.id, true)
     emit('copied')
-  } else message.value = '复制失败，请长按或选中兑换码手动复制。'
+  } else localMessage.value = '复制失败，请长按或选中兑换码手动复制。'
 }
 const date = (value: string) =>
   new Intl.DateTimeFormat('zh-CN', {
@@ -79,11 +70,10 @@ const date = (value: string) =>
   }).format(new Date(value))
 let timer: ReturnType<typeof setInterval>
 onMounted(() => {
-  void load()
+  void loadCodes()
   timer = setInterval(() => (now.value = Date.now()), 30000)
 })
 onBeforeUnmount(() => {
-  controller.abort()
   clearInterval(timer)
 })
 </script>

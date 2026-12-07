@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { mount, flushPromises } from '@vue/test-utils'
-import { it, expect, vi, afterEach } from 'vitest'
-import Dialog from '../../src/components/RedeemCodesDialog.vue'
+import { it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { copyTextToClipboard } from '../../src/utils/clipboard'
 vi.mock('../../src/utils/clipboard', () => ({ copyTextToClipboard: vi.fn() }))
 let wrapper: ReturnType<typeof mount>
+beforeEach(() => vi.resetModules())
 afterEach(() => {
   wrapper?.unmount()
   localStorage.clear()
@@ -29,6 +29,7 @@ async function open() {
       })
     })
   )
+  const { default: Dialog } = await import('../../src/components/RedeemCodesDialog.vue')
   wrapper = mount(Dialog, { global: { stubs: { Teleport: true, Transition: false } } })
   await flushPromises()
 }
@@ -57,4 +58,35 @@ it('复制失败不标记，未兑换筛选保留记录', async () => {
     .find((x) => x.text() === '未兑换')!
     .trigger('click')
   expect(wrapper.text()).toContain('测试中文码')
+})
+
+it('reuses the home request in flight and after reopening, without aborting on dialog close', async () => {
+  const { useRedeemCodes } = await import('../../src/composables/useRedeemCodes')
+  const { default: Dialog } = await import('../../src/components/RedeemCodesDialog.vue')
+  let resolve!: (value: unknown) => void
+  const fetchMock = vi.fn(
+    () =>
+      new Promise((done) => {
+        resolve = done
+      })
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  const store = useRedeemCodes()
+  const pending = store.load()
+  wrapper = mount(Dialog, { global: { stubs: { Teleport: true } } })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  wrapper.unmount()
+  resolve({
+    ok: true,
+    json: async () => ({
+      codes: [{ id: 'shared', code: '共享兑换码', rewardsText: '', expiresAt: null }]
+    })
+  })
+  await pending
+  expect(localStorage.getItem('nikki-seen-codes')).toBeNull()
+  wrapper = mount(Dialog, { global: { stubs: { Teleport: true } } })
+  await flushPromises()
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(wrapper.text()).toContain('共享兑换码')
+  expect(JSON.parse(localStorage.getItem('nikki-seen-codes')!)).toContain('shared')
 })

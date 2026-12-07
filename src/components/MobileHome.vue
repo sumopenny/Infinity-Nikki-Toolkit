@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { BookOpen, ChevronRight, CircleUserRound, Clock, Ticket, Wrench } from 'lucide-vue-next'
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronRight,
+  CircleUserRound,
+  Clock,
+  Gift,
+  Ticket,
+  Wrench
+} from 'lucide-vue-next'
 import { topBarZh, topBarEn } from '../i18n/messages/topBar'
 import type { AlbumView } from './AlbumViewSwitcher.vue'
 import type { GameAlbumProfile } from '../composables/useGameAlbumProfiles'
@@ -8,6 +17,7 @@ import type { Language } from '../i18n'
 import OfficialSiteLink from './OfficialSiteLink.vue'
 import MobileProfileCard from './MobileProfileCard.vue'
 import DataMigrationNotice from './DataMigrationNotice.vue'
+import { useRedeemCodeNotice } from '../composables/useRedeemCodeNotice'
 
 const props = defineProps<{
   language: Language
@@ -23,6 +33,7 @@ const emit = defineEmits<{
   openHelp: []
 }>()
 const t = (zh: string, en: string) => (props.language === 'zh' ? zh : en)
+const newCodeCount = useRedeemCodeNotice()
 const toolLabels = computed(() => (props.language === 'zh' ? topBarZh : topBarEn))
 const likeTarget = ref<HTMLElement | null>(null)
 const mobileLikeTarget = inject('mobileLikeTarget', ref<HTMLElement | null>(null))
@@ -74,6 +85,27 @@ const collections = computed(() => [
       :load-profile="loadProfile"
       @edit-avatar-frame="emit('editAvatarFrame', $event)"
     />
+    <section
+      v-if="newCodeCount"
+      class="mobile-redeem-notice"
+      aria-live="polite"
+      :aria-label="t('新兑换码提醒', 'New redeem codes')"
+    >
+      <span class="mobile-redeem-icon" aria-hidden="true"
+        ><Gift :size="28" :stroke-width="1.6"
+      /></span>
+      <div class="mobile-redeem-copy">
+        <strong>{{
+          t(`发现 ${newCodeCount} 个新兑换码`, `${newCodeCount} new redeem codes`)
+        }}</strong>
+        <p>{{
+          t('有新码可兑换，去看看吧', 'New game rewards are available. Take a look!')
+        }}</p>
+      </div>
+      <button type="button" :disabled="disabled" @click="emit('openRedeemCodes')">
+        {{ t('查看新码', 'View codes') }}<ArrowRight :size="16" aria-hidden="true" />
+      </button>
+    </section>
     <nav class="mobile-home-collections" :aria-label="t('主要功能', 'Main features')">
       <button
         v-for="entry in collections"
@@ -144,6 +176,69 @@ const collections = computed(() => [
   gap: 9px;
   color: var(--heading);
   margin: 0;
+}
+.mobile-redeem-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 24px;
+  background: rgba(251, 231, 238, 0.86);
+  box-shadow: 0 6px 20px rgba(104, 49, 79, 0.14);
+  backdrop-filter: blur(12px);
+  color: #542f3c;
+}
+.mobile-redeem-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(203, 100, 134, 0.1);
+  color: #cb6486;
+}
+.mobile-redeem-copy {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 1px solid rgba(203, 100, 134, 0.24);
+  overflow-wrap: anywhere;
+}
+.mobile-redeem-copy strong {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.mobile-redeem-copy p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.mobile-redeem-notice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #cb6486;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mobile-redeem-notice button:focus-visible {
+  outline: 2px solid #542f3c;
+  outline-offset: 3px;
+}
+.mobile-redeem-notice button:disabled {
+  opacity: 0.5;
 }
 .mobile-home-welcome {
   display: flex;

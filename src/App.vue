@@ -2607,6 +2607,7 @@ function importAllDataFromMenu() {
           :home-schemes-count="homeSchemesCount"
           :favorite-count="cameraFavoriteCodes.length"
           @navigate="changeAlbumView"
+          @open-redeem-codes="isRedeemCodesVisible = true"
           @open-help="openHelpAbout"
           @wallpaper-loading="(message) => updateLoadingNotice('home-wallpaper', message)"
           @status="(message, tone) => showStatus({ message, tone })"

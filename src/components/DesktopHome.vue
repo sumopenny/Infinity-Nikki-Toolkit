@@ -4,7 +4,17 @@ import { homeWallpaperMessages } from '../i18n/messages/homeWallpaper'
 import HomeWallpaperDialog from './HomeWallpaperDialog.vue'
 import HomeWaterSurface from './HomeWaterSurface.vue'
 import { useHomeWallpaper } from '../composables/useHomeWallpaper'
-import { ArrowRight, Camera, House, Image, ImagePlus, ShieldAlert, Sparkles } from 'lucide-vue-next'
+import { useRedeemCodeNotice } from '../composables/useRedeemCodeNotice'
+import {
+  ArrowRight,
+  Camera,
+  Gift,
+  House,
+  Image,
+  ImagePlus,
+  ShieldAlert,
+  Sparkles
+} from 'lucide-vue-next'
 import type { AlbumView } from './AlbumViewSwitcher.vue'
 import type { BackupButtonStatus } from '../utils/directory-backup/buttonStatus'
 
@@ -24,10 +34,12 @@ const props = defineProps<{
 const emit = defineEmits<{
   navigate: [view: AlbumView]
   openHelp: []
+  openRedeemCodes: []
   status: [message: string, tone: 'error' | 'info']
   wallpaperLoading: [message: string | null]
 }>()
 const t = (zh: string, en: string) => (props.language === 'zh' ? zh : en)
+const newCodeCount = useRedeemCodeNotice()
 const backupNotice = computed(() => {
   const status = props.backupStatus
   if (!status || status.state === 'syncing' || status.state === 'success') return null
@@ -236,42 +248,71 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
           }}<ImagePlus :size="16" aria-hidden="true" />
         </button>
       </div>
-      <section
-        v-if="backupNotice"
-        class="home-backup-notice"
-        :class="{ 'is-warning': backupNotice === 'warning', 'is-hidden': wallpaperOpen }"
-        :inert="wallpaperOpen || undefined"
-        :aria-hidden="wallpaperOpen || undefined"
-        aria-live="polite"
-        :aria-label="t('自动备份提醒', 'Automatic backup reminder')"
-      >
-        <span class="home-backup-icon" aria-hidden="true">
-          <ShieldAlert :size="32" :stroke-width="1.6" />
-        </span>
-        <div class="home-backup-copy">
-          <strong>{{
-            backupNotice === 'warning'
-              ? t('备份出现异常', 'Backup needs attention')
-              : t('当前未开启自动备份', 'Automatic backup is not enabled')
-          }}</strong>
-          <p>{{
-            backupNotice === 'warning'
-              ? t('最新修改尚未备份，请及时处理', 'Recent changes are not backed up. Please check.')
-              : t(
-                  '数据丢失后，若无其他备份将无法找回',
-                  'Lost data cannot be recovered without another backup.'
-                )
-          }}</p>
-        </div>
-        <button type="button" :disabled="disabled" @click="emit('navigate', 'backup')">
-          {{
-            backupNotice === 'warning'
-              ? t('查看原因', 'View details')
-              : t('开启备份', 'Enable backup')
-          }}
-          <ArrowRight :size="16" aria-hidden="true" />
-        </button>
-      </section>
+      <div class="home-notices">
+        <section
+          v-if="backupNotice"
+          class="home-backup-notice"
+          :class="{ 'is-warning': backupNotice === 'warning', 'is-hidden': wallpaperOpen }"
+          :inert="wallpaperOpen || undefined"
+          :aria-hidden="wallpaperOpen || undefined"
+          aria-live="polite"
+          :aria-label="t('自动备份提醒', 'Automatic backup reminder')"
+        >
+          <span class="home-backup-icon" aria-hidden="true">
+            <ShieldAlert :size="32" :stroke-width="1.6" />
+          </span>
+          <div class="home-backup-copy">
+            <strong>{{
+              backupNotice === 'warning'
+                ? t('备份出现异常', 'Backup needs attention')
+                : t('当前未开启自动备份', 'Automatic backup is not enabled')
+            }}</strong>
+            <p>{{
+              backupNotice === 'warning'
+                ? t(
+                    '最新修改尚未备份，请及时处理',
+                    'Recent changes are not backed up. Please check.'
+                  )
+                : t(
+                    '数据丢失后，若无其他备份将无法找回',
+                    'Lost data cannot be recovered without another backup.'
+                  )
+            }}</p>
+          </div>
+          <button type="button" :disabled="disabled" @click="emit('navigate', 'backup')">
+            {{
+              backupNotice === 'warning'
+                ? t('查看原因', 'View details')
+                : t('开启备份', 'Enable backup')
+            }}
+            <ArrowRight :size="16" aria-hidden="true" />
+          </button>
+        </section>
+        <section
+          v-if="newCodeCount"
+          class="home-backup-notice home-redeem-notice"
+          :class="{ 'is-hidden': wallpaperOpen }"
+          :inert="wallpaperOpen || undefined"
+          :aria-hidden="wallpaperOpen || undefined"
+          aria-live="polite"
+          :aria-label="t('新兑换码提醒', 'New redeem codes')"
+        >
+          <span class="home-backup-icon" aria-hidden="true"
+            ><Gift :size="32" :stroke-width="1.6"
+          /></span>
+          <div class="home-backup-copy">
+            <strong>{{
+              t(`发现 ${newCodeCount} 个新兑换码`, `${newCodeCount} new redeem codes`)
+            }}</strong>
+            <p>{{
+              t('有新码可兑换，去看看吧', 'New game rewards are available. Take a look!')
+            }}</p>
+          </div>
+          <button type="button" :disabled="disabled" @click="emit('openRedeemCodes')">
+            {{ t('查看新码', 'View codes') }}<ArrowRight :size="16" aria-hidden="true" />
+          </button>
+        </section>
+      </div>
     </div>
 
     <nav
@@ -466,13 +507,18 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
 .home-wallpaper-button:hover {
   background: rgba(255, 248, 239, 0.24);
 }
+.home-notices {
+  display: grid;
+  width: max-content;
+  max-width: 100%;
+}
 .home-backup-notice {
   --backup-accent: #cb6486;
   --backup-tint: #fbe7ee;
   display: flex;
   align-items: center;
   gap: 16px;
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
   box-sizing: border-box;
   margin-top: 20px;
@@ -502,6 +548,7 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   color: var(--backup-accent);
 }
 .home-backup-copy {
+  flex: 1;
   min-width: 0;
   padding-left: 14px;
   border-left: 1px solid rgba(203, 100, 134, 0.24);
