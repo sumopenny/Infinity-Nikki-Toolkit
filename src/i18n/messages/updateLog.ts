@@ -7,27 +7,53 @@ export const updateLogZh: FullLocaleMessages['updateLog'] = {
   helpAbout: '使用帮助',
   currentTitle: '当前版本',
   currentVersion,
-  currentDate: '2026.12.03 更新',
+  currentDate: '2026.12.07 更新',
   currentItems: [
     {
-      title: '手机端新增独立主页。',
-      text: '手机打开网站首页时，可在主页查看角色资料，快速进入搭配码、家园方案、相机参数和暖暖档案。主页也提供解析工具、头像模拟器、抽卡吉时的快捷入口，以及跨设备数据迁移指引。'
+      title: '新增兑换码功能。',
+      text: '可从「工具」→「兑换码」打开。支持查看未过期的兑换码、奖励内容和有效期，一键复制，并按「全部」「未兑换」「已兑换」筛选。复制后会自动标记为已兑换，也可手动调整标记，方便记录使用情况。'
     },
     {
-      title: '电脑端主页壁纸支持多图轮换。',
-      text: '支持多选、拖入或粘贴添加照片，最多保存 10 张自定义壁纸。勾选至少两张照片即可自动轮换，间隔可在 1–10 秒之间调整。'
+      title: '完善搭配解析的染色条件判断。',
+      text: '染色条件现在会同时考虑染色盘要求与服装本身的进化形态，按更高的条件显示。例如，染色盘一进即可解锁，但搭配使用的是二进服装时，会显示「二进可染」。'
     },
     {
-      title: '搭配解析新增染色条件标签。',
-      text: '部件卡片直接展示「集齐整套可染」「焕新可染」「一进可染」「二进可染」等条件，方便快速了解当前搭配的染色要求。'
+      title: '主页水波效果支持细调。',
+      text: '新增水波强度和消退速度设置，可按喜好调整主页的水波反馈。'
     },
     {
-      title: '头像框编辑支持直接应用和下载。',
-      text: '账号头像的编辑窗口提供「下载」操作，方便将账号头像与头像框搭配保存到本地。'
+      title: '优化手机端主页。',
+      text: '调整主页布局与样式，补充官方链接入口，方便访问游戏相关官方页面。'
+    },
+    {
+      title: '优化加载与操作体验。',
+      text: '改善功能按需加载和跨页面操作体验，完善相册、搭配码与相机参数的选择状态管理。优化预设壁纸资源体积，并更新部分服装图鉴图片。'
     }
   ],
   historyTitle: '历史版本记录',
   history: [
+    {
+      version: 'v3.0.3',
+      date: '2026.12.03',
+      items: [
+        {
+          title: '手机端新增独立主页。',
+          text: '手机打开网站首页时，可在主页查看角色资料，快速进入搭配码、家园方案、相机参数和暖暖档案。主页也提供解析工具、头像模拟器、抽卡吉时的快捷入口，以及跨设备数据迁移指引。'
+        },
+        {
+          title: '电脑端主页壁纸支持多图轮换。',
+          text: '支持多选、拖入或粘贴添加照片，最多保存 10 张自定义壁纸。勾选至少两张照片即可自动轮换，间隔可在 1–10 秒之间调整。'
+        },
+        {
+          title: '搭配解析新增染色条件标签。',
+          text: '部件卡片直接展示「集齐整套可染」「焕新可染」「一进可染」「二进可染」等条件，方便快速了解当前搭配的染色要求。'
+        },
+        {
+          title: '头像框编辑支持直接应用和下载。',
+          text: '账号头像的编辑窗口提供「下载」操作，方便将账号头像与头像框搭配保存到本地。'
+        }
+      ]
+    },
     {
       version: 'v3.0.2',
       date: '2026.11.30',
@@ -142,27 +168,53 @@ export const updateLogEn: FullLocaleMessages['updateLog'] = {
   helpAbout: 'Help',
   currentTitle: 'Current version',
   currentVersion,
-  currentDate: 'Updated 2026.12.03',
+  currentDate: 'Updated 2026.12.07',
   currentItems: [
     {
-      title: 'A dedicated home page on mobile.',
-      text: 'Open the site on your phone to view your character profile and jump to Outfit Codes, Home Schemes, Camera Parameters, or Nikki Archive. The mobile home page also includes shortcuts to Parsing Tools, Avatar Simulator, and Lucky Pull Times, plus instructions for transferring data between devices.'
+      title: 'New redeem codes feature.',
+      text: 'Open Tools → Redeem codes to view unexpired codes, rewards, and expiry dates. Copy codes with one click and filter by All, Unredeemed, or Redeemed. Copying automatically marks a code as redeemed; you can also change the mark manually to track usage.'
     },
     {
-      title: 'Desktop home wallpapers now support automatic rotation.',
-      text: 'Add multiple photos by selecting, dragging in, or pasting them, and save up to 10 custom wallpapers. Select at least two photos to rotate automatically, with an adjustable interval of 1–10 seconds.'
+      title: 'Improved dye requirement detection in outfit parsing.',
+      text: 'Dye requirements now account for both the palette requirements and the evolution form of the clothing, showing the higher requirement. For example, an Evolution 1 palette used on Evolution 2 clothing is labeled Evolution 2.'
     },
     {
-      title: 'Dye requirement labels in outfit parsing.',
-      text: 'Piece cards now show dye requirements such as “Complete Set”, “Grow Up”, “Evolution 1”, and “Evolution 2”, making it easier to check the dye requirements for the current outfit.'
+      title: 'Adjustable home page water effects.',
+      text: 'Added water strength and fade speed settings to customize the water effect on the home page.'
     },
     {
-      title: 'Apply and download from the avatar frame editor.',
-      text: 'The account avatar editor now offers a Download action, so you can save your account avatar together with its selected frame to your device.'
+      title: 'Improved mobile home page.',
+      text: 'Refined the layout and styling and added shortcuts to official game pages.'
+    },
+    {
+      title: 'Improved loading and interactions.',
+      text: 'Improved on-demand feature loading, cross-page operations, and selection management for albums, outfit codes, and camera parameters. Reduced preset wallpaper sizes and updated some wardrobe catalog images.'
     }
   ],
   historyTitle: 'Previous releases',
   history: [
+    {
+      version: 'v3.0.3',
+      date: '2026.12.03',
+      items: [
+        {
+          title: 'A dedicated home page on mobile.',
+          text: 'Open the site on your phone to view your character profile and jump to Outfit Codes, Home Schemes, Camera Parameters, or Nikki Archive. The mobile home page also includes shortcuts to Parsing Tools, Avatar Simulator, and Lucky Pull Times, plus instructions for transferring data between devices.'
+        },
+        {
+          title: 'Desktop home wallpapers now support automatic rotation.',
+          text: 'Add multiple photos by selecting, dragging in, or pasting them, and save up to 10 custom wallpapers. Select at least two photos to rotate automatically, with an adjustable interval of 1–10 seconds.'
+        },
+        {
+          title: 'Dye requirement labels in outfit parsing.',
+          text: 'Piece cards now show dye requirements such as “Complete Set”, “Grow Up”, “Evolution 1”, and “Evolution 2”, making it easier to check the dye requirements for the current outfit.'
+        },
+        {
+          title: 'Apply and download from the avatar frame editor.',
+          text: 'The account avatar editor now offers a Download action, so you can save your account avatar together with its selected frame to your device.'
+        }
+      ]
+    },
     {
       version: 'v3.0.2',
       date: '2026.11.30',
