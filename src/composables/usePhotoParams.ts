@@ -115,7 +115,8 @@ export function usePhotoParams(options: {
   }
 
   async function openForPhoto(selectedPhoto: PhotoItem) {
-    if (selectedPhoto.source === 'file') return openForFile(selectedPhoto.file, selectedPhoto)
+    if (selectedPhoto.source === 'file')
+      return openForFile(await readPhotoFile(selectedPhoto), selectedPhoto)
     const run = ++runId
     photoBytes = null
     isVisible.value = true
@@ -174,7 +175,13 @@ export function usePhotoParams(options: {
       if (run !== runId) return
       const savedUids = await getSavedCameraParamUids()
       if (run !== runId) return
-      const candidateUids = [...new Set([...directoryUids, ...savedUids])]
+      const candidateUids = [
+        ...new Set(
+          [sourcePhoto?.meowStar?.accountUid, ...directoryUids, ...savedUids].filter(
+            (uid): uid is string => Boolean(uid)
+          )
+        )
+      ]
       if (!candidateUids.length) {
         uidRequired.value = true
         throw new PhotoParseError(['photo_structure_invalid'])

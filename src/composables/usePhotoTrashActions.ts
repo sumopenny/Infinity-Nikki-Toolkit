@@ -1,7 +1,11 @@
 import { isDirectoryPhoto } from '../utils/photoGrouping'
 import type { Ref, ComputedRef } from 'vue'
 import type { LocaleMessages } from '../i18n'
-import type { PhotoItem, PhotoDisplayItem, RecentlyDeletedPhoto } from '../utils/photoGrouping'
+import type {
+  PhotoItem,
+  PhotoDisplayItem,
+  AlbumDeletedPhoto as RecentlyDeletedPhoto
+} from '../utils/photoGrouping'
 import {
   clearRecentlyDeleted,
   movePhotosToRecentlyDeleted,
@@ -169,7 +173,12 @@ export function usePhotoTrashActions(options: PhotoTrashActionsOptions) {
     })
     const previewIndex = currentPreviewIndex.value
     try {
-      const result = await restoreRecentlyDeletedPhotos(targets, directoryHandle)
+      const result = await restoreRecentlyDeletedPhotos(
+        targets.filter((p): p is import('../utils/photoGrouping').DirectoryDeletedPhoto =>
+          isDirectoryPhoto(p)
+        ),
+        directoryHandle
+      )
       const restoredTrashIds = new Set(result.succeeded.map((photo) => photo.id))
       recentlyDeleted.value = recentlyDeleted.value.filter(
         (photo) => !restoredTrashIds.has(photo.id)
@@ -240,8 +249,17 @@ export function usePhotoTrashActions(options: PhotoTrashActionsOptions) {
     try {
       const result =
         options.clearDirectory && albumDirectoryHandle.value
-          ? await clearRecentlyDeleted(albumDirectoryHandle.value, targets)
-          : await permanentlyDeleteRecentlyDeleted(targets)
+          ? await clearRecentlyDeleted(
+              albumDirectoryHandle.value,
+              targets.filter((p): p is import('../utils/photoGrouping').DirectoryDeletedPhoto =>
+                isDirectoryPhoto(p)
+              )
+            )
+          : await permanentlyDeleteRecentlyDeleted(
+              targets.filter((p): p is import('../utils/photoGrouping').DirectoryDeletedPhoto =>
+                isDirectoryPhoto(p)
+              )
+            )
       const deletedIds = new Set(result.succeeded.map((photo) => photo.id))
       recentlyDeleted.value = recentlyDeleted.value.filter((photo) => !deletedIds.has(photo.id))
       trashSelectedIds.value = new Set(

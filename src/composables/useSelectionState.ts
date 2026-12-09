@@ -1,6 +1,6 @@
 // 选择状态管理：处理照片、搭配和回收站项目的选择、全选及收藏联动。
 import { computed, ref, watch, type Ref } from 'vue'
-import type { PhotoItem, RecentlyDeletedPhoto } from '../utils/photoGrouping'
+import type { PhotoItem, AlbumDeletedPhoto as RecentlyDeletedPhoto } from '../utils/photoGrouping'
 
 function toggleId(ids: Set<string>, id: string) {
   const next = new Set(ids)

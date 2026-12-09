@@ -44,7 +44,9 @@ const props = defineProps<{
   photo: PhotoItem | PreviewPhoto | null
   hasPrevious: boolean
   hasNext: boolean
+  allowRemoteMetadata?: boolean
   readOnly?: boolean
+  allowRemoteDelete?: boolean
   readOnlyHint?: string
   rotateSource?: () => Promise<void>
   isDeleting: boolean
@@ -140,31 +142,42 @@ function measureToolbar() {
   const height = footer.offsetHeight
   const baseY = Math.max(0, viewportSize.value.height - bottom - height)
   toolbarBounds.value = {
-    x: Math.max(0, (footer.clientWidth - (footer.querySelector<HTMLElement>('.lightbox-toolbar')?.offsetWidth ?? footer.clientWidth)) / 2),
+    x: Math.max(
+      0,
+      (footer.clientWidth -
+        (footer.querySelector<HTMLElement>('.lightbox-toolbar')?.offsetWidth ??
+          footer.clientWidth)) /
+        2
+    ),
     baseY,
     top: Math.min(baseY, bottom),
     bottom,
     height
   }
 }
-watch([toolbarFooter, isCompactLayout], () => {
-  toolbarObserver?.disconnect()
-  if (isCompactLayout.value) {
-    finishToolbarDrag()
-    return
-  }
-  if (typeof ResizeObserver !== 'undefined') {
-    toolbarObserver = new ResizeObserver(measureToolbar)
-    if (toolbarFooter.value) {
-      toolbarObserver.observe(toolbarFooter.value)
-      const toolbar = toolbarFooter.value.querySelector('.lightbox-toolbar')
-      if (toolbar) toolbarObserver.observe(toolbar)
+watch(
+  [toolbarFooter, isCompactLayout],
+  () => {
+    toolbarObserver?.disconnect()
+    if (isCompactLayout.value) {
+      finishToolbarDrag()
+      return
     }
-  }
-  measureToolbar()
-}, { flush: 'post' })
+    if (typeof ResizeObserver !== 'undefined') {
+      toolbarObserver = new ResizeObserver(measureToolbar)
+      if (toolbarFooter.value) {
+        toolbarObserver.observe(toolbarFooter.value)
+        const toolbar = toolbarFooter.value.querySelector('.lightbox-toolbar')
+        if (toolbar) toolbarObserver.observe(toolbar)
+      }
+    }
+    measureToolbar()
+  },
+  { flush: 'post' }
+)
 function startToolbarDrag(event: PointerEvent) {
-  if (isCompactLayout.value || event.button !== 0 || toolbarDrag.value || !toolbarFooter.value) return
+  if (isCompactLayout.value || event.button !== 0 || toolbarDrag.value || !toolbarFooter.value)
+    return
   measureToolbar()
   const handle = event.currentTarget as HTMLElement
   // Start at the rendered position, including any ongoing reveal animation.
@@ -172,7 +185,14 @@ function startToolbarDrag(event: PointerEvent) {
   const x = clamp(toolbarX.value, -toolbarBounds.value.x, toolbarBounds.value.x)
   const y = rect.top - toolbarBounds.value.baseY
   handle.setPointerCapture(event.pointerId)
-  toolbarDrag.value = { id: event.pointerId, grabX: event.clientX - x, grabY: event.clientY - y, x, y, handle }
+  toolbarDrag.value = {
+    id: event.pointerId,
+    grabX: event.clientX - x,
+    grabY: event.clientY - y,
+    x,
+    y,
+    handle
+  }
   showControls()
 }
 function moveToolbarDrag(event: PointerEvent) {
@@ -189,7 +209,11 @@ function finishToolbarDrag(event?: PointerEvent) {
   if (dropped) {
     moveToolbarDrag(event)
     toolbarX.value = drag.x
-    toolbarDock.value = toolbarBounds.value.baseY + drag.y + toolbarBounds.value.height / 2 < viewportSize.value.height / 2 ? 'top' : 'bottom'
+    toolbarDock.value =
+      toolbarBounds.value.baseY + drag.y + toolbarBounds.value.height / 2 <
+      viewportSize.value.height / 2
+        ? 'top'
+        : 'bottom'
   }
   toolbarDrag.value = null
   if (drag.handle.hasPointerCapture(drag.id)) drag.handle.releasePointerCapture(drag.id)
@@ -368,7 +392,7 @@ function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'ArrowRight' && props.hasNext) emit('next')
   if (
     event.key === 'Delete' &&
-    !props.readOnly &&
+    (!props.readOnly || props.allowRemoteDelete) &&
     (props.mode === 'album' || props.mode === 'trash') &&
     !props.isDeleting &&
     !isPreviewLoading.value
@@ -385,7 +409,7 @@ function handleRestoreClick() {
 
 /** 删除当前预览照片，切图加载期间忽略点击。参数：无。 */
 function handleDeleteClick() {
-  if (props.readOnly || photoActionsDisabled.value) return
+  if ((props.readOnly && !props.allowRemoteDelete) || photoActionsDisabled.value) return
   if (props.mode === 'home') return
   props.mode === 'trash' ? emit('permanentlyDeleteCurrent') : emit('deleteCurrent')
 }
@@ -497,7 +521,11 @@ onUnmounted(() => {
         <div
           ref="toolbarFooter"
           class="lightbox-footer"
-          :class="{ 'is-idle': !controlsVisible && toolbarDrag === null, 'is-top': !isCompactLayout && toolbarDock === 'top', 'is-dragging': toolbarDrag !== null }"
+          :class="{
+            'is-idle': !controlsVisible && toolbarDrag === null,
+            'is-top': !isCompactLayout && toolbarDock === 'top',
+            'is-dragging': toolbarDrag !== null
+          }"
           :style="isCompactLayout ? undefined : toolbarStyle"
           @pointerenter="enterToolbar"
           @pointerleave="leaveToolbar"
@@ -592,7 +620,13 @@ onUnmounted(() => {
             <button
               v-if="rotateSource"
               type="button"
-              :title="readOnly ? readOnlyHint : messages.rotateSource"
+              :title="
+                allowRemoteMetadata
+                  ? '喵星图模式暂未接入旋转并保存原图能力'
+                  : readOnly
+                    ? readOnlyHint
+                    : messages.rotateSource
+              "
               :aria-label="messages.rotateSource"
               :aria-busy="rotating"
               :disabled="readOnly || photoActionsDisabled"
@@ -653,8 +687,10 @@ onUnmounted(() => {
               type="button"
               :title="readOnly ? readOnlyHint : messages.editNote"
               :aria-label="messages.editNote"
-              :disabled="photoActionsDisabled || readOnly"
-              @click="!readOnly && !photoActionsDisabled && emit('editPhotoNote')"
+              :disabled="photoActionsDisabled || (readOnly && !allowRemoteMetadata)"
+              @click="
+                (!readOnly || allowRemoteMetadata) && !photoActionsDisabled && emit('editPhotoNote')
+              "
               ><Pencil :size="18"
             /></button>
             <button
@@ -665,8 +701,12 @@ onUnmounted(() => {
                 readOnly ? readOnlyHint : isFavorite ? messages.removeFavorite : messages.favorite
               "
               :aria-label="isFavorite ? messages.removeFavorite : messages.favorite"
-              :disabled="photoActionsDisabled || readOnly"
-              @click="!readOnly && !photoActionsDisabled && emit('toggleFavorite')"
+              :disabled="photoActionsDisabled || (readOnly && !allowRemoteMetadata)"
+              @click="
+                (!readOnly || allowRemoteMetadata) &&
+                !photoActionsDisabled &&
+                emit('toggleFavorite')
+              "
             >
               <Heart :size="18" :fill="isFavorite ? 'currentColor' : 'none'" />
             </button>
@@ -686,14 +726,16 @@ onUnmounted(() => {
               class="lightbox-delete"
               type="button"
               :class="{ 'is-preview-loading': isPreviewLoading }"
-              :disabled="isDeleting || rotating || readOnly"
+              :disabled="isDeleting || rotating || (readOnly && !allowRemoteDelete)"
               :aria-disabled="isPreviewLoading || undefined"
               :title="
-                readOnly
-                  ? readOnlyHint
-                  : mode === 'trash'
-                    ? messages.permanentlyDeleteCurrent
-                    : messages.deleteCurrent
+                allowRemoteDelete && mode !== 'trash'
+                  ? '移入喵星图回收站'
+                  : readOnly
+                    ? readOnlyHint
+                    : mode === 'trash'
+                      ? messages.permanentlyDeleteCurrent
+                      : messages.deleteCurrent
               "
               @click="handleDeleteClick"
             >

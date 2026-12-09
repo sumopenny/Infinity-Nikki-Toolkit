@@ -38,6 +38,16 @@ beforeEach(() => {
   vi.mocked(getSavedCameraParamUids).mockResolvedValue([])
 })
 afterEach(() => scope.stop())
+it('uses the remote photo account before asking for a manually saved UID', async () => {
+  const state = setup()
+  vi.mocked(decodePhoto).mockResolvedValue({ ok: false, errorCode: 'photo_structure_invalid' })
+  await state.openForFile(file(), {
+    source: 'file',
+    meowStar: { mediaId: 1, accountUid: '123456', albumKey: 'high' }
+  } as import('../../src/utils/photoGrouping').FilePhotoItem)
+  expect(decodePhoto).toHaveBeenCalledWith(new Uint8Array(1), '123456')
+  expect(getSavedX6GameDirectoryHandle).not.toHaveBeenCalled()
+})
 it('reuses the first read for UID retries when the mobile file becomes unreadable', async () => {
   const state = setup()
   const bytes = new Uint8Array([10, 20, 30])

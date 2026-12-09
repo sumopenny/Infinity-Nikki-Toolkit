@@ -1,5 +1,6 @@
 import type { PhotoDisplayItem } from './photoGrouping'
 import { readPhotoBlob, formatFileSize } from './file-system/photoUrl'
+import { loadImageUrlWithSize } from './photoLoader'
 
 const cancelled = () => new DOMException('Thumbnail load cancelled', 'AbortError')
 
@@ -16,6 +17,23 @@ export async function generatePhotoThumbnail(
   photo: PhotoDisplayItem,
   limit: number
 ): Promise<Blob> {
+  if (photo.loadThumbnailBlob) {
+    try {
+      const thumbnail = await photo.loadThumbnailBlob()
+      // A successful HTTP response can still contain an unusable cached image.
+      // Validate before caching so retries cannot reuse a broken thumbnail URL.
+      const url = URL.createObjectURL(thumbnail)
+      try {
+        await loadImageUrlWithSize(url)
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+      return thumbnail
+    } catch {
+      // The original remains readable after a restore even if the host thumbnail
+      // is unavailable. Reuse the normal thumbnail generator only on failure.
+    }
+  }
   const source = await readPhotoBlob(photo)
   photo.fileSize = source.size
   photo.fileSizeText = formatFileSize(source.size)
@@ -138,24 +156,22 @@ export function createPhotoThumbnailCache(
       }
       running++
       void generate(entry.photo, entry.size)
-        .then(
-          (blob) => {
-            if (disposed || !entry.users || !entries.has(entry)) {
-              remove(entry)
-              entry.reject(cancelled())
-              return
-            }
-            entry.bytes = blob.size
-            entry.fingerprint = `${entry.photo.fileSize ?? ''}:${entry.photo.lastModified ?? ''}`
-            entry.url = URL.createObjectURL(blob)
-            entry.resolve(entry.url)
-            trim()
-          },
-          (error) => {
+        .then((blob) => {
+          if (disposed || !entry.users || !entries.has(entry)) {
             remove(entry)
-            entry.reject(error)
+            entry.reject(cancelled())
+            return
           }
-        )
+          entry.bytes = blob.size
+          entry.fingerprint = `${entry.photo.fileSize ?? ''}:${entry.photo.lastModified ?? ''}`
+          entry.url = URL.createObjectURL(blob)
+          entry.resolve(entry.url)
+          trim()
+        })
+        .catch((error) => {
+          remove(entry)
+          entry.reject(error)
+        })
         .finally(() => {
           running--
           scheduleDrain()

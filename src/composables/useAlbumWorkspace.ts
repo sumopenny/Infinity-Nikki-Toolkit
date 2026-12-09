@@ -19,7 +19,7 @@ import {
   type PhotoActionInfo,
   type PhotoDisplayItem,
   type PhotoItem,
-  type RecentlyDeletedPhoto
+  type AlbumDeletedPhoto as RecentlyDeletedPhoto
 } from '../utils/photoGrouping'
 import { useSelectionState } from './useSelectionState'
 import { createPhotoThumbnailCache } from '../utils/photoThumbnail'

@@ -12,6 +12,73 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it.each(['valid', 'unreadable', 'request-failed'])(
+  'uses the host thumbnail when valid and falls back to the original only on failure: %s',
+  async (state) => {
+    const host = new Blob(['host']),
+      fallback = new Blob(['generated'])
+    const original = vi.fn(async () => new Blob(['original']))
+    const close = vi.fn()
+    vi.stubGlobal(
+      'Image',
+      class {
+        naturalWidth = 320
+        naturalHeight = 180
+        onload: (() => void) | null = null
+        onerror: (() => void) | null = null
+        set src(value: string) {
+          if (value) queueMicrotask(() => (state === 'valid' ? this.onload?.() : this.onerror?.()))
+        }
+      }
+    )
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => ({ width: 1200, height: 600, close }))
+    )
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.stubGlobal('document', {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: vi.fn() }),
+        toBlob: (done: (blob: Blob) => void) => done(fallback)
+      })
+    })
+    const item = {
+      ...photo('restored'),
+      loadImageBlob: original,
+      loadThumbnailBlob: async () => {
+        if (state === 'request-failed') throw new Error('404')
+        return host
+      }
+    }
+    expect(await generatePhotoThumbnail(item, 512)).toBe(state === 'valid' ? host : fallback)
+    expect(original).toHaveBeenCalledTimes(state === 'valid' ? 0 : 1)
+    expect(revoke).toHaveBeenCalledTimes(state === 'request-failed' ? 0 : 1)
+    expect(item.url).toBeNull()
+  }
+)
+
+it('rejects and clears a failed URL allocation so a later attempt can recover', async () => {
+  const create = vi.spyOn(URL, 'createObjectURL')
+  create
+    .mockImplementationOnce(() => {
+      throw new Error('allocation failed')
+    })
+    .mockReturnValue('blob:recovered')
+  const cache = createPhotoThumbnailCache({ generate: async () => new Blob(['ok']) })
+  const controller = new AbortController(),
+    item = photo('retry')
+  try {
+    await expect(cache.load(item, controller.signal)).rejects.toThrow('allocation failed')
+    expect(cache.stats().count).toBe(0)
+    await expect(cache.load(item, controller.signal)).resolves.toBeTypeOf('string')
+  } finally {
+    controller.abort()
+    cache.dispose()
+  }
+})
+
 it('preserves portrait and landscape ratios and never enlarges a small image', () => {
   expect(thumbnailDimensions(3840, 2160, 512)).toEqual({ width: 512, height: 288 })
   expect(thumbnailDimensions(2160, 3840, 512)).toEqual({ width: 288, height: 512 })

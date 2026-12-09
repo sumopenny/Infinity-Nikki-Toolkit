@@ -60,7 +60,11 @@ export interface PhotoDisplayItem extends ParsedPhotoDate {
   fileSizeText: string
   fileSize?: number
   lastModified?: number
+  loadThumbnailBlob?: () => Promise<Blob>
   loadImageBlob?: () => Promise<Blob>
+  saveMeowFavorite?: (value: boolean) => Promise<void>
+  saveMeowNote?: (value: string, baseline?: string) => Promise<void>
+  trashViaMeowStar?: () => Promise<void>
   note?: string
   favorite?: boolean
 }
@@ -73,6 +77,7 @@ export interface DirectoryPhotoItem extends PhotoDisplayItem {
 
 export interface FilePhotoItem extends PhotoDisplayItem {
   source: 'file'
+  meowStar?: { mediaId: number; accountUid: string; albumKey: string }
   file: File
 }
 
@@ -87,6 +92,13 @@ export function isDirectoryPhoto(photo: PhotoItem): photo is DirectoryPhotoItem 
 }
 
 export function readPhotoFile(photo: PhotoItem): Promise<File> {
+  if (photo.source === 'file' && photo.meowStar && photo.loadImageBlob)
+    return photo
+      .loadImageBlob()
+      .then(
+        (blob) =>
+          new File([blob], photo.name, { type: blob.type, lastModified: photo.lastModified })
+      )
   return photo.source === 'file' ? Promise.resolve(photo.file) : photo.fileHandle.getFile()
 }
 
@@ -114,7 +126,7 @@ export interface ActionGroup {
   isSpecial?: 'none' | 'unparsed'
 }
 
-export interface RecentlyDeletedPhoto extends DirectoryPhotoItem {
+export interface TrashMetadata {
   albumDirectoryHandle?: FileSystemDirectoryHandle
   noteKey?: string
   trashName: string
@@ -123,6 +135,10 @@ export interface RecentlyDeletedPhoto extends DirectoryPhotoItem {
   wasFavorite: boolean
   size: number | null
 }
+
+export type DirectoryDeletedPhoto = DirectoryPhotoItem & TrashMetadata
+export type RecentlyDeletedPhoto = DirectoryDeletedPhoto
+export type AlbumDeletedPhoto = (DirectoryPhotoItem | FilePhotoItem) & TrashMetadata
 
 export interface DateGroup {
   dateKey: string

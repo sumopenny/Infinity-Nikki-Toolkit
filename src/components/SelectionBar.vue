@@ -13,7 +13,9 @@ const glassSurfaceAttributes = {
 export type SelectionBarMode = 'album' | 'favorites' | 'trash' | 'outfit'
 
 defineProps<{
+  allowRemoteMetadata?: boolean
   readOnly?: boolean
+  allowRemoteDelete?: boolean
   readOnlyHint?: string
   mode: SelectionBarMode
   selectedCount: number
@@ -56,9 +58,9 @@ defineEmits<{
         <button
           v-if="mode === 'album' && !allSelectedFavorited"
           type="button"
-          :disabled="isBusy || readOnly"
-          :title="readOnly ? readOnlyHint : undefined"
-          @click="!readOnly && $emit('favorite')"
+          :disabled="isBusy || (readOnly && !allowRemoteMetadata)"
+          :title="readOnly && !allowRemoteMetadata ? readOnlyHint : undefined"
+          @click="(!readOnly || allowRemoteMetadata) && $emit('favorite')"
         >
           <Heart :size="16" aria-hidden="true" />
           <span>{{ messages.favorite }}</span>
@@ -66,9 +68,9 @@ defineEmits<{
         <button
           v-else
           type="button"
-          :disabled="isBusy || readOnly"
-          :title="readOnly ? readOnlyHint : undefined"
-          @click="!readOnly && $emit('unfavorite')"
+          :disabled="isBusy || (readOnly && !allowRemoteMetadata)"
+          :title="readOnly && !allowRemoteMetadata ? readOnlyHint : undefined"
+          @click="(!readOnly || allowRemoteMetadata) && $emit('unfavorite')"
         >
           <HeartOff :size="16" aria-hidden="true" />
           <span>{{ messages.unfavorite }}</span>
@@ -81,7 +83,13 @@ defineEmits<{
           class="selection-danger"
           type="button"
           :disabled="isBusy || readOnly"
-          :title="readOnly ? readOnlyHint : undefined"
+          :title="
+            allowRemoteMetadata
+              ? '喵星图模式暂未接入关联低清照片清理'
+              : readOnly
+                ? readOnlyHint
+                : undefined
+          "
           @click="!readOnly && $emit('deleteRelated')"
         >
           <Trash2 :size="16" aria-hidden="true" />
@@ -90,9 +98,9 @@ defineEmits<{
         <button
           class="selection-danger"
           type="button"
-          :disabled="isBusy || readOnly"
-          :title="readOnly ? readOnlyHint : undefined"
-          @click="!readOnly && $emit('delete')"
+          :disabled="isBusy || (readOnly && !allowRemoteDelete)"
+          :title="allowRemoteDelete ? '移入喵星图回收站' : readOnly ? readOnlyHint : undefined"
+          @click="(!readOnly || allowRemoteDelete) && $emit('delete')"
         >
           <Trash2 :size="16" aria-hidden="true" />
           <span>{{ messages.delete }}</span>

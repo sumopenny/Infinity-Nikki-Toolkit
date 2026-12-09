@@ -1,5 +1,45 @@
 <script setup lang="ts">
+import MeowStarManagement from './components/MeowStarManagement.vue'
+import { createMeowSession, type MeowSession } from './utils/meowStarSession'
+import { discoverMeowService, type MeowPhoto } from './utils/meowStarClient'
+const meowSession = shallowRef<MeowSession | null>(null)
+const meowCatalogue = shallowRef<{ accountUid: string; albumKey: string }[]>([])
+const meowScopeSwitching = ref(false)
+const meowAccountOptions = computed(() => [
+  ...[
+    ...new Set([
+      ...meowCatalogue.value.map((p) => p.accountUid),
+      meowSession.value?.scope.accountUid ?? ''
+    ])
+  ]
+    .filter(Boolean)
+    .sort()
+    .map((value) => ({ value, label: gameAccountLabel(value) }))
+])
+async function switchMeowScope(accountUid: string) {
+  const albumKey = ''
+  const previous = meowSession.value
+  if (!accountUid || !previous || meowScopeSwitching.value || isAnyFileOperationBusy.value) return
+  if (previous.scope.accountUid === accountUid && previous.scope.albumKey === albumKey) return
+  meowScopeSwitching.value = true
+  try {
+    const next = previous.withScope({ accountUid, albumKey })
+    const rows = await next.list('all')
+    if (meowSession.value !== previous || appDisposed || isAnyFileOperationBusy.value) return
+    await openMeowStarAlbum([], next, rows)
+  } catch (error) {
+    showStatus({
+      message: `切换失败，保留原账号和相册。${error instanceof Error ? error.message : String(error)}`,
+      tone: 'warning'
+    })
+  } finally {
+    meowScopeSwitching.value = false
+  }
+}
+
 import { useRouter } from 'vue-router'
+import MeowStarAlbumDialog from './components/MeowStarAlbumDialog.vue'
+const meowStarVisible = ref(false)
 import { viewPaths } from './router'
 import { HOME_TITLE, updatePageMetadata } from './utils/pageMetadata'
 const router = useRouter()
@@ -191,7 +231,7 @@ function openAvatarSimulator() {
   profileAvatarEditor.value = null
   isAvatarSimulatorVisible.value = true
 }
-function openProfileAvatarEditor(uid = gameAlbum.value?.uid) {
+function openProfileAvatarEditor(uid = albumAccountUid.value) {
   if (!uid) return
   profileAvatars.load(uid)
   profileAvatarEditor.value = {
@@ -270,7 +310,7 @@ import {
   type ActionSort,
   type PhotoDisplayItem,
   type PhotoItem,
-  type RecentlyDeletedPhoto
+  type AlbumDeletedPhoto as RecentlyDeletedPhoto
 } from './utils/photoGrouping'
 import {
   clearSavedAlbumDirectoryHandle,
@@ -475,8 +515,9 @@ const directoryState = ref<DirectoryState>({ type: 'none' })
 const gameAlbum = shallowRef<GameAlbumBinding | null>(null)
 const gameAlbumText = computed(() => gameAlbumMessages[language.value])
 const { profiles: gameAlbumProfiles, loadProfile: loadGameAlbumProfile } = useGameAlbumProfiles()
+const albumAccountUid = computed(() => meowSession.value?.scope.accountUid || gameAlbum.value?.uid)
 const gameAlbumProfile = computed(() =>
-  gameAlbum.value ? (gameAlbumProfiles.get(gameAlbum.value.uid) ?? undefined) : undefined
+  albumAccountUid.value ? (gameAlbumProfiles.get(albumAccountUid.value) ?? undefined) : undefined
 )
 const gameAccountOptions = computed(() =>
   (gameAlbum.value?.accountUids ?? []).map((uid) => ({
@@ -1007,7 +1048,7 @@ const {
   movePhotosToTrash,
   restoreTrashPhotos,
   permanentlyDeleteTrashPhotos,
-  deleteAllTrash
+  deleteAllTrash: deleteLocalTrash
 } = usePhotoTrashActions({
   albumDirectoryHandle,
   photos,
@@ -1051,9 +1092,24 @@ const {
   openConfirmDialog
 })
 
-watch([() => gameAlbum.value?.accountUids, cleanupAccounts], (accountLists) => {
-  accountLists.forEach((uids) => uids?.forEach(loadGameAlbumProfile))
-})
+watch(
+  [
+    () => gameAlbum.value?.accountUids,
+    cleanupAccounts,
+    () =>
+      meowSession.value
+        ? [
+            ...new Set([
+              meowSession.value.scope.accountUid,
+              ...meowCatalogue.value.map((p) => p.accountUid)
+            ])
+          ].filter(Boolean)
+        : []
+  ],
+  (accountLists) => {
+    accountLists.forEach((uids) => uids?.forEach(loadGameAlbumProfile))
+  }
+)
 
 function openCleanupDialog() {
   if (isCompatibleAlbum.value) {
@@ -1074,6 +1130,14 @@ function deleteMatchingLowQualityPhotos() {
 }
 // 通用通知、偏好与持久化
 async function resolveActionCandidateUids(): Promise<string[]> {
+  if (meowSession.value)
+    return [
+      ...new Set(
+        photos.value.flatMap((p) =>
+          p.source === 'file' && p.meowStar?.accountUid ? [p.meowStar.accountUid] : []
+        )
+      )
+    ]
   if (isCompatibleAlbum.value) return getSavedCameraParamUids()
   const source = await ensureSharedOutfitSource(true, false)
   if (!source) return getSavedCameraParamUids()
@@ -1159,6 +1223,10 @@ async function replaceAlbum(
     releasePhotoUrls(nextRecentlyDeleted)
     return
   }
+  meowSession.value = null
+  try {
+    localStorage.removeItem('nikkicube.meow.connection')
+  } catch {}
   gameAlbum.value = options.game ?? null
   if (options.game) authorizedGameDirectory.value = options.game.root
   isCompatibleAlbum.value = false
@@ -1175,6 +1243,23 @@ async function replaceAlbum(
 }
 
 async function setAlbumFavorites(targets: PhotoItem[], favorite: boolean) {
+  if (meowSession.value) {
+    if (isAnyFileOperationBusy.value) return
+    return operations.run('photo-favorites', async () => {
+      try {
+        for (const photo of targets) {
+          if (!photo.saveMeowFavorite) throw new Error('照片连接不可用')
+          await photo.saveMeowFavorite(favorite)
+          photo.favorite = favorite
+        }
+      } catch (error) {
+        showStatus({
+          message: error instanceof Error ? error.message : String(error),
+          tone: 'error'
+        })
+      }
+    })
+  }
   const directory = albumDirectoryHandle.value
   if (
     !directory ||
@@ -1318,6 +1403,51 @@ async function recoverNotes(choice: string | null) {
     })
 }
 
+async function openMeowStarAlbum(
+  items: import('./utils/photoGrouping').FilePhotoItem[],
+  session: MeowSession,
+  rows?: MeowPhoto[]
+) {
+  if (isAnyFileOperationBusy.value) return
+  await operations.waitForPending()
+  if (appDisposed) return
+  if (!session.scope.accountUid) {
+    const allRows = rows ?? (await session.list('all'))
+    const uid = session.catalogue
+      .map((p) => p.accountUid)
+      .filter(Boolean)
+      .sort()[0]
+    if (!uid) {
+      showStatus({ message: '未找到可读取的账号，请先在喵星图扫描高画质相册。', tone: 'info' })
+      return
+    }
+    const catalogue = session.catalogue
+    session = session.withScope({ accountUid: uid, albumKey: '' })
+    session.catalogue = catalogue
+    rows = allRows.filter((p) => p.accountUid === uid)
+    items = []
+  }
+  resetLoadedAlbumState()
+  albumDirectoryHandle.value = null
+  isCompatibleAlbum.value = true
+  meowSession.value = session
+  directoryState.value = {
+    type: 'selected',
+    name: '喵星图相册'
+  }
+  photos.value = items
+  activeView.value = 'all'
+  albumNoteDialogRef.value?.reset()
+  meowStarVisible.value = false
+  try {
+    localStorage.setItem(
+      'nikkicube.meow.connection',
+      JSON.stringify({ base: session.base, scope: session.scope })
+    )
+  } catch {}
+  await refreshMeowAlbum(false, rows)
+}
+
 function cancelCompatibleAlbum() {
   suppressNextFocusRefresh.value = false
 }
@@ -1336,6 +1466,9 @@ async function loadCompatibleAlbum(event: Event) {
     }
     await operations.waitForPending()
     if (appDisposed) return
+    try {
+      localStorage.removeItem('nikkicube.meow.connection')
+    } catch {}
     resetLoadedAlbumState()
     albumDirectoryHandle.value = null
     isCompatibleAlbum.value = true
@@ -1409,6 +1542,7 @@ async function downloadCompatiblePhotos(source: PhotoItem[]) {
 
 /** 清除页面内已加载的相册和选择状态。参数：无。 */
 function resetLoadedAlbumState() {
+  meowSession.value = null
   gameAlbum.value = null
   photoFavoritesOnly.value = false
   albumNotes.value = undefined
@@ -1426,6 +1560,9 @@ function resetLoadedAlbumState() {
 
 /** 清除保存的目录授权和当前页面状态。参数：无。 */
 async function clearDirectory() {
+  try {
+    localStorage.removeItem('nikkicube.meow.connection')
+  } catch {}
   if (isAnyFileOperationBusy.value) return
   try {
     await clearSavedAlbumDirectoryHandle()
@@ -1754,6 +1891,10 @@ const removeRouteGuard = router.beforeEach(async (to, from) => {
   const view = to.meta.view as AlbumView | undefined
   const layoutView = view && viewForLayout(view)
   if (layoutView && layoutView !== view) return { path: viewPaths[layoutView], replace: true }
+  if (view === 'trash' && meowSession.value) {
+    await refreshMeowAlbum()
+    return
+  }
   if (view === 'trash' && isCompatibleAlbum.value) {
     showStatus({ message: compatibleMessages.value.trash, tone: 'info' })
     return false
@@ -1785,7 +1926,8 @@ const removeRouteEffects = router.afterEach((to, from, failure) => {
     view === 'outfits' && !compactLayout.value && !isOutfitGuideDismissed.value
   if (view === 'all' || view === 'trash' || (view === 'landing' && !compactLayout.value)) {
     void startupReady.then(() => {
-      if (!appDisposed && activeView.value === view) return resumeSavedDirectory()
+      if (!appDisposed && activeView.value === view && !meowSession.value)
+        return resumeSavedDirectory()
     })
   }
   if (view === 'trash' && albumDirectoryHandle.value) void refreshAlbum(false)
@@ -2105,12 +2247,215 @@ async function closePhotoTransfer() {
 }
 
 /** 将当前普通视图的选中照片移到最近删除。参数：无。 */
+function disconnectMeowAlbum() {
+  try {
+    localStorage.removeItem('nikkicube.meow.connection')
+  } catch {}
+  resetLoadedAlbumState()
+  isCompatibleAlbum.value = false
+  directoryState.value = { type: 'none' }
+  activeView.value = 'all'
+}
+async function restoreMeowConnection() {
+  await startupReady
+  if (appDisposed || meowSession.value || isAnyFileOperationBusy.value) return
+  try {
+    const saved = JSON.parse(localStorage.getItem('nikkicube.meow.connection') || 'null')
+    if (
+      !saved ||
+      typeof saved.base !== 'string' ||
+      typeof saved.scope?.accountUid !== 'string' ||
+      typeof saved.scope?.albumKey !== 'string'
+    )
+      return
+    const scope = { accountUid: saved.scope.accountUid, albumKey: '' }
+    let session = createMeowSession(saved.base, '', undefined, scope)
+    const initialAlbum = photos.value
+    let rows
+    try {
+      rows = await session.list()
+    } catch {
+      const base = await discoverMeowService(new AbortController().signal)
+      session = createMeowSession(base, '', undefined, scope)
+      rows = await session.list()
+    }
+    if (photos.value !== initialAlbum) return
+    if (appDisposed || meowSession.value || isAnyFileOperationBusy.value) return
+    await openMeowStarAlbum(
+      await Promise.all(
+        rows.filter((p) => !p.missing && !p.corrupted).map((p) => session.snapshot(p))
+      ),
+      session
+    )
+  } catch {
+    showStatus({ message: '上次的喵星图连接暂不可用，请启动服务后重新连接。', tone: 'info' })
+  }
+}
+function refreshMeowOnFocus() {
+  if (
+    meowSession.value &&
+    !document.hidden &&
+    !meowRefreshPending &&
+    !isAnyFileOperationBusy.value &&
+    !confirmDialog.value.visible &&
+    !albumNoteDialogRef.value?.visible
+  )
+    void refreshMeowAlbum(true)
+}
+async function refreshMeowAlbum(silent = false, prefetched?: MeowPhoto[]): Promise<void> {
+  const session = meowSession.value
+  if (!session) return
+  if (meowRefreshPending) {
+    await meowRefreshPending
+    if (meowSession.value === session && meowRefreshSession !== session)
+      return refreshMeowAlbum(silent, prefetched)
+    return
+  }
+  meowRefreshSession = session
+  let finishRefresh!: () => void
+  meowRefreshPending = new Promise<void>((resolve) => {
+    finishRefresh = resolve
+  })
+  try {
+    const allRows = prefetched ?? (await session.list('all'))
+    const rows = allRows.filter((p) => !p.deleted)
+    const deleted = await session.trashSnapshots(allRows.filter((p) => p.deleted))
+    const items = await Promise.all(
+      rows.filter((p) => !p.missing && !p.corrupted).map((p) => session.snapshot(p))
+    )
+    if (
+      meowSession.value !== session ||
+      isAnyFileOperationBusy.value ||
+      albumNoteDialogRef.value?.visible
+    ) {
+      if (activeOperation.value !== 'trash' || meowSession.value !== session) return
+    }
+    meowCatalogue.value = session.catalogue
+    // Reuse unchanged records so refresh does not discard loaded images or selection.
+    const old = new Map(photos.value.map((p) => [p.id, p]))
+    const next = items.map((item) => {
+      const existing = old.get(item.id)
+      if (
+        existing &&
+        existing.name === item.name &&
+        existing.lastModified === item.lastModified &&
+        existing.fileSize === item.fileSize
+      ) {
+        existing.note = item.note
+        existing.favorite = item.favorite
+        old.delete(item.id)
+        return existing
+      }
+      return item
+    })
+    for (const item of old.values()) releasePhotoUrl(item)
+    photos.value = next
+    const oldTrash = new Map(recentlyDeleted.value.map((p) => [p.id, p]))
+    const mergedTrash = deleted.map((item) => {
+      const existing = oldTrash.get(item.id)
+      if (
+        existing &&
+        existing.name === item.name &&
+        existing.lastModified === item.lastModified &&
+        existing.size === item.size
+      ) {
+        Object.assign(existing, {
+          note: item.note,
+          favorite: item.favorite,
+          deletedAt: item.deletedAt
+        })
+        oldTrash.delete(item.id)
+        return existing
+      }
+      return item
+    })
+    for (const item of oldTrash.values()) releasePhotoUrl(item)
+    recentlyDeleted.value = mergedTrash
+    const valid = new Set(next.map((p) => p.id))
+    selectedIds.value = new Set([...selectedIds.value].filter((id) => valid.has(id)))
+    trashSelectedIds.value = new Set(
+      [...trashSelectedIds.value].filter((id) => deleted.some((p) => p.id === id))
+    )
+    if (currentPreview.value)
+      currentPreview.value =
+        (activeView.value === 'trash' ? mergedTrash : next).find(
+          (p) => p.id === currentPreview.value?.id
+        ) ?? null
+  } catch (error) {
+    if (!silent && meowSession.value === session)
+      showStatus({
+        message: `喵星图刷新失败，保留上次列表。${error instanceof Error ? error.message : error}`,
+        tone: 'warning'
+      })
+  } finally {
+    meowRefreshPending = null
+    finishRefresh()
+  }
+}
+const meowBatchController = shallowRef<AbortController | null>(null)
+let meowRefreshPending: Promise<void> | null = null
+let meowRefreshSession: MeowSession | null = null
+let meowRefreshTimer: number | undefined
+async function runMeowTrash(
+  action: 'trash' | 'restore' | 'permanent-delete',
+  targets: PhotoItem[]
+) {
+  const session = meowSession.value
+  if (!session || !targets.length || isAnyFileOperationBusy.value) return
+  if (meowRefreshPending) {
+    showStatus({ message: '正在刷新，请稍后操作', tone: 'info' })
+    return
+  }
+  const ids = targets.map((p) => (p.source === 'file' ? p.meowStar?.mediaId : undefined))
+  if (ids.some((id) => !id)) return
+  if (
+    action !== 'restore' &&
+    !(await openConfirmDialog({
+      title: action === 'trash' ? '移入喵星图回收站' : '彻底删除选中照片',
+      message:
+        action === 'trash'
+          ? `将当前范围内 ${ids.length} 张照片从图库隐藏？原文件仍保留。`
+          : `处理当前范围内 ${ids.length} 张真实照片文件，默认移入系统回收站。成功后不能在喵星图恢复；宿主还会按自身规则处理同图衍生副本。仅提交当前范围的选中记录，不调用全库清空。`,
+      tone: 'warning',
+      confirmLabel: '确认'
+    }))
+  )
+    return
+  if (meowSession.value !== session || isAnyFileOperationBusy.value) return
+  activeOperation.value = 'trash'
+  meowBatchController.value = new AbortController()
+  try {
+    await session.batch(
+      action,
+      ids as number[],
+      (done, total) => showStatus({ message: `已完成 ${done}/${total} 项`, tone: 'info' }),
+      meowBatchController.value.signal
+    )
+    showStatus({ message: '操作完成', tone: 'success' })
+  } catch (error) {
+    showStatus({ message: String(error), tone: 'warning' })
+  } finally {
+    meowBatchController.value = null
+    await refreshMeowAlbum()
+    activeOperation.value = null
+  }
+}
+async function deleteMeowStarPhotos(targets: PhotoItem[]) {
+  await runMeowTrash('trash', targets)
+}
 async function deleteSelectedPhotos() {
+  if (meowSession.value) return deleteMeowStarPhotos(scopedSelectedPhotos.value)
   await movePhotosToTrash(scopedSelectedPhotos.value)
+}
+async function deleteAllTrash() {
+  if (meowSession.value) return runMeowTrash('permanent-delete', recentlyDeleted.value)
+  return deleteLocalTrash()
 }
 
 /** 将当前预览照片移到最近删除。参数：无。 */
 async function deleteCurrentPreview() {
+  if (currentPreview.value?.trashViaMeowStar)
+    return deleteMeowStarPhotos([currentPreview.value as PhotoItem])
   if (
     !currentPreview.value ||
     !('fileHandle' in currentPreview.value) ||
@@ -2122,6 +2467,11 @@ async function deleteCurrentPreview() {
 
 /** 恢复当前选中的最近删除照片。参数：无。 */
 async function restoreSelectedTrash() {
+  if (meowSession.value)
+    return runMeowTrash(
+      'restore',
+      recentlyDeleted.value.filter((p) => trashSelectedIds.value.has(p.id))
+    )
   await restoreTrashPhotos(
     recentlyDeleted.value.filter((photo) => trashSelectedIds.value.has(photo.id))
   )
@@ -2129,6 +2479,11 @@ async function restoreSelectedTrash() {
 
 /** 永久删除当前选中的最近删除照片。参数：无。 */
 async function permanentlyDeleteSelectedTrash() {
+  if (meowSession.value)
+    return runMeowTrash(
+      'permanent-delete',
+      recentlyDeleted.value.filter((p) => trashSelectedIds.value.has(p.id))
+    )
   await permanentlyDeleteTrashPhotos(
     recentlyDeleted.value.filter((photo) => trashSelectedIds.value.has(photo.id))
   )
@@ -2136,12 +2491,16 @@ async function permanentlyDeleteSelectedTrash() {
 
 /** 恢复当前最近删除预览照片。参数：无。 */
 async function restoreCurrentTrashPreview() {
+  if (meowSession.value && currentPreview.value && activeView.value === 'trash')
+    return runMeowTrash('restore', [currentPreview.value as PhotoItem])
   if (!currentPreview.value || activeView.value !== 'trash') return
   await restoreTrashPhotos([currentPreview.value as RecentlyDeletedPhoto], true)
 }
 
 /** 永久删除当前最近删除预览照片。参数：无。 */
 async function permanentlyDeleteCurrentTrashPreview() {
+  if (meowSession.value && currentPreview.value && activeView.value === 'trash')
+    return runMeowTrash('permanent-delete', [currentPreview.value as PhotoItem])
   if (!currentPreview.value || activeView.value !== 'trash') return
   await permanentlyDeleteTrashPhotos([currentPreview.value as RecentlyDeletedPhoto], {
     keepPreviewOpen: true
@@ -2258,7 +2617,11 @@ onMounted(() => {
   })
   window.addEventListener('resize', updateSidebarStickyOffset)
   window.addEventListener('nuan-directory-restored', refreshAfterDirectoryRestore)
+  document.addEventListener('visibilitychange', refreshMeowOnFocus)
+  window.addEventListener('focus', refreshMeowOnFocus)
+  meowRefreshTimer = window.setInterval(refreshMeowOnFocus, 30000)
   window.addEventListener('focus', scheduleFocusRefresh)
+  void restoreMeowConnection()
   document.addEventListener('visibilitychange', scheduleFocusRefresh)
 })
 
@@ -2269,6 +2632,9 @@ onBeforeUnmount(() => {
   topBarResizeObserver?.disconnect()
   window.removeEventListener('resize', updateSidebarStickyOffset)
   window.removeEventListener('nuan-directory-restored', refreshAfterDirectoryRestore)
+  document.removeEventListener('visibilitychange', refreshMeowOnFocus)
+  window.clearInterval(meowRefreshTimer)
+  window.removeEventListener('focus', refreshMeowOnFocus)
   window.removeEventListener('focus', scheduleFocusRefresh)
   document.removeEventListener('visibilitychange', scheduleFocusRefresh)
 })
@@ -2280,6 +2646,20 @@ function importAllDataFromMenu() {
 </script>
 
 <template>
+  <button
+    v-if="meowBatchController"
+    class="meow-cancel-operation"
+    @click="meowBatchController?.abort()"
+    >停止后续批次（已发送的操作会继续完成）</button
+  >
+  <MeowStarAlbumDialog
+    v-if="meowStarVisible"
+    :session="meowSession"
+    :account-label="gameAccountLabel"
+    :load-profile="loadGameAlbumProfile"
+    @close="meowStarVisible = false"
+    @open-album="openMeowStarAlbum"
+  />
   <div
     ref="appShellRef"
     class="app-shell"
@@ -2300,14 +2680,16 @@ function importAllDataFromMenu() {
       :active-view="activeView"
       :directory-supported="directorySupported"
       :directory-name="
-        isCompatibleAlbum ? `${directoryName} · ${compatibleMessages.readOnly}` : directoryName
+        isCompatibleAlbum && !meowSession
+          ? `${directoryName} · ${compatibleMessages.readOnly}`
+          : directoryName
       "
       :is-loading="isLoading || activeOperation === 'all-data-backup'"
       :backup-disabled="allBackupDisabled"
       :has-backup-data="hasBackupData"
       :is-deleting="isDeleting || isTrashBusy"
       :has-album-directory="hasAlbum"
-      :game-album-uid="gameAlbum?.uid"
+      :game-album-uid="albumAccountUid"
       :load-profile="loadGameAlbumProfile"
       :profile-avatar-editing="isAvatarSimulatorVisible && !!profileAvatarEditor"
       :game-album-profile="gameAlbumProfile"
@@ -2345,7 +2727,11 @@ function importAllDataFromMenu() {
       @choose-compatible="chooseCompatibleAlbum"
       :compatible-label="compatibleMessages.open"
       :album-read-only="isCompatibleAlbum"
-      :read-only-hint="compatibleMessages.writeDisabled"
+      :read-only-hint="
+        meowSession
+          ? '喵星图模式暂未接入专项清理所需的目录访问能力'
+          : compatibleMessages.writeDisabled
+      "
       @clear-directory="clearDirectory"
       @open-cleanup="openCleanupDialog"
       @open-redeem-codes="isRedeemCodesVisible = true"
@@ -2790,6 +3176,13 @@ function importAllDataFromMenu() {
             </div>
             <div class="album-entry-alternatives" :class="{ 'is-single': compactLayout }">
               <button
+                type="button"
+                class="album-compatible-button album-entry-option"
+                :disabled="isAnyFileOperationBusy"
+                @click="meowStarVisible = true"
+                >通过喵星图读取相册</button
+              >
+              <button
                 class="album-compatible-button album-entry-option"
                 type="button"
                 :disabled="isAnyFileOperationBusy"
@@ -2856,6 +3249,16 @@ function importAllDataFromMenu() {
             </div>
             <div v-else-if="activeView === 'all'" class="photo-title-row">
               <h2 class="photo-header-title">{{ viewTitle }}</h2>
+              <div v-if="meowSession" class="photo-account-switch">
+                <DialogChoiceMenu
+                  :model-value="meowSession.scope.accountUid"
+                  :label="gameAlbumText.switchAccount"
+                  :trigger-label="`${gameAlbumProfile?.nickname || gameAccountLabel(meowSession.scope.accountUid)} · ${gameAlbumText.switchAccount}`"
+                  :options="meowAccountOptions"
+                  :disabled="isAnyFileOperationBusy || meowScopeSwitching"
+                  @update:model-value="switchMeowScope($event)"
+                />
+              </div>
               <div v-if="gameAlbum && gameAccountOptions.length > 1" class="photo-account-switch">
                 <DialogChoiceMenu
                   :model-value="gameAlbum.uid"
@@ -2872,8 +3275,14 @@ function importAllDataFromMenu() {
                 <button
                   class="photo-trash-button"
                   type="button"
-                  :disabled="navigationBusy || isCompatibleAlbum"
-                  :title="isCompatibleAlbum ? compatibleMessages.trash : undefined"
+                  :disabled="navigationBusy || (isCompatibleAlbum && !meowSession)"
+                  :title="
+                    meowSession
+                      ? '喵星图回收站'
+                      : isCompatibleAlbum
+                        ? compatibleMessages.trash
+                        : undefined
+                  "
                   @click="changeAlbumView('trash')"
                 >
                   <Trash2 :size="16" aria-hidden="true" />{{ locale.viewNav.recentlyDeleted }}
@@ -2959,7 +3368,13 @@ function importAllDataFromMenu() {
             ><button
               type="button"
               :disabled="isAnyFileOperationBusy || isCompatibleAlbum"
-              :title="isCompatibleAlbum ? compatibleMessages.writeDisabled : undefined"
+              :title="
+                meowSession
+                  ? '喵星图模式暂未接入照片上传与导入能力'
+                  : isCompatibleAlbum
+                    ? compatibleMessages.writeDisabled
+                    : undefined
+              "
               @click="openPhotoImportPicker"
             >
               <Download :size="16" aria-hidden="true" />{{
@@ -2980,6 +3395,14 @@ function importAllDataFromMenu() {
                 <span>{{ locale.grid.autoParseActions }}</span>
                 <span class="auto-parse-actions-help" aria-hidden="true">?</span>
               </label>
+              <button
+                v-if="meowSession"
+                type="button"
+                disabled
+                title="喵星图模式暂未接入专项清理所需的目录访问能力"
+              >
+                {{ locale.topBar.specialCleanup }}（暂不可用）
+              </button>
 
               <button
                 type="button"
@@ -2992,12 +3415,21 @@ function importAllDataFromMenu() {
               </button>
             </template></CollectionActions
           >
+          <MeowStarManagement
+            v-if="meowSession && activeView === 'all'"
+            :session="meowSession"
+            :disabled="isAnyFileOperationBusy"
+            @busy="activeOperation = $event ? 'loading' : null"
+            @replace="refreshMeowAlbum()"
+            @reconnect="meowStarVisible = true"
+            @disconnect="disconnectMeowAlbum"
+          />
           <p v-if="activeView === 'trash'">{{
             locale.trash.totalSummary(recentlyDeleted.length, trashTotalSizeText)
           }}</p>
         </header>
         <div
-          v-if="isCompatibleAlbum && activeView === 'all'"
+          v-if="isCompatibleAlbum && !meowSession && activeView === 'all'"
           class="compatible-album-notice"
           role="status"
         >
@@ -3084,7 +3516,7 @@ function importAllDataFromMenu() {
           @clear-notice="clearOperationStatus('resonance')"
         />
         <RecentlyDeletedGrid
-          v-else-if="albumDirectoryHandle && activeView === 'trash'"
+          v-else-if="(albumDirectoryHandle || meowSession) && activeView === 'trash'"
           :thumbnail-cache="albumThumbnailCache"
           :photos="recentlyDeleted"
           :selected-ids="trashSelectedIds"
@@ -3118,7 +3550,7 @@ function importAllDataFromMenu() {
           :thumbnail-cache="albumThumbnailCache"
           :language="language"
           v-else-if="hasAlbum && !isCameraFavoritesView"
-          :read-only="isCompatibleAlbum || notesBlocked"
+          :read-only="(isCompatibleAlbum && !meowSession) || notesBlocked"
           :read-only-hint="notesBlocked ? noteLockedHint : compatibleMessages.writeDisabled"
           :date-groups="formattedDateGroups"
           :action-groups="actionGroups"
@@ -3170,7 +3602,14 @@ function importAllDataFromMenu() {
     />
 
     <SelectionBar
-      :read-only="(isCompatibleAlbum || notesBlocked) && activeView !== 'outfits'"
+      :allow-remote-metadata="!!meowSession"
+      :allow-remote-delete="
+        scopedSelectedPhotos.length > 0 && scopedSelectedPhotos.every((p) => !!p.trashViaMeowStar)
+      "
+      :read-only="
+        ((isCompatibleAlbum && !(meowSession && activeView === 'trash')) || notesBlocked) &&
+        activeView !== 'outfits'
+      "
       :read-only-hint="notesBlocked ? noteLockedHint : compatibleMessages.writeDisabled"
       v-if="
         activeView !== 'home' &&
@@ -3236,12 +3675,17 @@ function importAllDataFromMenu() {
     />
 
     <Lightbox
+      :allow-remote-metadata="!!meowSession"
+      :allow-remote-delete="!!currentPreview?.trashViaMeowStar"
       :rotate-source="
         activeView === 'trash' || (activeView === 'outfits' && !currentPreviewOutfit?.image)
           ? undefined
           : rotatePreviewSource
       "
-      :read-only="(isCompatibleAlbum || notesBlocked) && activeView !== 'outfits'"
+      :read-only="
+        ((isCompatibleAlbum && !(meowSession && activeView === 'trash')) || notesBlocked) &&
+        activeView !== 'outfits'
+      "
       :read-only-hint="notesBlocked ? noteLockedHint : compatibleMessages.writeDisabled"
       :photo="currentPreview"
       :has-previous="hasPreviousPreview"

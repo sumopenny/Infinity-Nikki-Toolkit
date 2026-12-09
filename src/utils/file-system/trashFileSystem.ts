@@ -6,7 +6,7 @@ import {
   datePartsFromTimestamp,
   parsePhotoDate,
   type PhotoItem,
-  type RecentlyDeletedPhoto
+  type DirectoryDeletedPhoto as RecentlyDeletedPhoto
 } from '../photoGrouping'
 import { formatFileSize, releasePhotoUrl } from './photoUrl'
 import { runWithConcurrency } from '../concurrency'

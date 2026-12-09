@@ -46,6 +46,12 @@ function report(error: unknown) {
   } else emit('status', props.createErrorStatus(error, { type: 'readFailed' }))
 }
 async function open(item: PhotoDisplayItem | null) {
+  if (item?.saveMeowNote && !props.disabled) {
+    photo.value = item as PhotoItem
+    baseline = item.note ?? ''
+    visible.value = true
+    return
+  }
   const directory = props.directory
   if (props.blocked || !directory || !item || !('fileHandle' in item) || props.disabled) return
   const request = ++generation
@@ -67,6 +73,18 @@ function close() {
 async function save(value: string) {
   const directory = props.directory
   const item = photo.value
+  if (item?.saveMeowNote && !props.disabled) {
+    return run(async () => {
+      try {
+        await item.saveMeowNote!(value, baseline)
+        item.note = value
+        reset()
+        emit('status', { type: 'custom', message: props.locale.grid.noteSaved, tone: 'success' })
+      } catch (error) {
+        report(error)
+      }
+    })
+  }
   if (!directory || !item || props.disabled) return
   const request = generation
   return run(async () => {

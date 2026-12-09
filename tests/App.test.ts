@@ -26,6 +26,7 @@ function mount(component: typeof App, options: any = {}) {
 
 enableAutoUnmount(afterEach)
 import App from '../src/App.vue'
+import { createMeowSession } from '../src/utils/meowStarSession'
 import { messages } from '../src/i18n'
 import { gameAlbumMessages } from '../src/i18n/messages/gameAlbum'
 import {
@@ -204,6 +205,130 @@ function mountAlbum(options = {}) {
 }
 
 describe('App lifecycle coordination', () => {
+  it('routes remote trash into the shared page and keeps the selected account scope', async () => {
+    vi.stubGlobal(
+      'AbortSignal',
+      class extends AbortSignal {
+        static any(signals: AbortSignal[]) {
+          return signals[0]
+        }
+      }
+    )
+    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
+    const row = {
+      id: 1,
+      fileName: '2026_12_09_12_00.jpg',
+      accountUid: '100128456',
+      albumKey: 'high',
+      fileSize: 12,
+      deleted: true,
+      deletedAt: '2026-12-09T05:00:00Z',
+      missing: false,
+      corrupted: false
+    }
+    const session = createMeowSession(
+      'https://127.0.0.1:27124',
+      '',
+      async (url, init) => {
+        if (url.endsWith('/operation')) {
+          expect(JSON.parse(String(init.body))).toMatchObject({ action: 'restore', ids: [1] })
+          row.deleted = false
+          return new Response(JSON.stringify({ affected: 1 }))
+        }
+        if (url.endsWith('/thumbnail') || url.endsWith('/original'))
+          return new Response('image bytes', { headers: { 'Content-Type': 'image/jpeg' } })
+        return new Response(
+          JSON.stringify({ items: [row, { ...row, id: 2, accountUid: 'B' }], nextCursor: null })
+        )
+      },
+      { accountUid: '100128456', albumKey: 'high' }
+    )
+    const wrapper = mountAlbum({
+      global: {
+        stubs: {
+          MeowStarAlbumDialog: true,
+          RecentlyDeletedGrid: true,
+          MeowStarManagement: true,
+          PhotoGrid: true
+        }
+      }
+    })
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('喵星图'))!
+      .trigger('click')
+    wrapper.getComponent({ name: 'MeowStarAlbumDialog' }).vm.$emit('openAlbum', [], session)
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'TopBar' }).props('gameAlbumUid')).toBe('100128456')
+    expect(wrapper.getComponent({ name: 'TopBar' }).props('gameAlbumProfile')?.nickname).toBe(
+      '相册昵称'
+    )
+    await wrapper.find('.photo-trash-button').trigger('click')
+    await flushPromises()
+    await vi.waitFor(() =>
+      expect(wrapper.findComponent({ name: 'RecentlyDeletedGrid' }).exists()).toBe(true)
+    )
+    const rows = wrapper.getComponent({ name: 'RecentlyDeletedGrid' }).props('photos')
+    expect(wrapper.text()).not.toContain('喵星图刷新失败')
+    expect(wrapper.getComponent({ name: 'OperationNotice' }).props('notices')).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ message: expect.stringContaining('喵星图刷新失败') })
+      ])
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0].meowStar.accountUid).toBe('100128456')
+    expect(rows[0]).not.toHaveProperty('fileHandle')
+    expect(wrapper.findComponent({ name: 'MeowStarManagement' }).exists()).toBe(false)
+    wrapper.getComponent({ name: 'RecentlyDeletedGrid' }).vm.$emit('togglePhoto', rows[0].id)
+    await nextTick()
+    wrapper.getComponent({ name: 'SelectionBar' }).vm.$emit('restore')
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'RecentlyDeletedGrid' }).props('photos')).toHaveLength(0)
+    wrapper.getComponent({ name: 'AlbumViewSwitcher' }).vm.$emit('changeView', 'all')
+    await flushPromises()
+    const restored = wrapper.getComponent({ name: 'PhotoGrid' }).props('dateGroups')[0].photos[0]
+    expect(restored.id).toBe(rows[0].id)
+    expect(restored).not.toBe(rows[0])
+    expect((await restored.loadThumbnailBlob()).size).toBe(11)
+    expect((await restored.loadImageBlob()).size).toBe(11)
+    const accountMenu = () =>
+      wrapper
+        .findAllComponents({ name: 'DialogChoiceMenu' })
+        .find((menu) => menu.props('label') === '切换账号')!
+    expect(accountMenu().props('options')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ value: '100128456' }),
+        expect.objectContaining({ value: 'B' })
+      ])
+    )
+    accountMenu().vm.$emit('update:modelValue', 'B')
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'MeowStarAlbumDialog' }).exists()).toBe(false)
+    expect(accountMenu().props('modelValue')).toBe('B')
+    expect(wrapper.getComponent({ name: 'TopBar' }).props('gameAlbumUid')).toBe('B')
+    expect(wrapper.getComponent({ name: 'TopBar' }).props('gameAlbumProfile')).toBeUndefined()
+    expect(accountMenu().props('options')[0].label).toContain('相册昵称')
+    expect(
+      wrapper.getComponent({ name: 'PhotoGrid' }).props('dateGroups')[0].photos[0].meowStar
+        .accountUid
+    ).toBe('B')
+    expect(JSON.parse(localStorage.getItem('nikkicube.meow.connection')!).scope).toEqual({
+      accountUid: 'B',
+      albumKey: ''
+    })
+    expect(
+      accountMenu()
+        .props('options')
+        .some((option: { value: string }) => option.value === '')
+    ).toBe(false)
+    accountMenu().vm.$emit('update:modelValue', '')
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'PhotoGrid' }).props('dateGroups')[0].photos).toHaveLength(
+      1
+    )
+    localStorage.removeItem('nikkicube.meow.connection')
+  })
   it('loads the home count without constructing the outfit collection', async () => {
     getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
     vi.mocked(readOutfitCount).mockResolvedValue(7)

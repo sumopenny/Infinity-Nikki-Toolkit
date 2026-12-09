@@ -6,7 +6,10 @@ import { computed } from 'vue'
 import { Trash2 } from 'lucide-vue-next'
 import type { Language, LocaleMessages } from '../i18n'
 import type { ThumbnailMode, ThumbnailSize } from '../types/thumbnail'
-import type { PhotoDisplayItem, RecentlyDeletedPhoto } from '../utils/photoGrouping'
+import type {
+  PhotoDisplayItem,
+  AlbumDeletedPhoto as RecentlyDeletedPhoto
+} from '../utils/photoGrouping'
 import type { createPhotoThumbnailCache } from '../utils/photoThumbnail'
 import LazyPhotoImage from './LazyPhotoImage.vue'
 import WindowedPhotoBatch from './WindowedPhotoBatch.vue'
@@ -98,7 +101,11 @@ function formatDeletedAt(deletedAt: number): string {
               :failure-text="messages.imageLoadFailed"
             />
             <div class="photo-overlay"
-              ><span>{{ messages.deletedAt(formatDeletedAt(photo.deletedAt)) }}</span></div
+              ><span>{{
+                photo.deletedAt
+                  ? messages.deletedAt(formatDeletedAt(photo.deletedAt))
+                  : '删除时间未知'
+              }}</span></div
             >
             <PhotoSelectionBadge :selected="selectedIds.has(photo.id)" :language="language" />
           </div>

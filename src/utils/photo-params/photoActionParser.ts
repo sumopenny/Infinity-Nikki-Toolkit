@@ -8,7 +8,7 @@ export const PHOTO_ACTION_PARSER_VERSION = 'v2'
 type DecodedPhoto = { photo?: Record<string, unknown> }
 
 export function photoActionFingerprint(albumKey: string, photo: PhotoItem): string {
-  return `${albumKey}|${photo.name}|${photo.fileSize ?? ''}|${photo.lastModified ?? ''}|${PHOTO_ACTION_PARSER_VERSION}|${PHOTO_ACTION_CATALOG_VERSION}`
+  return `${albumKey}${photo.source === 'file' && photo.meowStar ? `:${photo.meowStar.accountUid}:${photo.meowStar.mediaId}` : ''}|${photo.name}|${photo.fileSize ?? ''}|${photo.lastModified ?? ''}|${PHOTO_ACTION_PARSER_VERSION}|${PHOTO_ACTION_CATALOG_VERSION}`
 }
 
 export async function parsePhotoAction(
@@ -19,7 +19,8 @@ export async function parsePhotoAction(
   try {
     const bytes = new Uint8Array(await (await readPhotoFile(photo)).arrayBuffer())
     const errors: string[] = []
-    for (const uid of candidateUids) {
+    const ownUid = photo.source === 'file' ? photo.meowStar?.accountUid : undefined
+    for (const uid of [...new Set(ownUid ? [ownUid, ...candidateUids] : candidateUids)]) {
       const decoded = await decodePhoto<
         DecodedPhoto & { rawCameraParams?: string; camera?: Record<string, unknown> }
       >(bytes, uid)
