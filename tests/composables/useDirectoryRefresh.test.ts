@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { computed, defineComponent, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useDirectoryRefresh } from '../../src/composables/useDirectoryRefresh'
+import { useDirectoryRefresh, albumRefreshStatus } from '../../src/composables/useDirectoryRefresh'
 import { messages } from '../../src/i18n'
 import { refreshAlbumPhotos } from '../../src/utils/file-system/albumFileSystem'
 import { listRecentlyDeleted } from '../../src/utils/file-system/trashFileSystem'
@@ -10,6 +10,21 @@ import type { ActiveOperation, StatusState } from '../../src/composables/useOper
 vi.mock('../../src/utils/file-system/albumFileSystem', () => ({ refreshAlbumPhotos: vi.fn() }))
 vi.mock('../../src/utils/file-system/trashFileSystem', () => ({ listRecentlyDeleted: vi.fn() }))
 const wrappers: ReturnType<typeof mount>[] = []
+it.each(['zh', 'en'] as const)(
+  'shares refresh notices in %s without announcing unchanged automatic refreshes',
+  (language) => {
+    const locale = messages[language]
+    expect(albumRefreshStatus(locale, 0, 0, false)).toBeNull()
+    expect(albumRefreshStatus(locale, 0, 0, true)).toMatchObject({
+      message: locale.trash.upToDate,
+      tone: 'success'
+    })
+    expect(albumRefreshStatus(locale, 2, 1, false)).toMatchObject({
+      message: locale.trash.refreshStatus(2, 1),
+      tone: 'success'
+    })
+  }
+)
 afterEach(() => {
   wrappers.splice(0).forEach((w) => w.unmount())
   vi.useRealTimers()

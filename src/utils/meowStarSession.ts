@@ -2,29 +2,43 @@ import { meowRequest, parseMeowPage, type MeowPhoto, type MeowTransport } from '
 import { formatFileSize } from './file-system/photoUrl'
 import type { AlbumDeletedPhoto as RecentlyDeletedPhoto } from './photoGrouping'
 import { createMeowSnapshot } from './meowStarAlbum'
+export type MeowScope = {
+  accountUid: string
+  albumKey: string
+  directory?: { id: string; name: string }
+}
 export function createMeowSession(
   base: string,
-  token: string,
   transport?: MeowTransport,
-  scope: { accountUid: string; albumKey: string } = { accountUid: '', albumKey: '' }
+  scope: MeowScope = { accountUid: '', albumKey: '' }
 ) {
   scope = Object.freeze({ ...scope })
-  const request = (path: string, body?: object) =>
-    meowRequest(base, path, token, new AbortController().signal, body, transport)
+  const request = (path: string, body?: object, signal = new AbortController().signal) =>
+    meowRequest(
+      base,
+      scope.directory
+        ? `${path}${path.includes('?') ? '&' : '?'}directory=${encodeURIComponent(scope.directory.id)}`
+        : path,
+      signal,
+      body,
+      transport
+    )
   const operation = async (
     action: string,
     ids: number[] = [],
     value?: string | boolean,
-    baseline?: string
+    baseline?: string,
+    signal = new AbortController().signal
   ) => {
-    const response = await request('operation', { action, ids, value, baseline })
+    const response = await request('operation', { action, ids, value, baseline }, signal)
     const initial = await response.json()
     if (response.status !== 202) return initial
     if (typeof initial.jobId !== 'string' || !/^[a-f0-9]{32}$/.test(initial.jobId))
       throw new Error('无效操作编号')
     const deadline = Date.now() + 310000
     while (Date.now() < deadline) {
-      const job = await (await request(`jobs/${initial.jobId}`)).json()
+      signal.throwIfAborted()
+      const job = await (await request(`jobs/${initial.jobId}`, undefined, signal)).json()
       if (job.state === 'done') return job.result
       if (job.state === 'failed') throw new Error(job.error || '宿主操作失败')
       if (job.state !== 'pending') throw new Error('无效操作状态')
@@ -32,13 +46,41 @@ export function createMeowSession(
     }
     throw new Error('操作结果未知，请在喵星图确认，不要重复提交')
   }
+  const scanEvents = new EventTarget()
   const session = {
     base,
-    scope: Object.freeze({ ...scope }),
+    eventsUrl: base.replace(/^https:/, 'wss:') + '/nikkicube/v1/events',
+    scope,
     operation,
+    scanStatus: async (signal: AbortSignal) =>
+      (await request('scan-status', undefined, signal)).json(),
+    notifyScanComplete() {
+      scanEvents.dispatchEvent(new Event('complete'))
+    },
+    waitForScan(signal: AbortSignal) {
+      return new Promise<void>((resolve, reject) => {
+        const finish = () => {
+          cleanup()
+          resolve()
+        }
+        const abort = () => {
+          cleanup()
+          reject(signal.reason)
+        }
+        const timer = setTimeout(finish, 5000)
+        const cleanup = () => {
+          clearTimeout(timer)
+          scanEvents.removeEventListener('complete', finish)
+          signal.removeEventListener('abort', abort)
+        }
+        scanEvents.addEventListener('complete', finish, { once: true })
+        signal.addEventListener('abort', abort, { once: true })
+        if (signal.aborted) abort()
+      })
+    },
     catalogue: [] as { accountUid: string; albumKey: string }[],
-    withScope(next: { accountUid: string; albumKey: string }) {
-      return createMeowSession(base, token, transport, next)
+    withScope(next: MeowScope) {
+      return createMeowSession(base, transport, next)
     },
     async batch(
       action: 'trash' | 'restore' | 'permanent-delete',
@@ -75,19 +117,19 @@ export function createMeowSession(
         }
       }
     },
-    async trashSnapshots(rows?: MeowPhoto[]): Promise<RecentlyDeletedPhoto[]> {
-      return Promise.all(
-        (rows ?? (await session.list(true))).map(async (photo) => ({
-          ...(await session.snapshot(photo)),
+    trashSnapshots(rows: MeowPhoto[]): RecentlyDeletedPhoto[] {
+      return rows
+        .map((photo) => ({
+          ...session.snapshot(photo),
           trashName: String(photo.id),
           originalName: photo.fileName,
           deletedAt: Date.parse(photo.deletedAt ?? '') || 0,
           wasFavorite: photo.favorite ?? false,
           size: photo.fileSize
         }))
-      ).then((items) => items.sort((a, b) => b.deletedAt - a.deletedAt))
+        .sort((a, b) => b.deletedAt - a.deletedAt)
     },
-    async list(trash: boolean | 'all' = false) {
+    async list(trash: boolean | 'all' = 'all', signal?: AbortSignal) {
       const items = new Map<number, MeowPhoto>(),
         seen = new Set<string>()
       let cursor: string | null = null
@@ -95,7 +137,9 @@ export function createMeowSession(
         const page = parseMeowPage(
           await (
             await request(
-              `photos?trash=${trash}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`
+              `photos?trash=${trash}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`,
+              undefined,
+              signal
             )
           ).json()
         )
@@ -118,8 +162,11 @@ export function createMeowSession(
           (!scope.albumKey || p.albumKey === scope.albumKey)
       )
     },
-    async snapshot(photo: MeowPhoto) {
-      const item = createMeowSnapshot(photo, new Blob())
+    snapshot(photo: MeowPhoto) {
+      const item = createMeowSnapshot(
+        scope.directory ? { ...photo, accountUid: '' } : photo,
+        new Blob()
+      )
       item.fileSize = photo.fileSize
       item.fileSizeText = formatFileSize(photo.fileSize)
       let pending: Promise<Blob> | undefined

@@ -2597,6 +2597,10 @@
   gap: 12px;
 }
 
+.cleanup-dialog .cleanup-account-form {
+  padding: 18px 24px 0;
+}
+
 .cleanup-account-input-label {
   color: var(--muted);
   font-size: 14px;

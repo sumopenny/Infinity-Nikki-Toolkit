@@ -310,6 +310,10 @@ export interface FullLocaleMessages {
     gameDirectoryHint: string
     separateDirectoryHint: string
     compatibleDirectoryHint: string
+    meowStarTitle: string
+    meowStarHint: string
+    meowStarSetup: string
+    meowStarConnect: string
     albumOpeningHelp: string
     manualAlbumRecommendation: string
     manualAlbumPath: string

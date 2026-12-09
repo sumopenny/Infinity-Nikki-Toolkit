@@ -10,8 +10,11 @@ const props = defineProps<{
   visible: boolean
   authorizedName: string | null
   busyItem: SpecialCleanupItem | null
+  busyLabel?: string
   disabled: boolean
   messages: LocaleMessages['cleanup']
+  remote?: boolean
+  remoteHint?: string
 }>()
 
 const emit = defineEmits<{
@@ -28,13 +31,17 @@ useModalFocus(toRef(props, 'visible'), panelRef, closeDialog)
 
 /** 关闭专项清理窗口。参数：无。 */
 function closeDialog() {
+  if (props.remote && props.disabled) return
   emit('close')
 }
 
 /** 判断某个清理项的按钮是否可用。参数：item 为清理项标识。 */
 function isItemDisabled(item: SpecialCleanupItem): boolean {
   return (
-    props.disabled || !props.authorizedName || (props.busyItem !== null && props.busyItem !== item)
+    props.disabled ||
+    !props.authorizedName ||
+    (props.busyItem !== null && props.busyItem !== item) ||
+    (props.remote && item !== 'lowQuality')
   )
 }
 </script>
@@ -54,13 +61,14 @@ function isItemDisabled(item: SpecialCleanupItem): boolean {
           <div class="cleanup-dialog-header">
             <div class="cleanup-dialog-title-group">
               <h2>{{ messages.dialogTitle }}</h2>
-              <p class="cleanup-auth-hint">{{ messages.authHint }}</p>
+              <p class="cleanup-auth-hint">{{ remote ? remoteHint : messages.authHint }}</p>
             </div>
             <div class="cleanup-dialog-header-actions">
-              <span v-if="authorizedName" class="cleanup-authorized-label">{{
+              <span v-if="authorizedName && !remote" class="cleanup-authorized-label">{{
                 messages.authorizedAs(authorizedName)
               }}</span>
               <button
+                v-if="!remote"
                 class="primary-button cleanup-authorize-button"
                 type="button"
                 :disabled="disabled"
@@ -81,6 +89,7 @@ function isItemDisabled(item: SpecialCleanupItem): boolean {
             </div>
           </div>
 
+          <slot name="scope" />
           <div class="cleanup-list">
             <div v-for="item in cleanupItems" :key="item" class="cleanup-item">
               <div class="cleanup-item-info">
@@ -95,7 +104,9 @@ function isItemDisabled(item: SpecialCleanupItem): boolean {
                 @click="emit('clean', item)"
               >
                 <Eraser :size="15" aria-hidden="true" />
-                <span>{{ busyItem === item ? messages.cleaning : messages.clean }}</span>
+                <span>{{
+                  busyItem === item ? (busyLabel ?? messages.cleaning) : messages.clean
+                }}</span>
               </button>
             </div>
           </div>

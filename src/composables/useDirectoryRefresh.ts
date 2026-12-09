@@ -17,6 +17,20 @@ interface DirectoryRefreshOptions {
   refreshCollections: () => Promise<void>
   createErrorStatus: ReturnType<typeof useOperationNotice>['createErrorStatus']
 }
+export function albumRefreshStatus(
+  locale: LocaleMessages,
+  addedCount: number,
+  removedCount: number,
+  manual: boolean
+): StatusState | null {
+  if (addedCount || removedCount)
+    return {
+      type: 'custom',
+      message: locale.trash.refreshStatus(addedCount, removedCount),
+      tone: 'success'
+    }
+  return manual ? { type: 'custom', message: locale.trash.upToDate, tone: 'success' } : null
+}
 /** Owns refresh generations and focus scheduling; collection state stays with its owner. */
 export function useDirectoryRefresh(options: DirectoryRefreshOptions) {
   const { locale, activeOperation, publishStatus } = options
@@ -55,7 +69,12 @@ export function useDirectoryRefresh(options: DirectoryRefreshOptions) {
       if (refreshToken !== latestRefreshToken || directoryHandle !== options.directory()) return
       const result: RefreshAlbumResult = { ...albumResult, recentlyDeleted: trashResult }
       options.apply(result)
-      const refreshStatus = createRefreshResultStatus(result, manual)
+      const refreshStatus = albumRefreshStatus(
+        locale.value,
+        result.addedCount,
+        result.removedCount,
+        manual
+      )
       if (refreshStatus) publishStatus(refreshStatus)
     } catch (error) {
       if (refreshToken !== latestRefreshToken || directoryHandle !== options.directory()) return
@@ -63,20 +82,6 @@ export function useDirectoryRefresh(options: DirectoryRefreshOptions) {
     } finally {
       if (activeOperation.value === 'refreshing') activeOperation.value = null
     }
-  }
-
-  function createRefreshResultStatus(
-    album: RefreshAlbumResult,
-    manual: boolean
-  ): StatusState | null {
-    if (album.addedCount || album.removedCount)
-      return {
-        type: 'custom',
-        message: locale.value.trash.refreshStatus(album.addedCount, album.removedCount),
-        tone: 'success'
-      }
-    if (!manual) return null
-    return { type: 'custom', message: locale.value.trash.upToDate, tone: 'success' }
   }
 
   async function refreshAfterFocus() {

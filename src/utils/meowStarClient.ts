@@ -84,7 +84,6 @@ export function meowEndpoint(value: string): string {
 export async function meowRequest(
   base: string,
   path: string,
-  token: string,
   signal: AbortSignal,
   body?: object,
   transport: MeowTransport = fetch
@@ -94,7 +93,6 @@ export async function meowRequest(
     response = await transport(`${meowEndpoint(base)}/nikkicube/v1/${path}`, {
       method: body ? 'POST' : 'GET',
       headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(body ? { 'Content-Type': 'application/json' } : {})
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -109,19 +107,13 @@ export async function meowRequest(
       '无法连接喵星图。请检查服务地址、客户端是否运行、浏览器证书及本地网络权限。网页无法自动跳过证书校验。'
     )
   }
-  if (response.status === 503 && (path === 'photos/trash' || path === 'operation')) {
+  if (!response.ok) {
+    if (response.status === 409) throw new Error('备注已被其他窗口修改，请刷新相册后重新编辑。')
     const detail = await response.json().catch(() => null)
     throw new Error(
-      typeof detail?.error === 'string' ? detail.error : '删除结果未知，请刷新确认，不要重复删除'
+      typeof detail?.error === 'string' ? detail.error : `喵星图请求失败（HTTP ${response.status}）`
     )
   }
-  if (response.status === 409) throw new Error('备注已被其他窗口修改，请刷新相册后重新编辑。')
-  if (!response.ok)
-    throw new Error(
-      response.status === 401
-        ? '连接被拒绝，请更新暖立方插件并重新启动连接服务。'
-        : `喵星图请求失败（HTTP ${response.status}）`
-    )
   return response
 }
 export function parseMeowPage(value: unknown): {

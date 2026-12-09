@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import MeowStarManagement from './components/MeowStarManagement.vue'
+import { useMeowRefresh } from './composables/useMeowRefresh'
+import { useMeowEvents } from './composables/useMeowEvents'
+import { useMeowFocusScan } from './composables/useMeowFocusScan'
+import { useMeowCleanup } from './composables/useMeowCleanup'
 import { createMeowSession, type MeowSession } from './utils/meowStarSession'
 import { discoverMeowService, type MeowPhoto } from './utils/meowStarClient'
 const meowSession = shallowRef<MeowSession | null>(null)
@@ -26,7 +29,7 @@ async function switchMeowScope(accountUid: string) {
     const next = previous.withScope({ accountUid, albumKey })
     const rows = await next.list('all')
     if (meowSession.value !== previous || appDisposed || isAnyFileOperationBusy.value) return
-    await openMeowStarAlbum([], next, rows)
+    await openMeowStarAlbum(next, rows)
   } catch (error) {
     showStatus({
       message: `切换失败，保留原账号和相册。${error instanceof Error ? error.message : String(error)}`,
@@ -40,6 +43,22 @@ async function switchMeowScope(accountUid: string) {
 import { useRouter } from 'vue-router'
 import MeowStarAlbumDialog from './components/MeowStarAlbumDialog.vue'
 const meowStarVisible = ref(false)
+function handleMeowAction(action: 'connect' | 'directory' | 'disconnect') {
+  if (!meowSession.value || isAnyFileOperationBusy.value || meowScopeSwitching.value) return
+  switch (action) {
+    case 'connect':
+      return openMeowEntry()
+    case 'directory':
+      return openMeowEntry('directory')
+    case 'disconnect':
+      return disconnectMeowAlbum()
+  }
+}
+const meowEntryMode = ref<'game' | 'directory'>('game')
+function openMeowEntry(mode: 'game' | 'directory' = 'game') {
+  meowEntryMode.value = mode
+  meowStarVisible.value = true
+}
 import { viewPaths } from './router'
 import { HOME_TITLE, updatePageMetadata } from './utils/pageMetadata'
 const router = useRouter()
@@ -100,7 +119,7 @@ import { readLocalStorage, writeLocalStorage, removeLocalStorage } from './utils
 import { useGameCleanup } from './composables/useGameCleanup'
 import { usePhotoTrashActions } from './composables/usePhotoTrashActions'
 import { useOutfitWorkspace } from './composables/useOutfitWorkspace'
-import { useDirectoryRefresh } from './composables/useDirectoryRefresh'
+import { useDirectoryRefresh, albumRefreshStatus } from './composables/useDirectoryRefresh'
 import {
   useDirectorySession,
   type DirectoryState,
@@ -157,6 +176,7 @@ import {
   watch
 } from 'vue'
 import {
+  Cat,
   ChartNoAxesColumnIncreasing,
   CircleHelp,
   Download,
@@ -515,7 +535,13 @@ const directoryState = ref<DirectoryState>({ type: 'none' })
 const gameAlbum = shallowRef<GameAlbumBinding | null>(null)
 const gameAlbumText = computed(() => gameAlbumMessages[language.value])
 const { profiles: gameAlbumProfiles, loadProfile: loadGameAlbumProfile } = useGameAlbumProfiles()
-const albumAccountUid = computed(() => meowSession.value?.scope.accountUid || gameAlbum.value?.uid)
+const albumAccountUid = computed(() =>
+  meowSession.value
+    ? meowSession.value.scope.directory
+      ? undefined
+      : meowSession.value.scope.accountUid
+    : gameAlbum.value?.uid
+)
 const gameAlbumProfile = computed(() =>
   albumAccountUid.value ? (gameAlbumProfiles.get(albumAccountUid.value) ?? undefined) : undefined
 )
@@ -1097,7 +1123,7 @@ watch(
     () => gameAlbum.value?.accountUids,
     cleanupAccounts,
     () =>
-      meowSession.value
+      meowSession.value && !meowSession.value.scope.directory
         ? [
             ...new Set([
               meowSession.value.scope.accountUid,
@@ -1111,7 +1137,27 @@ watch(
   }
 )
 
+const {
+  visible: meowCleanupVisible,
+  busy: meowCleanupBusy,
+  loading: meowCleanupLoading,
+  selected: meowCleanupTarget,
+  targets: meowCleanupTargets,
+  text: meowCleanupText,
+  open: openMeowCleanup,
+  clean: cleanMeowPhotos,
+  close: closeMeowCleanup
+} = useMeowCleanup({
+  session: meowSession,
+  language,
+  activeOperation,
+  blocked: () => isAnyFileOperationBusy.value,
+  confirm: openConfirmDialog,
+  notice: showStatus,
+  refresh: () => refreshMeowAlbum(true)
+})
 function openCleanupDialog() {
+  if (meowSession.value) return openMeowCleanup()
   if (isCompatibleAlbum.value) {
     showStatus({ message: compatibleMessages.value.writeDisabled, tone: 'info' })
     return
@@ -1119,6 +1165,7 @@ function openCleanupDialog() {
   return openWritableCleanupDialog()
 }
 function cleanSpecialItem(...args: Parameters<typeof cleanWritableSpecialItem>) {
+  if (meowSession.value) return args[0] === 'lowQuality' ? cleanMeowPhotos() : undefined
   if (isCompatibleAlbum.value) return
   return cleanWritableSpecialItem(...args)
 }
@@ -1130,7 +1177,7 @@ function deleteMatchingLowQualityPhotos() {
 }
 // 通用通知、偏好与持久化
 async function resolveActionCandidateUids(): Promise<string[]> {
-  if (meowSession.value)
+  if (meowSession.value && !meowSession.value.scope.directory)
     return [
       ...new Set(
         photos.value.flatMap((p) =>
@@ -1403,16 +1450,13 @@ async function recoverNotes(choice: string | null) {
     })
 }
 
-async function openMeowStarAlbum(
-  items: import('./utils/photoGrouping').FilePhotoItem[],
-  session: MeowSession,
-  rows?: MeowPhoto[]
-) {
+async function openMeowStarAlbum(session: MeowSession, rows: MeowPhoto[]) {
   if (isAnyFileOperationBusy.value) return
+  const previous = photos.value
   await operations.waitForPending()
-  if (appDisposed) return
-  if (!session.scope.accountUid) {
-    const allRows = rows ?? (await session.list('all'))
+  if (appDisposed || photos.value !== previous || isAnyFileOperationBusy.value) return
+  if (!session.scope.directory && !session.scope.accountUid) {
+    const allRows = rows
     const uid = session.catalogue
       .map((p) => p.accountUid)
       .filter(Boolean)
@@ -1425,7 +1469,6 @@ async function openMeowStarAlbum(
     session = session.withScope({ accountUid: uid, albumKey: '' })
     session.catalogue = catalogue
     rows = allRows.filter((p) => p.accountUid === uid)
-    items = []
   }
   resetLoadedAlbumState()
   albumDirectoryHandle.value = null
@@ -1433,9 +1476,8 @@ async function openMeowStarAlbum(
   meowSession.value = session
   directoryState.value = {
     type: 'selected',
-    name: '喵星图相册'
+    name: session.scope.directory?.name ?? '喵星图相册'
   }
-  photos.value = items
   activeView.value = 'all'
   albumNoteDialogRef.value?.reset()
   meowStarVisible.value = false
@@ -1445,7 +1487,7 @@ async function openMeowStarAlbum(
       JSON.stringify({ base: session.base, scope: session.scope })
     )
   } catch {}
-  await refreshMeowAlbum(false, rows)
+  await readMeowAlbum(session, rows, 'open')
 }
 
 function cancelCompatibleAlbum() {
@@ -2268,71 +2310,115 @@ async function restoreMeowConnection() {
       typeof saved.scope?.albumKey !== 'string'
     )
       return
-    const scope = { accountUid: saved.scope.accountUid, albumKey: '' }
-    let session = createMeowSession(saved.base, '', undefined, scope)
+    if (
+      saved.scope.directory &&
+      (typeof saved.scope.directory.id !== 'string' ||
+        typeof saved.scope.directory.name !== 'string')
+    )
+      throw new Error('独立相册连接无效')
+    const scope = {
+      accountUid: saved.scope.directory ? '' : saved.scope.accountUid,
+      albumKey: '',
+      ...(saved.scope.directory ? { directory: saved.scope.directory } : {})
+    }
+    let session = createMeowSession(saved.base, undefined, scope)
     const initialAlbum = photos.value
     let rows
     try {
-      rows = await session.list()
+      rows = await session.list('all')
     } catch {
       const base = await discoverMeowService(new AbortController().signal)
-      session = createMeowSession(base, '', undefined, scope)
-      rows = await session.list()
+      session = createMeowSession(base, undefined, scope)
+      rows = await session.list('all')
     }
     if (photos.value !== initialAlbum) return
     if (appDisposed || meowSession.value || isAnyFileOperationBusy.value) return
-    await openMeowStarAlbum(
-      await Promise.all(
-        rows.filter((p) => !p.missing && !p.corrupted).map((p) => session.snapshot(p))
-      ),
-      session
-    )
+    await openMeowStarAlbum(session, rows)
   } catch {
     showStatus({ message: '上次的喵星图连接暂不可用，请启动服务后重新连接。', tone: 'info' })
   }
 }
-function refreshMeowOnFocus() {
-  if (
-    meowSession.value &&
-    !document.hidden &&
-    !meowRefreshPending &&
-    !isAnyFileOperationBusy.value &&
-    !confirmDialog.value.visible &&
-    !albumNoteDialogRef.value?.visible
+function meowAutoRefreshBlocked(afterOperation = false) {
+  return !!(
+    (meowCleanupVisible.value && !afterOperation) ||
+    (isAnyFileOperationBusy.value &&
+      !(afterOperation && activeOperation.value === 'trash' && !meowBatchController.value)) ||
+    confirmDialog.value.visible ||
+    albumNoteDialogRef.value?.visible
   )
-    void refreshMeowAlbum(true)
 }
-async function refreshMeowAlbum(silent = false, prefetched?: MeowPhoto[]): Promise<void> {
-  const session = meowSession.value
-  if (!session) return
-  if (meowRefreshPending) {
-    await meowRefreshPending
-    if (meowSession.value === session && meowRefreshSession !== session)
-      return refreshMeowAlbum(silent, prefetched)
-    return
+const meowFocusScan = useMeowFocusScan({
+  session: meowSession,
+  blocked: meowAutoRefreshBlocked,
+  refresh: () => refreshMeowAlbum(),
+  onError: (error) => publishStatus(createErrorStatus(error, { type: 'readFailed' }))
+})
+const meowRefresh = useMeowRefresh({
+  session: meowSession,
+  blocked: (afterOperation) => meowAutoRefreshBlocked(afterOperation) || meowFocusScan.isScanning(),
+  refresh: (session, afterOperation) =>
+    readMeowAlbum(session, undefined, afterOperation ? 'none' : 'refresh')
+})
+useMeowEvents({
+  session: meowSession,
+  onChange: () => {
+    void meowRefresh.request()
   }
-  meowRefreshSession = session
-  let finishRefresh!: () => void
-  meowRefreshPending = new Promise<void>((resolve) => {
-    finishRefresh = resolve
-  })
+})
+const revealingMeowPhoto = ref(false)
+async function revealMeowPhoto() {
+  const photo = currentPreview.value
+  const session = meowSession.value
+  if (
+    !photo ||
+    !isAlbumPhoto(photo) ||
+    photo.source !== 'file' ||
+    !photo.meowStar ||
+    !session ||
+    revealingMeowPhoto.value ||
+    isAnyFileOperationBusy.value
+  )
+    return
+  revealingMeowPhoto.value = true
+  try {
+    const result = await session.operation('reveal', [photo.meowStar.mediaId])
+    if (result?.revealed !== true)
+      throw new Error(mobileText('未能定位原文件', 'Could not locate the original file'))
+  } catch (error) {
+    showStatus({ message: error instanceof Error ? error.message : String(error), tone: 'error' })
+  } finally {
+    revealingMeowPhoto.value = false
+  }
+}
+function refreshMeowAlbum(afterOperation = false) {
+  return meowRefresh.request(afterOperation)
+}
+async function readMeowAlbum(
+  session: MeowSession,
+  prefetched?: MeowPhoto[],
+  notice: 'refresh' | 'open' | 'none' = 'refresh'
+): Promise<boolean> {
+  if (notice === 'open') updateLoadingNotice('meow-refresh', locale.value.app.readingStatus)
   try {
     const allRows = prefetched ?? (await session.list('all'))
-    const rows = allRows.filter((p) => !p.deleted)
-    const deleted = await session.trashSnapshots(allRows.filter((p) => p.deleted))
-    const items = await Promise.all(
-      rows.filter((p) => !p.missing && !p.corrupted).map((p) => session.snapshot(p))
-    )
     if (
+      appDisposed ||
       meowSession.value !== session ||
-      isAnyFileOperationBusy.value ||
+      (isAnyFileOperationBusy.value &&
+        !(notice === 'none' && activeOperation.value === 'trash' && !meowBatchController.value)) ||
       albumNoteDialogRef.value?.visible
     ) {
-      if (activeOperation.value !== 'trash' || meowSession.value !== session) return
+      return appDisposed || meowSession.value !== session
     }
+    const rows = allRows.filter((p) => !p.deleted)
+    const deleted = session.trashSnapshots(allRows.filter((p) => p.deleted))
+    const items = rows.filter((p) => !p.missing && !p.corrupted).map((p) => session.snapshot(p))
     meowCatalogue.value = session.catalogue
     // Reuse unchanged records so refresh does not discard loaded images or selection.
     const old = new Map(photos.value.map((p) => [p.id, p]))
+    const nextIds = new Set(items.map((p) => p.id))
+    const addedCount = items.filter((p) => !old.has(p.id)).length
+    const removedCount = photos.value.filter((p) => !nextIds.has(p.id)).length
     const next = items.map((item) => {
       const existing = old.get(item.id)
       if (
@@ -2381,28 +2467,29 @@ async function refreshMeowAlbum(silent = false, prefetched?: MeowPhoto[]): Promi
         (activeView.value === 'trash' ? mergedTrash : next).find(
           (p) => p.id === currentPreview.value?.id
         ) ?? null
+    if (notice === 'open')
+      publishStatus({ type: 'success', count: next.length, prefix: 'read', suffix: 'remembered' })
+    else if (notice === 'refresh') {
+      const status = albumRefreshStatus(locale.value, addedCount, removedCount, false)
+      if (status) publishStatus(status)
+    }
+    return true
   } catch (error) {
-    if (!silent && meowSession.value === session)
-      showStatus({
-        message: `喵星图刷新失败，保留上次列表。${error instanceof Error ? error.message : error}`,
-        tone: 'warning'
-      })
+    if (meowSession.value === session)
+      publishStatus(createErrorStatus(error, { type: 'readFailed' }))
+    return true
   } finally {
-    meowRefreshPending = null
-    finishRefresh()
+    if (meowSession.value === session) updateLoadingNotice('meow-refresh', null)
   }
 }
 const meowBatchController = shallowRef<AbortController | null>(null)
-let meowRefreshPending: Promise<void> | null = null
-let meowRefreshSession: MeowSession | null = null
-let meowRefreshTimer: number | undefined
 async function runMeowTrash(
   action: 'trash' | 'restore' | 'permanent-delete',
   targets: PhotoItem[]
 ) {
   const session = meowSession.value
   if (!session || !targets.length || isAnyFileOperationBusy.value) return
-  if (meowRefreshPending) {
+  if (meowRefresh.isReading()) {
     showStatus({ message: '正在刷新，请稍后操作', tone: 'info' })
     return
   }
@@ -2424,20 +2511,35 @@ async function runMeowTrash(
   if (meowSession.value !== session || isAnyFileOperationBusy.value) return
   activeOperation.value = 'trash'
   meowBatchController.value = new AbortController()
+  publishStatus({
+    type: 'custom',
+    message:
+      action === 'trash'
+        ? locale.value.app.movingPhotosToTrash
+        : action === 'restore'
+          ? locale.value.app.restoringPhotos
+          : locale.value.app.permanentlyDeletingPhotos,
+    tone: 'info',
+    loading: true
+  })
   try {
-    await session.batch(
-      action,
-      ids as number[],
-      (done, total) => showStatus({ message: `已完成 ${done}/${total} 项`, tone: 'info' }),
-      meowBatchController.value.signal
-    )
-    showStatus({ message: '操作完成', tone: 'success' })
+    await session.batch(action, ids as number[], undefined, meowBatchController.value.signal)
+    publishStatus({
+      type: 'custom',
+      message:
+        action === 'trash'
+          ? locale.value.trash.movedStatus(ids.length, [])
+          : action === 'restore'
+            ? locale.value.trash.restoredStatus(ids.length, [])
+            : `已从喵星图彻底删除 ${ids.length} 张照片，原文件由宿主按系统回收站规则处理。`,
+      tone: 'success'
+    })
   } catch (error) {
-    showStatus({ message: String(error), tone: 'warning' })
+    publishStatus(createErrorStatus(error, { type: 'readFailed' }))
   } finally {
     meowBatchController.value = null
-    await refreshMeowAlbum()
-    activeOperation.value = null
+    if (meowSession.value === session) await refreshMeowAlbum(true)
+    if (activeOperation.value === 'trash') activeOperation.value = null
   }
 }
 async function deleteMeowStarPhotos(targets: PhotoItem[]) {
@@ -2617,9 +2719,6 @@ onMounted(() => {
   })
   window.addEventListener('resize', updateSidebarStickyOffset)
   window.addEventListener('nuan-directory-restored', refreshAfterDirectoryRestore)
-  document.addEventListener('visibilitychange', refreshMeowOnFocus)
-  window.addEventListener('focus', refreshMeowOnFocus)
-  meowRefreshTimer = window.setInterval(refreshMeowOnFocus, 30000)
   window.addEventListener('focus', scheduleFocusRefresh)
   void restoreMeowConnection()
   document.addEventListener('visibilitychange', scheduleFocusRefresh)
@@ -2632,9 +2731,6 @@ onBeforeUnmount(() => {
   topBarResizeObserver?.disconnect()
   window.removeEventListener('resize', updateSidebarStickyOffset)
   window.removeEventListener('nuan-directory-restored', refreshAfterDirectoryRestore)
-  document.removeEventListener('visibilitychange', refreshMeowOnFocus)
-  window.clearInterval(meowRefreshTimer)
-  window.removeEventListener('focus', refreshMeowOnFocus)
   window.removeEventListener('focus', scheduleFocusRefresh)
   document.removeEventListener('visibilitychange', scheduleFocusRefresh)
 })
@@ -2652,14 +2748,17 @@ function importAllDataFromMenu() {
     @click="meowBatchController?.abort()"
     >停止后续批次（已发送的操作会继续完成）</button
   >
-  <MeowStarAlbumDialog
-    v-if="meowStarVisible"
-    :session="meowSession"
-    :account-label="gameAccountLabel"
-    :load-profile="loadGameAlbumProfile"
-    @close="meowStarVisible = false"
-    @open-album="openMeowStarAlbum"
-  />
+  <Transition name="confirm-dialog">
+    <MeowStarAlbumDialog
+      v-if="meowStarVisible"
+      :initial-mode="meowEntryMode"
+      :session="meowSession"
+      :account-label="gameAccountLabel"
+      :load-profile="loadGameAlbumProfile"
+      @close="meowStarVisible = false"
+      @open-album="openMeowStarAlbum"
+    />
+  </Transition>
   <div
     ref="appShellRef"
     class="app-shell"
@@ -2677,6 +2776,9 @@ function importAllDataFromMenu() {
     />
     <TopBar
       ref="topBarRef"
+      :meow-mode="!!meowSession"
+      :meow-busy="isAnyFileOperationBusy || meowScopeSwitching"
+      @meow-action="handleMeowAction"
       :active-view="activeView"
       :directory-supported="directorySupported"
       :directory-name="
@@ -2726,11 +2828,9 @@ function importAllDataFromMenu() {
       @restore-directory-access="restoreDirectoryAccess"
       @choose-compatible="chooseCompatibleAlbum"
       :compatible-label="compatibleMessages.open"
-      :album-read-only="isCompatibleAlbum"
+      :album-read-only="isCompatibleAlbum && (!meowSession || !!meowSession.scope.directory)"
       :read-only-hint="
-        meowSession
-          ? '喵星图模式暂未接入专项清理所需的目录访问能力'
-          : compatibleMessages.writeDisabled
+        meowSession ? '独立相册不支持游戏专项清理' : compatibleMessages.writeDisabled
       "
       @clear-directory="clearDirectory"
       @open-cleanup="openCleanupDialog"
@@ -3176,13 +3276,6 @@ function importAllDataFromMenu() {
             </div>
             <div class="album-entry-alternatives" :class="{ 'is-single': compactLayout }">
               <button
-                type="button"
-                class="album-compatible-button album-entry-option"
-                :disabled="isAnyFileOperationBusy"
-                @click="meowStarVisible = true"
-                >通过喵星图读取相册</button
-              >
-              <button
                 class="album-compatible-button album-entry-option"
                 type="button"
                 :disabled="isAnyFileOperationBusy"
@@ -3208,6 +3301,20 @@ function importAllDataFromMenu() {
                 </span>
               </button>
             </div>
+            <button
+              type="button"
+              class="album-compatible-button album-entry-option album-entry-meowstar"
+              :disabled="isAnyFileOperationBusy"
+              @click="openMeowEntry()"
+            >
+              <span class="album-entry-meowstar-icon" aria-hidden="true"><Cat :size="32" /></span>
+              <span class="album-entry-copy">
+                <strong>{{ locale.grid.meowStarTitle }}</strong>
+                <span>{{ locale.grid.meowStarHint }}</span>
+              </span>
+              <span class="album-entry-meowstar-note">{{ locale.grid.meowStarSetup }}</span>
+              <span class="album-entry-meowstar-action">{{ locale.grid.meowStarConnect }}</span>
+            </button>
           </div>
           <AlbumEntryHelp :title="locale.grid.albumOpeningHelp">
             <div v-if="!compactLayout" class="empty-album-guidance">
@@ -3249,7 +3356,7 @@ function importAllDataFromMenu() {
             </div>
             <div v-else-if="activeView === 'all'" class="photo-title-row">
               <h2 class="photo-header-title">{{ viewTitle }}</h2>
-              <div v-if="meowSession" class="photo-account-switch">
+              <div v-if="meowSession && !meowSession.scope.directory" class="photo-account-switch">
                 <DialogChoiceMenu
                   :model-value="meowSession.scope.accountUid"
                   :label="gameAlbumText.switchAccount"
@@ -3396,15 +3503,6 @@ function importAllDataFromMenu() {
                 <span class="auto-parse-actions-help" aria-hidden="true">?</span>
               </label>
               <button
-                v-if="meowSession"
-                type="button"
-                disabled
-                title="喵星图模式暂未接入专项清理所需的目录访问能力"
-              >
-                {{ locale.topBar.specialCleanup }}（暂不可用）
-              </button>
-
-              <button
                 type="button"
                 :disabled="isAnyFileOperationBusy || !photos.length"
                 @click="exportAlbumPhotos([], true)"
@@ -3415,15 +3513,7 @@ function importAllDataFromMenu() {
               </button>
             </template></CollectionActions
           >
-          <MeowStarManagement
-            v-if="meowSession && activeView === 'all'"
-            :session="meowSession"
-            :disabled="isAnyFileOperationBusy"
-            @busy="activeOperation = $event ? 'loading' : null"
-            @replace="refreshMeowAlbum()"
-            @reconnect="meowStarVisible = true"
-            @disconnect="disconnectMeowAlbum"
-          />
+
           <p v-if="activeView === 'trash'">{{
             locale.trash.totalSummary(recentlyDeleted.length, trashTotalSizeText)
           }}</p>
@@ -3716,7 +3806,26 @@ function importAllDataFromMenu() {
       @edit-outfit="currentPreviewOutfit && openOutfitEditor(currentPreviewOutfit)"
       @edit-photo-note="albumNoteDialogRef?.open(currentPreview)"
       @parse-photo="currentPreview && openPhotoParams(currentPreview)"
-    />
+    >
+      <template #actions="{ disabled }">
+        <button
+          v-if="
+            meowSession &&
+            currentPreview &&
+            isAlbumPhoto(currentPreview) &&
+            currentPreview.source === 'file' &&
+            currentPreview.meowStar
+          "
+          type="button"
+          :title="mobileText('在文件夹中显示', 'Show in folder')"
+          :aria-label="mobileText('在文件夹中显示', 'Show in folder')"
+          :disabled="disabled || revealingMeowPhoto"
+          :aria-busy="revealingMeowPhoto"
+          @click="revealMeowPhoto"
+          ><Folder :size="17" aria-hidden="true"
+        /></button>
+      </template>
+    </Lightbox>
 
     <CardShareDialog
       v-if="sharingOutfit"
@@ -3902,15 +4011,47 @@ function importAllDataFromMenu() {
     />
 
     <CleanupDialog
-      :visible="showCleanupDialog"
-      :authorized-name="cleanupX6GameHandle?.name ?? null"
-      :busy-item="cleaningItem"
+      :visible="showCleanupDialog || meowCleanupVisible"
+      :remote="!!meowSession"
+      :remote-hint="meowCleanupText.hint"
+      :authorized-name="
+        meowSession
+          ? (meowCleanupTargets.find((x) => x.id === meowCleanupTarget)?.root ?? null)
+          : (cleanupX6GameHandle?.name ?? null)
+      "
+      :busy-item="meowSession ? (meowCleanupBusy ? 'lowQuality' : null) : cleaningItem"
+      :busy-label="
+        meowSession && meowCleanupLoading ? mobileText('加载中...', 'Loading...') : undefined
+      "
       :disabled="isAnyFileOperationBusy"
       :messages="locale.cleanup"
-      @close="showCleanupDialog = false"
+      @close="
+        () => {
+          showCleanupDialog = false
+          closeMeowCleanup()
+        }
+      "
       @authorize="authorizeCleanupFolder"
       @clean="cleanSpecialItem"
-    />
+    >
+      <template v-if="meowSession" #scope>
+        <div v-if="meowCleanupTargets.length > 1" class="cleanup-account-form">
+          <span class="cleanup-account-input-label">{{ meowCleanupText.select }}</span>
+          <DialogChoiceMenu
+            v-model="meowCleanupTarget"
+            :label="meowCleanupText.select"
+            :trigger-label="meowCleanupTarget ? undefined : meowCleanupText.select"
+            :options="
+              meowCleanupTargets.map((target) => ({
+                value: target.id,
+                label: `${target.root} · ${target.uid}`
+              }))
+            "
+            :disabled="meowCleanupBusy"
+          />
+        </div>
+      </template>
+    </CleanupDialog>
 
     <CleanupAccountPicker
       :visible="showCleanupAccountDialog"

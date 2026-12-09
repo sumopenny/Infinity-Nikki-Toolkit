@@ -136,6 +136,7 @@ it.each([false, true, undefined])(
       expect(menu.get('.mobile-menu-heading h2').text()).toBe(messages.zh.topBar.tools)
       const tools = [
         messages.zh.topBar.parseTools,
+        '兑换码',
         messages.zh.topBar.avatarSimulator,
         messages.zh.topBar.fortuneTime
       ]
@@ -321,3 +322,65 @@ it.each([false, true])('offers material styles on desktop/mobile: compact=%s', a
     wrapper.unmount()
   }
 })
+
+it.each([false, true])(
+  'switches album actions with MeowStar mode (compact=%s)',
+  async (compact) => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: compact,
+      addEventListener() {},
+      removeEventListener() {}
+    }))
+    const wrapper = mount(TopBar, {
+      props: {
+        directoryName: 'MeowStar',
+        isLoading: false,
+        isDeleting: false,
+        hasAlbumDirectory: true,
+        thumbnailMode: 'default',
+        thumbnailModeOptions: [],
+        themeMode: 'light',
+        language: 'zh',
+        messages: messages.zh.topBar,
+        meowMode: true
+      },
+      global: { stubs: { Teleport: true, Transition: true, LikeCounter: true } }
+    })
+    try {
+      const trigger = () =>
+        wrapper.get(
+          compact ? '.mobile-header-row [aria-label="打开当前相册菜单"]' : '.album-name-button'
+        )
+      await trigger().trigger('click')
+      const menu = () => wrapper.get('.album-dropdown [role="menu"]')
+      expect(menu().text()).toContain('连接设置／选择相册')
+      expect(menu().text()).not.toContain('清除相册路径')
+      expect(
+        menu()
+          .findAll('button')
+          .map((button) => button.text())
+      ).toEqual(['连接设置／选择相册', '打开独立相册', '断开连接'])
+      await menu().findAll('button')[1].trigger('click')
+      expect(wrapper.emitted('meowAction')).toEqual([['directory']])
+      expect(wrapper.emitted('chooseDirectory')).toBeUndefined()
+      await trigger().trigger('click')
+      await wrapper.setProps({ meowBusy: true })
+      expect(
+        menu()
+          .findAll('button')
+          .every((button) => button.attributes('disabled') !== undefined)
+      ).toBe(true)
+      await wrapper.setProps({ meowMode: false, meowBusy: false })
+      if (!compact) {
+        expect(menu().text()).toContain('清除相册路径')
+        expect(menu().text()).not.toContain('扫描照片')
+      } else {
+        expect(wrapper.find('.mobile-header-row [aria-label="打开当前相册菜单"]').exists()).toBe(
+          false
+        )
+      }
+    } finally {
+      wrapper.unmount()
+    }
+  }
+)

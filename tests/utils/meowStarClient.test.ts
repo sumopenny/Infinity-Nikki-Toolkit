@@ -61,25 +61,25 @@ describe('MeowStar browser connection', () => {
     expect(() => parseMeowPage({ items: [{ id: '1' }], nextCursor: null })).toThrow()
     expect(() => parseMeowPage({ items: [], nextCursor: { id: '1' } })).toThrow()
   })
-  it('sends authorization as a header and disallows redirects', async () => {
+  it('omits authorization and disallows redirects', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true })
     vi.stubGlobal('fetch', fetch)
-    await meowRequest('https://127.0.0.1:27124', 'photos', 'secret', new AbortController().signal)
+    await meowRequest('https://127.0.0.1:27124', 'photos', new AbortController().signal)
     expect(fetch.mock.calls[0][0]).not.toContain('secret')
     expect(fetch.mock.calls[0][1]).toMatchObject({
-      headers: { Authorization: 'Bearer secret' },
+      headers: {},
       credentials: 'omit',
       redirect: 'error'
     })
   })
-  it('reports revoked sessions and network failures without claiming a certificate diagnosis', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
+  it('reports denied requests and network failures without claiming a certificate diagnosis', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 403 })))
     await expect(
-      meowRequest('https://127.0.0.1:27124', 'photos', 'x', new AbortController().signal)
-    ).rejects.toThrow('连接被拒绝')
+      meowRequest('https://127.0.0.1:27124', 'photos', new AbortController().signal)
+    ).rejects.toThrow('HTTP 403')
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     await expect(
-      meowRequest('https://127.0.0.1:27124', 'photos', 'x', new AbortController().signal)
+      meowRequest('https://127.0.0.1:27124', 'photos', new AbortController().signal)
     ).rejects.toThrow('无法连接')
   })
 })

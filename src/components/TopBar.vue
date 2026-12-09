@@ -69,6 +69,8 @@ import brandIcon from '../../img/brand-mark.png'
 type OpenMenu = 'album' | 'view' | 'tools' | 'more' | null
 
 const props = defineProps<{
+  meowMode?: boolean
+  meowBusy?: boolean
   directorySupported?: boolean
   albumReadOnly?: boolean
   readOnlyHint?: string
@@ -100,6 +102,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  meowAction: [action: 'connect' | 'directory' | 'disconnect']
   openHome: []
   chooseDirectory: []
   chooseGameDirectory: []
@@ -129,6 +132,19 @@ const emit = defineEmits<{
   openDataReminder: []
   updateSearch: [value: string]
 }>()
+
+const meowActions = computed(
+  () =>
+    [
+      {
+        action: 'connect',
+        label: props.language === 'zh' ? '连接设置／选择相册' : 'Connection / choose album',
+        icon: FolderOpen
+      },
+      { action: 'directory', label: props.messages.chooseDirectory, icon: FolderOpen },
+      { action: 'disconnect', label: props.language === 'zh' ? '断开连接' : 'Disconnect', icon: X }
+    ] as const
+)
 
 const developerProfiles = {
   douyin: 'https://v.douyin.com/20n3l83uJ40/',
@@ -466,6 +482,16 @@ function openDonate() {
 
     <div v-show="compact" class="mobile-header-row">
       <button
+        v-if="meowMode"
+        type="button"
+        :aria-label="messages.albumMenuAria"
+        aria-haspopup="menu"
+        :aria-expanded="openMenu === 'album'"
+        @click.stop="toggleMenu('album', $event)"
+      >
+        <FolderOpen :size="20" aria-hidden="true" />
+      </button>
+      <button
         v-if="activeView !== 'animations' && activeView !== 'backup'"
         ref="mobileSearchTrigger"
         type="button"
@@ -574,7 +600,7 @@ function openDonate() {
         /></button>
       </div>
 
-      <div v-if="!compact" class="header-menu-wrap">
+      <div v-if="!compact || meowMode" class="header-menu-wrap">
         <button
           class="header-menu-button album-name-button"
           type="button"
@@ -602,7 +628,7 @@ function openDonate() {
         </button>
         <Teleport to="body">
           <Transition
-            name="desktop-menu"
+            :name="compact ? 'mobile-menu' : 'desktop-menu'"
             @before-enter="menuMotion.beforeEnter"
             @before-leave="beforeMenuLeave"
             @after-leave="menuMotion.afterLeave"
@@ -614,9 +640,19 @@ function openDonate() {
               @pointerleave="leaveMenu"
               tabindex="-1"
               class="header-dropdown album-dropdown"
-              :class="{ 'album-dropdown-with-profile': gameAlbumUid }"
+              :class="{ 'album-dropdown-with-profile': gameAlbumUid, 'mobile-menu-sheet': compact }"
               :style="menuStyle"
             >
+              <header v-if="compact" class="mobile-menu-heading">
+                <h2>{{ messages.currentAlbum }}</h2>
+                <button
+                  type="button"
+                  :aria-label="language === 'zh' ? '关闭' : 'Close'"
+                  @click="closeMenus"
+                >
+                  <X :size="20" />
+                </button>
+              </header>
               <GameAlbumProfileCard
                 v-if="gameAlbumUid"
                 :uid="gameAlbumUid"
@@ -625,54 +661,69 @@ function openDonate() {
                 @open-avatar-simulator="runMenuAction(() => emit('editAvatarFrame'))"
               />
               <div role="menu" :aria-label="messages.albumMenuAria">
-                <button
-                  v-if="canRestoreDirectory"
-                  type="button"
-                  role="menuitem"
-                  :disabled="isBusy"
-                  @click="runMenuAction(() => emit('restoreDirectoryAccess'))"
-                >
-                  <RotateCcw :size="16" />
-                  <span>{{ gameAlbumMessages[language].restore }}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  :disabled="isBusy"
-                  @click="runMenuAction(() => emit('chooseGameDirectory'))"
-                >
-                  <FolderOpen :size="16" />
-                  <span>{{
-                    gameDirectoryActionLabel ?? gameAlbumMessages[language].authorize
-                  }}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  :disabled="isBusy"
-                  @click="runMenuAction(() => emit('chooseDirectory'))"
-                >
-                  <FolderOpen :size="16" />
-                  <span>{{ messages.chooseDirectory }}</span>
-                </button>
-                <button
-                  v-if="compatibleLabel"
-                  type="button"
-                  role="menuitem"
-                  :disabled="isBusy"
-                  @click="runMenuAction(() => emit('chooseCompatible'))"
-                >
-                  <FolderOpen :size="16" /><span>{{ compatibleLabel }}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  :disabled="(!hasAlbumDirectory && !canRestoreDirectory) || isBusy"
-                  @click="runMenuAction(() => emit('clearDirectory'))"
-                >
-                  <Trash2 :size="16" />
-                  <span>{{ messages.clearDirectory }}</span>
-                </button>
+                <template v-if="meowMode">
+                  <button
+                    v-for="item in meowActions"
+                    :key="item.action"
+                    type="button"
+                    role="menuitem"
+                    :disabled="isBusy || meowBusy"
+                    @click="runMenuAction(() => emit('meowAction', item.action))"
+                  >
+                    <component :is="item.icon" :size="16" />
+                    <span>{{ item.label }}</span>
+                  </button>
+                </template>
+                <template v-else>
+                  <button
+                    v-if="canRestoreDirectory"
+                    type="button"
+                    role="menuitem"
+                    :disabled="isBusy"
+                    @click="runMenuAction(() => emit('restoreDirectoryAccess'))"
+                  >
+                    <RotateCcw :size="16" />
+                    <span>{{ gameAlbumMessages[language].restore }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    :disabled="isBusy"
+                    @click="runMenuAction(() => emit('chooseGameDirectory'))"
+                  >
+                    <FolderOpen :size="16" />
+                    <span>{{
+                      gameDirectoryActionLabel ?? gameAlbumMessages[language].authorize
+                    }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    :disabled="isBusy"
+                    @click="runMenuAction(() => emit('chooseDirectory'))"
+                  >
+                    <FolderOpen :size="16" />
+                    <span>{{ messages.chooseDirectory }}</span>
+                  </button>
+                  <button
+                    v-if="compatibleLabel"
+                    type="button"
+                    role="menuitem"
+                    :disabled="isBusy"
+                    @click="runMenuAction(() => emit('chooseCompatible'))"
+                  >
+                    <FolderOpen :size="16" /><span>{{ compatibleLabel }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    :disabled="(!hasAlbumDirectory && !canRestoreDirectory) || isBusy"
+                    @click="runMenuAction(() => emit('clearDirectory'))"
+                  >
+                    <Trash2 :size="16" />
+                    <span>{{ messages.clearDirectory }}</span>
+                  </button>
+                </template>
               </div>
             </div>
           </Transition>
