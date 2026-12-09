@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 const props = defineProps<{ count: number; aspectRatio?: number; layoutKey?: string }>()
 const root = ref<HTMLElement | null>(null)
 const active = ref(false)
@@ -7,6 +7,31 @@ const height = ref(0)
 let observer: IntersectionObserver | undefined
 let resize: ResizeObserver | undefined
 let frame = 0
+const preloadMargin = 1000
+
+function setActive(value: boolean) {
+  const element = root.value
+  if (!element || value === active.value) return
+  if (!value) {
+    if (element.contains(document.activeElement)) return
+    height.value = element.getBoundingClientRect().height
+  }
+  active.value = value
+}
+
+function recoverVisibility() {
+  const element = root.value
+  if (!element || active.value) return
+  const rect = element.getBoundingClientRect()
+  if (
+    rect.width > 0 &&
+    rect.bottom >= -preloadMargin &&
+    rect.top <= window.innerHeight + preloadMargin &&
+    rect.right > 0 &&
+    rect.left < window.innerWidth
+  )
+    setActive(true)
+}
 function estimate() {
   const element = root.value
   if (!element || active.value) return
@@ -23,7 +48,20 @@ function estimate() {
 }
 function scheduleEstimate() {
   cancelAnimationFrame(frame)
-  frame = requestAnimationFrame(estimate)
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    estimate()
+    recoverVisibility()
+  })
+}
+// A missed enter notification must not leave a visible batch as an empty placeholder.
+// Scroll checks only read geometry; style/column estimates are reserved for layout changes.
+function scheduleRecovery() {
+  if (active.value || frame) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    recoverVisibility()
+  })
 }
 watch(() => [props.count, props.aspectRatio, props.layoutKey], scheduleEstimate, { flush: 'post' })
 onMounted(() => {
@@ -33,20 +71,18 @@ onMounted(() => {
     return
   }
   observer = new IntersectionObserver(
-    async ([entry]) => {
+    (entries) => {
+      const entry = entries[entries.length - 1]
       if (!entry) return
-      if (!entry.isIntersecting && root.value?.contains(document.activeElement)) return
-      if (!entry.isIntersecting && root.value && active.value)
-        height.value = root.value.getBoundingClientRect().height
-      active.value = entry.isIntersecting
-      if (active.value) {
-        await nextTick()
-        if (root.value) height.value = root.value.getBoundingClientRect().height
-      }
+      setActive(entry.isIntersecting)
+      if (!entry.isIntersecting) scheduleRecovery()
     },
-    { rootMargin: '1000px 0px' }
+    { rootMargin: `${preloadMargin}px 0px` }
   )
   observer.observe(root.value!)
+  window.addEventListener('scroll', scheduleRecovery, { passive: true })
+  window.addEventListener('resize', scheduleEstimate)
+  scheduleRecovery()
   if (typeof ResizeObserver !== 'undefined') {
     resize = new ResizeObserver(scheduleEstimate)
     resize.observe(root.value!)
@@ -55,6 +91,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   observer?.disconnect()
   resize?.disconnect()
+  window.removeEventListener('scroll', scheduleRecovery)
+  window.removeEventListener('resize', scheduleEstimate)
   cancelAnimationFrame(frame)
 })
 </script>
