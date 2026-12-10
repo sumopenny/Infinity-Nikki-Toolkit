@@ -30,6 +30,7 @@ export function useAnimatedHeadFrame(
       let instance: SpinePlayer | undefined
       let host: HTMLDivElement | undefined
       const controller = new AbortController()
+      const textureUrls: string[] = []
       const timeout = window.setTimeout(() => fail(), 30000)
       const release = () => {
         window.clearTimeout(timeout)
@@ -41,9 +42,10 @@ export function useAnimatedHeadFrame(
         if (player === instance) player = undefined
         instance = undefined
         host?.remove()
+        textureUrls.splice(0).forEach((url) => URL.revokeObjectURL(url))
       }
       const fail = () => {
-        if (stale) return
+        if (stale || failed.value) return
         failed.value = true
         canvas.value = null
         // 错误可能发生在播放器构造期间，推迟释放，确保实例已经赋值。
@@ -56,16 +58,38 @@ export function useAnimatedHeadFrame(
       })
 
       try {
-        const { SpinePlayer } = await import('@esotericsoftware/spine-player')
-        if (stale || failed.value) return
-        // 先校验 JSON，避免播放器将网络失败的空响应当作成功并在异步回调中抛错。
         const assets = headFramePlayerAssets(frame)
-        const response = await fetch(assets.jsonUrl, { signal: controller.signal })
-        if (!response.ok) throw new Error('Head frame resource unavailable')
-        const skeleton = await response.json()
-        if (!skeleton || typeof skeleton !== 'object' || !Array.isArray(skeleton.bones))
-          throw new Error('Invalid head frame skeleton')
+        const fetchResource = async (url: string) => {
+          const response = await fetch(url, { signal: controller.signal })
+          if (!response.ok) throw new Error('Head frame resource unavailable')
+          return response
+        }
+        // 清单已包含纹理名称，直接并行下载，无需等待播放器解析图集。
+        const [{ SpinePlayer }, skeleton, atlas, textures] = await Promise.all([
+          import('@esotericsoftware/spine-player'),
+          fetchResource(assets.jsonUrl).then(async (response) => {
+            const skeleton = await response.json()
+            if (!skeleton || typeof skeleton !== 'object' || !Array.isArray(skeleton.bones))
+              throw new Error('Invalid head frame skeleton')
+            return skeleton
+          }),
+          fetchResource(assets.atlasUrl).then((response) => response.text()),
+          Promise.all(
+            Object.entries(assets.rawDataURIs).map(async ([path, url]) => {
+              const response = await fetchResource(url)
+              return [path, await response.blob()] as const
+            })
+          )
+        ])
         if (stale || failed.value) return
+        // 全部完成且请求仍有效后才创建 URL，统一随播放器释放，避免迟到结果泄漏。
+        const rawDataURIs = Object.fromEntries(
+          textures.map(([path, blob]) => {
+            const url = URL.createObjectURL(blob)
+            textureUrls.push(url)
+            return [path, url]
+          })
+        )
         host = document.createElement('div')
         host.setAttribute('aria-hidden', 'true')
         host.style.cssText =
@@ -74,7 +98,8 @@ export function useAnimatedHeadFrame(
         instance = new SpinePlayer(host, {
           ...assets,
           rawDataURIs: {
-            ...assets.rawDataURIs,
+            ...rawDataURIs,
+            [assets.atlasUrl]: 'data:text/plain,' + atlas,
             [assets.jsonUrl]: 'data:application/json,' + JSON.stringify(skeleton)
           },
           animation: frame.defaultAnimation,
