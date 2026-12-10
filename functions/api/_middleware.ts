@@ -13,7 +13,14 @@ export async function onRequest(context: Context): Promise<Response> {
   const url = new URL(context.request.url)
   const pathname = url.pathname
   const diagnostics = pathname !== '/api/errors' && context.env.ERROR_REPORTING_ENABLED === 'true'
-  const hasReferer = Boolean(context.request.headers.get('Referer')?.trim())
+  const referer = context.request.headers.get('Referer')
+  const hasReferer = Boolean(referer?.trim())
+  let isSiteReferer = false
+  try {
+    isSiteReferer = new URL(referer ?? '').origin === 'https://nikkicube.pages.dev'
+  } catch {
+    // 缺失或无效来源仍保留访问审计。
+  }
   if (hasReferer && !diagnostics && !context.env.ACCESS_AUDIT_DB) return context.next()
   const started = Date.now()
   let requestId: string = crypto.randomUUID()
@@ -31,7 +38,7 @@ export async function onRequest(context: Context): Promise<Response> {
     )
   }
   const durationMs = Date.now() - started
-  if (context.env.ACCESS_AUDIT_DB) {
+  if (context.env.ACCESS_AUDIT_DB && !isSiteReferer) {
     context.waitUntil(
       (async () => {
         try {
@@ -46,7 +53,7 @@ export async function onRequest(context: Context): Promise<Response> {
               response.status,
               durationMs,
               context.request.headers.get('Origin'),
-              context.request.headers.get('Referer')
+              referer
             )
             .run()
         } catch {
