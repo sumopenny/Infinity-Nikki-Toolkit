@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DialogChoiceMenu from './DialogChoiceMenu.vue'
+import AlbumEntryHelp from './AlbumEntryHelp.vue'
 import { createMeowSession, type MeowSession } from '../utils/meowStarSession'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
@@ -72,7 +73,7 @@ const accounts = computed(() =>
 const accountOptions = computed(() =>
   accounts.value.map((uid) => ({
     value: uid,
-    label: `${props.accountLabel?.(uid) || uid}（${photos.value.filter((photo) => photo.accountUid === uid && !photo.deleted).length}）`
+    label: props.accountLabel?.(uid) || uid
   }))
 )
 const accountPhotos = computed(() =>
@@ -282,12 +283,17 @@ onMounted(() => {
             </div>
             <div class="meow-actions">
               <button
-                class="meow-button meow-primary"
+                class="meow-button"
+                :class="{ 'meow-primary': !!directory }"
                 :disabled="busy || !directory"
                 @click="openDirectory"
                 ><FolderOpen :size="18" aria-hidden="true" />打开相册</button
               >
-              <button class="meow-button" :disabled="busy" @click="chooseDirectory"
+              <button
+                class="meow-button"
+                :class="{ 'meow-primary': !directory }"
+                :disabled="busy"
+                @click="chooseDirectory"
                 ><RefreshCw :size="18" aria-hidden="true" />{{
                   directory ? '更换文件夹' : '选择文件夹'
                 }}</button
@@ -353,8 +359,7 @@ onMounted(() => {
               </div>
             </template>
             <p v-if="error" class="meow-error" role="alert">{{ error }}</p>
-            <details v-if="!connected" class="meow-manual">
-              <summary>手动输入连接地址</summary>
+            <AlbumEntryHelp v-if="!connected" class="meow-manual" title="手动输入连接地址">
               <form @submit.prevent="load"
                 ><label for="meow-address">连接地址</label
                 ><input
@@ -366,7 +371,7 @@ onMounted(() => {
                   busy ? '读取中…' : '连接并读取'
                 }}</button></form
               >
-            </details>
+            </AlbumEntryHelp>
             <p v-if="connected && !busy && !error && !accountPhotos.length" class="meow-empty"
               >当前账号和相册下没有照片。</p
             >
@@ -593,22 +598,21 @@ onMounted(() => {
   margin-top: 6px;
 }
 .meow-manual {
-  border-top: 1px solid var(--line-soft);
-  padding-top: 16px;
+  margin-top: 16px;
   font-size: 14px;
-}
-summary {
-  cursor: pointer;
-  color: var(--text);
-  padding: 4px 0;
 }
 .meow-manual form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 10px;
-  margin-top: 18px;
+  margin: 0 16px 16px;
+}
+.meow-manual form label {
+  grid-column: 1 / -1;
 }
 .meow-manual form .meow-button {
-  justify-self: start;
+  white-space: nowrap;
 }
 input {
   min-width: 0;

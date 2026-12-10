@@ -9,7 +9,7 @@ export const gridZh: LocaleMessages['grid'] = {
   gameDirectoryHint: '自动找到游戏内的大喵相册，即NikkiPhotos_HighQuality。',
   separateDirectoryHint: '打开你单独存放照片的文件夹',
   compatibleDirectoryHint: '在无法访问游戏目录时使用',
-  meowStarTitle: '喵星图相册',
+  meowStarTitle: '喵星图相册（需下载软件）',
   meowStarHint: '通过喵星图连接游戏相册，在暖立方浏览和管理照片。',
   meowStarSetup: '先在喵星图的暖立方插件中启动连接服务。',
   meowStarConnect: '连接喵星图',
@@ -20,7 +20,7 @@ export const gridZh: LocaleMessages['grid'] = {
   manualAlbumPath: '游戏内的「大喵相册」只读取这个文件夹里的照片。',
   separateAlbumHint:
     '如果你的照片存放在其他文件夹，可以使用「打开独立相册」，选择实际存放照片的文件夹。',
-  hiddenFolderTip: '如果找不到 GamePlayPhotos，在文件夹上方栏点击“查看”→显示→隐藏的项目→点击勾选',
+  hiddenFolderTip: '在文件资源管理器上方依次点击「查看 → 显示 → 隐藏的项目」，勾选后再查找。',
   selectDay: '选择这一天',
   addFavorite: '加入收藏夹',
   removeFavorite: '取消收藏',
@@ -56,7 +56,7 @@ export const gridEn: LocaleMessages['grid'] = {
   gameDirectoryHint: 'Automatically find Momo’s Album (NikkiPhotos_HighQuality).',
   separateDirectoryHint: 'Open the folder where you store your photos separately',
   compatibleDirectoryHint: 'Use when the game folder is inaccessible',
-  meowStarTitle: 'MeowStar album',
+  meowStarTitle: 'MeowStar album (software download required)',
   meowStarHint:
     'Connect your game album through MeowStar to browse and manage photos in NikkiCube.',
   meowStarSetup: 'Start the connection service in MeowStar’s NikkiCube plugin first.',
@@ -69,7 +69,7 @@ export const gridEn: LocaleMessages['grid'] = {
   separateAlbumHint:
     'If your photos are stored elsewhere, use “Open a separate album” and select the folder where they’re stored.',
   hiddenFolderTip:
-    'Can\'t find GamePlayPhotos? In the folder toolbar, click "View" → Show → Hidden items to check it.',
+    'In File Explorer, enable “View → Show → Hidden items”, then look for the folder again.',
   selectDay: 'Select this day',
   addFavorite: 'Add to Favorites',
   removeFavorite: 'Remove from Favorites',

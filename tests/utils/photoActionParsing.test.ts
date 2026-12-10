@@ -359,3 +359,106 @@ it.each(['cancel', 'clear'] as const)(
     expect(parser.progress.value.running).toBe(false)
   }
 )
+
+it('keeps a running parse across equivalent refreshes, metadata changes and reorder', async () => {
+  vi.mocked(getSavedPhotoActionCaches).mockReset().mockResolvedValue(new Map())
+  let finish!: () => void
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  vi.mocked(parsePhotoAction)
+    .mockReset()
+    .mockImplementation(async () => {
+      await gate
+      return { status: 'none' }
+    })
+  const parser = usePhotoActionParsing({ language: ref('zh') })
+  const uid = async () => ['123']
+  const run = parser.start([cached, missing], 'album', uid)
+  await vi.waitFor(() => expect(parsePhotoAction).toHaveBeenCalledTimes(2))
+  for (let i = 0; i < 3; i++) {
+    await parser.start(
+      [
+        { ...missing, favorite: true },
+        { ...cached, note: 'changed' }
+      ] as PhotoItem[],
+      'album',
+      uid
+    )
+  }
+  expect(getSavedPhotoActionCaches).toHaveBeenCalledTimes(1)
+  expect(parser.progress.value.running).toBe(true)
+  finish()
+  await run
+  expect(parsePhotoAction).toHaveBeenCalledTimes(2)
+  expect(parser.progress.value.completed).toBe(2)
+})
+
+it('reuses completed work from an interrupted batch and rejects late removed results', async () => {
+  vi.mocked(getSavedPhotoActionCaches).mockReset().mockResolvedValue(new Map())
+  vi.mocked(savePhotoActionCaches).mockClear()
+  let finish!: () => void
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  vi.mocked(parsePhotoAction)
+    .mockReset()
+    .mockImplementation(async (item) => {
+      if (item.id === missing.id) await gate
+      return { status: 'none' }
+    })
+  const parser = usePhotoActionParsing({ language: ref('zh') })
+  const uid = async () => ['123']
+  const old = parser.start([cached, missing], 'album', uid)
+  await vi.waitFor(() => expect(parser.progress.value.completed).toBe(1))
+  expect(savePhotoActionCaches).not.toHaveBeenCalled()
+  const added = photo('added.jpg')
+  await parser.start([cached, added], 'album', uid)
+  finish()
+  await old
+  expect(
+    vi.mocked(parsePhotoAction).mock.calls.filter(([item]) => item.id === cached.id)
+  ).toHaveLength(1)
+  expect([...parser.actionInfo.value.keys()]).toEqual([cached.id, added.id])
+  expect(parser.progress.value.completed).toBe(2)
+  expect(savePhotoActionCaches).toHaveBeenCalledWith(
+    'album',
+    expect.arrayContaining([[cached.name, expect.objectContaining({ status: 'none' })]])
+  )
+})
+
+it.each(['file', 'context', 'generation'] as const)(
+  'invalidates in-memory results after %s changes',
+  async (change) => {
+    vi.mocked(getSavedPhotoActionCaches).mockReset().mockResolvedValue(new Map())
+    let finish!: () => void
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    vi.mocked(parsePhotoAction)
+      .mockReset()
+      .mockImplementation(async (item) => {
+        if (item.id === missing.id) await gate
+        return { status: 'none' }
+      })
+    const parser = usePhotoActionParsing({ language: ref('zh') })
+    const uid = async () => ['123']
+    const old = parser.start([cached, missing], 'album', uid)
+    await vi.waitFor(() => expect(parser.progress.value.completed).toBe(1))
+    if (change === 'generation') await invalidateCacheWrites()
+    await parser.start(
+      [change === 'file' ? { ...cached, lastModified: 2 } : cached],
+      'album',
+      uid,
+      true,
+      false,
+      change === 'context' ? 'new-session' : ''
+    )
+    finish()
+    await old
+    expect(
+      vi.mocked(parsePhotoAction).mock.calls.filter(([item]) => item.id === cached.id)
+    ).toHaveLength(2)
+    expect(parser.progress.value.completed).toBe(1)
+  }
+)

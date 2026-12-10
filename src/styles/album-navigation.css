@@ -812,11 +812,27 @@
   font-weight: 600;
 }
 
-.album-entry-help-content > p,
-.album-entry-help-content .empty-album-guidance {
+.album-entry-faq {
   margin: 12px 16px;
   max-width: none;
   line-height: 1.7;
+}
+
+.album-entry-faq dt {
+  color: var(--heading);
+  font-weight: 600;
+}
+.album-entry-faq dd {
+  margin: 6px 0 20px;
+}
+.album-entry-faq dd:last-child {
+  margin-bottom: 0;
+}
+.album-entry-faq dd p {
+  margin: 0;
+}
+.album-entry-faq dd p + p {
+  margin-top: 8px;
 }
 
 @media (max-width: 900px) {
@@ -836,7 +852,7 @@
 /* 游戏目录入口与其他相册入口分行，按钮共用尺寸。 */
 .empty-album-actions {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr);
+  grid-template-columns: minmax(0, 4fr) minmax(200px, 1fr);
   gap: 12px;
 }
 
@@ -961,32 +977,6 @@
 .empty-album-start .recommended-path {
   overflow-wrap: anywhere;
   font-size: 14px;
-}
-
-.empty-album-guidance {
-  margin: 16px auto 0;
-  max-width: 560px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-.empty-album-guidance p {
-  margin: 0;
-}
-
-.empty-album-guidance .empty-album-reload-hint {
-  margin-top: 6px;
-  color: var(--text);
-  font-weight: 600;
-}
-
-.empty-album-start .hidden-folder-tip {
-  margin-top: 8px;
-  color: var(--pink-deep);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .gallery-header {

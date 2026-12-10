@@ -75,10 +75,30 @@ export function usePhotoActionParsing(options: {
     }
     return (hash >>> 0).toString(36)
   }
+  let requestKey = ''
+  let memoryAlbum = ''
+  let memoryGeneration = -1
+  const memory = new Map<string, PhotoActionCacheEntry>()
   let runId = 0
   let controller: AbortController | null = null
 
+  async function persistEntries(
+    generation: number,
+    albumKey: string,
+    entries: [string, PhotoActionCacheEntry][]
+  ) {
+    try {
+      await persistCacheIfCurrent(generation, () => savePhotoActionCaches(albumKey, entries))
+      for (const [name, entry] of entries) {
+        if (memory.get(name) === entry) memory.delete(name)
+      }
+    } catch {
+      // Keep unsaved results for the next refresh; persistence failure must not stop parsing.
+    }
+  }
+
   function cancel() {
+    requestKey = ''
     controller?.abort()
     runId += 1
     progress.value = { ...progress.value, running: false }
@@ -90,12 +110,34 @@ export function usePhotoActionParsing(options: {
     albumKey: string,
     resolveCandidateUids: () => Promise<string[]>,
     parseMissing = true,
-    retryFailed = false
+    retryFailed = false,
+    contextKey = ''
   ) {
+    const generation = cacheGeneration()
+    const key = JSON.stringify([
+      albumKey,
+      contextKey,
+      generation,
+      parseMissing,
+      options.language.value,
+      photos
+        .map((photo) => [photo.id, photoActionFingerprint(albumKey, photo)])
+        .sort((a, b) => a[0]!.localeCompare(b[0]!))
+    ])
+    // Equivalent refreshes (including reorder/metadata changes) must not interrupt a run.
+    if (!retryFailed && requestKey === key && progress.value.running) return
     cancel()
+    requestKey = key
+    if (memoryAlbum !== JSON.stringify([albumKey, contextKey]) || memoryGeneration !== generation)
+      memory.clear()
+    memoryAlbum = JSON.stringify([albumKey, contextKey])
+    memoryGeneration = generation
+    const fingerprints = new Set(photos.map((photo) => photoActionFingerprint(albumKey, photo)))
+    for (const [name, entry] of memory) {
+      if (!fingerprints.has(entry.fingerprint)) memory.delete(name)
+    }
     controller = new AbortController()
     const signal = controller.signal
-    const generation = cacheGeneration()
     const run = ++runId
     progress.value = { running: parseMissing, completed: 0, total: photos.length, failed: 0 }
     actionInfo.value = new Map()
@@ -105,7 +147,9 @@ export function usePhotoActionParsing(options: {
     const getUids = async () => (candidateUids ??= await resolveCandidateUids())
 
     try {
-      const caches = await getSavedPhotoActionCaches(albumKey)
+      const saved = await getSavedPhotoActionCaches(albumKey)
+      if (run !== runId || signal.aborted || !isCurrentCacheGeneration(generation)) return
+      const caches = new Map([...saved, ...memory])
       for (const photo of photos) {
         const fingerprint = photoActionFingerprint(albumKey, photo)
         const cache = caches.get(photo.name)
@@ -141,6 +185,11 @@ export function usePhotoActionParsing(options: {
       if (!parseMissing) {
         progress.value = { running: false, completed: cachedCount, total: photos.length, failed: 0 }
         return
+      }
+      // Persist completed work carried over from an interrupted batch, still in one write.
+      if (memory.size) {
+        await persistEntries(generation, albumKey, [...memory])
+        if (run !== runId || signal.aborted || !isCurrentCacheGeneration(generation)) return
       }
       if (!pending.length) {
         progress.value = {
@@ -188,6 +237,7 @@ export function usePhotoActionParsing(options: {
                   : {})
               }
             ])
+            memory.set(photo.name, entries[entries.length - 1]![1])
           }
         }
         if (candidateUids.length) {
@@ -210,9 +260,7 @@ export function usePhotoActionParsing(options: {
         }
         if (run !== runId || signal.aborted || !isCurrentCacheGeneration(generation)) return
         if (entries.length) {
-          await persistCacheIfCurrent(generation, () =>
-            savePhotoActionCaches(albumKey, entries)
-          ).catch(() => undefined)
+          await persistEntries(generation, albumKey, entries)
         }
       }
     } catch (error) {
@@ -244,6 +292,7 @@ export function usePhotoActionParsing(options: {
 
   function reset() {
     cancel()
+    memory.clear()
     actionInfo.value = new Map()
     progress.value = { running: false, completed: 0, total: 0, failed: 0 }
   }

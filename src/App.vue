@@ -1196,7 +1196,7 @@ async function resolveActionCandidateUids(): Promise<string[]> {
 }
 
 watch(
-  [autoParseActionsEnabled, photos, albumDirectoryHandle, isCompatibleAlbum],
+  [autoParseActionsEnabled, photos, albumDirectoryHandle, isCompatibleAlbum, meowSession],
   ([enabled, currentPhotos, directory, compatible], previous) => {
     if ((!directory && !compatible) || !currentPhotos.length) {
       photoActionParsing.cancel()
@@ -1209,7 +1209,8 @@ watch(
         : directory!.name,
       resolveActionCandidateUids,
       enabled,
-      enabled && previous?.[0] === false
+      enabled && previous?.[0] === false,
+      meowSession.value ? JSON.stringify([meowSession.value.base, meowSession.value.scope]) : ''
     )
   },
   { immediate: true }
@@ -2435,7 +2436,11 @@ async function readMeowAlbum(
       return item
     })
     for (const item of old.values()) releasePhotoUrl(item)
-    photos.value = next
+    if (
+      next.length !== photos.value.length ||
+      next.some((photo, index) => photo !== photos.value[index])
+    )
+      photos.value = next
     const oldTrash = new Map(recentlyDeleted.value.map((p) => [p.id, p]))
     const mergedTrash = deleted.map((item) => {
       const existing = oldTrash.get(item.id)
@@ -3317,21 +3322,35 @@ function importAllDataFromMenu() {
             </button>
           </div>
           <AlbumEntryHelp :title="locale.grid.albumOpeningHelp">
-            <div v-if="!compactLayout" class="empty-album-guidance">
-              <p>{{
-                compatibleMessages.openingHint(
-                  canRestoreDirectory ? gameAlbumText.restore : gameDirectoryActionLabel
-                )
-              }}</p>
-              <p class="empty-album-reload-hint">{{ compatibleMessages.reloadHint }}</p>
-            </div>
-            <p class="recommended-path">
-              <span class="separate-album-hint">{{ locale.grid.separateAlbumHint }}</span
-              ><br />
-              <strong>{{ locale.grid.manualAlbumRecommendation }}</strong
-              >{{ ' ' + locale.grid.manualAlbumPath }}
-            </p>
-            <p class="hidden-folder-tip">{{ locale.grid.hiddenFolderTip }}</p>
+            <dl class="album-entry-faq">
+              <template v-if="!compactLayout">
+                <dt>{{ compatibleMessages.firstOpenTitle }}</dt>
+                <dd>{{
+                  compatibleMessages.openingHint(
+                    canRestoreDirectory ? gameAlbumText.restore : gameDirectoryActionLabel
+                  )
+                }}</dd>
+              </template>
+              <dt>{{ compatibleMessages.separateFolderTitle }}</dt>
+              <dd>{{ locale.grid.separateAlbumHint }}</dd>
+              <dt>{{ compatibleMessages.gameFolderTitle }}</dt>
+              <dd
+                ><strong>{{ locale.grid.manualAlbumRecommendation }}</strong
+                >{{ ' ' + locale.grid.manualAlbumPath }}</dd
+              >
+              <dt>{{ compatibleMessages.hiddenFolderTitle }}</dt>
+              <dd>{{ locale.grid.hiddenFolderTip }}</dd>
+              <dt>{{ compatibleMessages.systemFolderTitle }}</dt>
+              <dd>
+                <p>{{ compatibleMessages.systemFolderHint }}</p>
+                <p
+                  >{{ compatibleMessages.meowStarAccessHint }}
+                  <strong>{{ compatibleMessages.meowStarOutfitLimitation }}</strong></p
+                >
+              </dd>
+              <dt>{{ compatibleMessages.reloadTitle }}</dt>
+              <dd>{{ compatibleMessages.reloadHint }}</dd>
+            </dl>
           </AlbumEntryHelp>
         </div>
 
