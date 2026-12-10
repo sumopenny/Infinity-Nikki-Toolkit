@@ -1,4 +1,5 @@
 import { recordServerError, type ErrorEnv } from '../_lib/errorReporting'
+import { failure as httpFailure } from '../_lib/http'
 
 interface Context {
   request: Request
@@ -12,13 +13,15 @@ export async function onRequest(context: Context): Promise<Response> {
   const url = new URL(context.request.url)
   const pathname = url.pathname
   const diagnostics = pathname !== '/api/errors' && context.env.ERROR_REPORTING_ENABLED === 'true'
-  if (!diagnostics && !context.env.ACCESS_AUDIT_DB) return context.next()
+  const hasReferer = Boolean(context.request.headers.get('Referer')?.trim())
+  if (hasReferer && !diagnostics && !context.env.ACCESS_AUDIT_DB) return context.next()
   const started = Date.now()
   let requestId: string = crypto.randomUUID()
   let response: Response, failure: unknown
   const route = pathname.replace(/^(\/api\/(?:outfit-code|home-build))\/.*$/, '$1/:key')
   try {
-    response = await context.next()
+    // 仅要求非空，不验证域名；拒绝请求也经过下方访问审计。
+    response = hasReferer ? await context.next() : httpFailure(403, 'REFERER_REQUIRED')
     requestId = response.headers.get('X-Request-Id') || requestId
   } catch (error) {
     failure = error
