@@ -171,7 +171,6 @@ npm run resources:update  # 手动更新图鉴资源
 
 本地开发与预览默认连接 `https://nikkicube.pages.dev` 的在线服务，点赞、账号与云同步操作会影响线上数据；无需启动本地数据库。测试使用隔离数据库。资源不会在启动或构建时自动更新，也可用 `start\Update-Resources.bat` 手动更新。
 
-更多说明：[Pages 部署](docs/pages-deployment.md) · [浏览器存储开发约定](docs/browser-storage.md)。
 
 </details>
 

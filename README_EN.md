@@ -171,7 +171,6 @@ npm run resources:update  # Update catalog resources manually
 
 Local development and preview connect to the live services at `https://nikkicube.pages.dev` by default. Likes, account actions and cloud sync affect real online data; no local database setup is needed. Tests use isolated databases. Startup and builds do not update resources automatically; you can also run `start\Update-Resources.bat` to update them manually.
 
-More: [Pages deployment](docs/pages-deployment.md) · [Browser storage development guide](docs/browser-storage.md).
 
 </details>
 

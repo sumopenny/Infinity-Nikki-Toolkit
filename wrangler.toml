@@ -8,7 +8,7 @@ binding = "DB"
 database_name = "wxnn-likes"
 database_id = "1fc2cb15-3458-4035-acdd-2a2caa203aa4"
 
-# 共鸣云同步使用独立云端数据库；绑定名与 Pages 一致，详见 docs/pages-deployment.md。
+# 共鸣云同步使用独立云端数据库。
 [[d1_databases]]
 binding = "RESONANCE_DB"
 database_name = "wxnn-resonance"
@@ -21,7 +21,6 @@ binding = "ERROR_DB"
 database_name = "wxnn-errors"
 database_id = "578e261f-9503-4812-815c-b96d0bd507fc"
 migrations_dir = "migrations-errors"
-# 开启步骤及密钥见 docs/pages-deployment.md。
 
 [vars]
 # Pages 构建从此处读取普通变量，前端诊断开关与运行时配置一起维护。
