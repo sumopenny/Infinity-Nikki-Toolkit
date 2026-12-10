@@ -213,18 +213,25 @@ onMounted(() => {
               ><span class="meow-step-number" aria-hidden="true">1</span
               ><div
                 ><h4>安装喵星图</h4><p>在本机安装并打开喵星图，管理和浏览你的暖暖相册。</p
-                ><button class="meow-button" disabled title="下载地址暂未配置"
-                  ><Download :size="17" aria-hidden="true" />下载喵星图</button
+                ><a
+                  class="meow-button"
+                  href="https://meow.qianqianlulu.cn/#/download"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  ><Download :size="17" aria-hidden="true" />下载喵星图</a
                 ></div
               ></li
             >
             <li
               ><span class="meow-step-number" aria-hidden="true">2</span
               ><div
-                ><h4>安装暖立方相册插件</h4
-                ><p>在喵星图的「设置 → 插件管理」中安装暖立方相册插件。</p
-                ><button class="meow-button" disabled title="插件地址暂未配置"
-                  ><Puzzle :size="17" aria-hidden="true" />获取插件</button
+                ><h4>安装相册插件</h4><p>在喵星图的「设置 → 插件管理」中安装暖立方相册插件。</p
+                ><a
+                  class="meow-button"
+                  href="https://plugin.qianqianlulu.cn/api/plugins/nikkicube.album-reader/versions/1.0.0/download"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  ><Puzzle :size="17" aria-hidden="true" />获取插件</a
                 ></div
               ></li
             >
@@ -242,70 +249,127 @@ onMounted(() => {
           :aria-label="!connected ? '连接喵星图' : mode === 'game' ? '游戏高画质相册' : '独立相册'"
           :aria-busy="busy || discovering"
         >
-          <div v-if="connected" class="meow-mode-picker" role="group" aria-label="相册来源">
-            <button
-              class="meow-button"
-              :aria-pressed="mode === 'game'"
-              :disabled="busy || discovering"
-              @click="mode = 'game'"
-              >游戏高画质相册</button
-            >
-            <button
-              class="meow-button"
-              :aria-pressed="mode === 'directory'"
-              :disabled="busy || discovering"
-              @click="mode = 'directory'"
-              >独立相册</button
-            >
-          </div>
-          <h3 v-if="!connected">连接喵星图</h3>
-          <div v-if="connected && mode === 'directory'">
-            <div class="meow-summary">
-              <p class="meow-status" role="status"><Check :size="22" aria-hidden="true" />已连接</p>
-              <p class="meow-count"><FolderOpen :size="25" aria-hidden="true" />独立相册</p>
+          <template v-if="connected">
+            <div class="meow-workspace-heading">
+              <h3>选择要打开的相册</h3>
+              <p class="meow-status" role="status"><Check :size="17" aria-hidden="true" />已连接</p>
             </div>
-            <div class="meow-directory-field">
+            <div class="meow-source-cards" role="group" aria-label="相册来源">
+              <button
+                type="button"
+                class="meow-source-card"
+                aria-label="游戏高画质相册"
+                :aria-pressed="mode === 'game'"
+                :disabled="busy || discovering"
+                @click="mode = 'game'"
+              >
+                <span class="meow-source-top">
+                  <FolderHeart :size="32" aria-hidden="true" />
+                  <span class="meow-source-check" aria-hidden="true"
+                    ><Check v-if="mode === 'game'" :size="16"
+                  /></span>
+                </span>
+                <span class="meow-source-title">游戏高画质相册</span>
+                <span class="meow-source-description"
+                  >通过喵星图自动读取<code>NikkiPhotos_HighQuality</code>游戏文件夹中的照片。</span
+                >
+                <span class="meow-count"
+                  ><Images :size="18" aria-hidden="true" />{{
+                    accountPhotos.filter((p) => !p.deleted).length
+                  }}
+                  张照片</span
+                >
+              </button>
+              <button
+                type="button"
+                class="meow-source-card"
+                aria-label="独立相册"
+                :aria-pressed="mode === 'directory'"
+                :disabled="busy || discovering"
+                @click="mode = 'directory'"
+              >
+                <span class="meow-source-top">
+                  <Folder :size="32" aria-hidden="true" />
+                  <span class="meow-source-check" aria-hidden="true"
+                    ><Check v-if="mode === 'directory'" :size="16"
+                  /></span>
+                </span>
+                <span class="meow-source-title">独立相册</span>
+                <span class="meow-source-description"
+                  >照片放在桌面或其他游戏目录外的文件夹？<br />请手动选择独立相册。</span
+                >
+              </button>
+            </div>
+            <div v-if="mode === 'game'" class="meow-account">
+              <span>账号</span>
+              <DialogChoiceMenu
+                v-model="account"
+                label="切换账号"
+                :trigger-label="accountOptions.length ? undefined : '暂无账号'"
+                :options="accountOptions"
+                :disabled="busy || !accountOptions.length"
+              />
+            </div>
+
+            <div v-else class="meow-directory-field">
               <span id="meow-folder-label">文件夹</span>
               <div class="meow-directory-value" aria-labelledby="meow-folder-label">
                 <FolderOpen :size="18" aria-hidden="true" />
                 <strong>{{ directory?.name || '尚未选择文件夹' }}</strong>
               </div>
-              <p
-                v-if="busy || directoryNotice || directory"
-                class="meow-directory-hint"
-                role="status"
-                >{{
-                  busy
-                    ? '正在处理，请在喵星图窗口完成操作…'
-                    : directoryNotice || (directory ? '扫描中的新照片会随刷新显示。' : '')
-                }}</p
+            </div>
+            <p
+              v-if="mode === 'directory' && (busy || directoryNotice || directory)"
+              class="meow-directory-hint"
+              role="status"
+              >{{
+                busy
+                  ? '正在处理，请在喵星图窗口完成操作…'
+                  : directoryNotice || (directory ? '扫描中的新照片会随刷新显示。' : '')
+              }}</p
+            >
+
+            <div class="meow-footer">
+              <div class="meow-selection">
+                <p class="meow-current"
+                  >当前选择：{{ mode === 'game' ? '游戏高画质相册' : '独立相册' }}</p
+                >
+              </div>
+              <div class="meow-actions">
+                <button v-if="mode === 'game'" class="meow-button" :disabled="busy" @click="load"
+                  ><RefreshCw :size="18" aria-hidden="true" />{{
+                    busy ? '读取中…' : '刷新相册'
+                  }}</button
+                >
+                <button
+                  v-else
+                  class="meow-button"
+                  :class="{ 'meow-primary': !directory }"
+                  :disabled="busy"
+                  @click="chooseDirectory"
+                  ><Folder :size="18" aria-hidden="true" />{{
+                    directory ? '更换文件夹' : '选择文件夹'
+                  }}</button
+                >
+                <button class="meow-button" @click="disconnect"
+                  ><Unplug :size="18" aria-hidden="true" />断开连接</button
+                >
+              </div>
+              <button
+                class="meow-button meow-open"
+                :class="{ 'meow-primary': mode === 'game' || !!directory }"
+                :disabled="busy || (mode === 'game' ? !accountPhotos.length : !directory)"
+                @click="mode === 'game' ? openAlbum() : openDirectory()"
+                ><FolderOpen :size="21" aria-hidden="true" />打开相册</button
               >
             </div>
-            <div class="meow-actions">
-              <button
-                class="meow-button"
-                :class="{ 'meow-primary': !!directory }"
-                :disabled="busy || !directory"
-                @click="openDirectory"
-                ><FolderOpen :size="18" aria-hidden="true" />打开相册</button
-              >
-              <button
-                class="meow-button"
-                :class="{ 'meow-primary': !directory }"
-                :disabled="busy"
-                @click="chooseDirectory"
-                ><RefreshCw :size="18" aria-hidden="true" />{{
-                  directory ? '更换文件夹' : '选择文件夹'
-                }}</button
-              >
-              <button class="meow-button" @click="disconnect"
-                ><Unplug :size="18" aria-hidden="true" />断开连接</button
-              >
-            </div>
-            <p v-if="error" class="meow-error" role="alert">{{ error }}</p>
-          </div>
+            <p v-if="mode === 'game' && !busy && !error && !accountPhotos.length" class="meow-empty"
+              >当前账号和相册下没有照片。</p
+            >
+          </template>
           <template v-else>
-            <div v-if="!connected" class="meow-waiting">
+            <h3>连接喵星图</h3>
+            <div class="meow-waiting">
               <Images class="meow-album-icon" :size="76" :stroke-width="1.25" aria-hidden="true" />
               <h4>{{ discovering ? '正在查找连接服务…' : busy ? '正在读取相册…' : '等待连接' }}</h4>
               <p>完成左侧准备后，查找并连接本机服务。</p>
@@ -321,44 +385,7 @@ onMounted(() => {
                 >断开连接</button
               >
             </div>
-            <template v-else>
-              <div class="meow-summary">
-                <p class="meow-status" role="status"
-                  ><Check :size="22" aria-hidden="true" />已连接</p
-                >
-                <p class="meow-count"
-                  ><Images :size="25" aria-hidden="true" />高画质相册 ·
-                  {{ accountPhotos.filter((p) => !p.deleted).length }} 张</p
-                >
-              </div>
-              <div class="meow-account">
-                <span>账号</span>
-                <DialogChoiceMenu
-                  v-model="account"
-                  label="切换账号"
-                  :trigger-label="accountOptions.length ? undefined : '暂无账号'"
-                  :options="accountOptions"
-                  :disabled="busy || !accountOptions.length"
-                />
-              </div>
-              <div class="meow-actions">
-                <button
-                  class="meow-button meow-primary"
-                  :disabled="busy || !accountPhotos.length"
-                  @click="openAlbum"
-                  ><FolderOpen :size="18" aria-hidden="true" />打开相册</button
-                >
-                <button class="meow-button" :disabled="busy" @click="load"
-                  ><RefreshCw :size="18" aria-hidden="true" />{{
-                    busy ? '读取中…' : '刷新相册'
-                  }}</button
-                >
-                <button class="meow-button" @click="disconnect"
-                  ><Unplug :size="18" aria-hidden="true" />断开连接</button
-                >
-              </div>
-            </template>
-            <p v-if="error" class="meow-error" role="alert">{{ error }}</p>
+
             <AlbumEntryHelp v-if="!connected" class="meow-manual" title="手动输入连接地址">
               <form @submit.prevent="load"
                 ><label for="meow-address">连接地址</label
@@ -372,43 +399,14 @@ onMounted(() => {
                 }}</button></form
               >
             </AlbumEntryHelp>
-            <p v-if="connected && !busy && !error && !accountPhotos.length" class="meow-empty"
-              >当前账号和相册下没有照片。</p
-            >
           </template>
-          <section
-            v-if="connected"
-            class="meow-source-guide"
-            aria-labelledby="meow-source-guide-title"
-          >
-            <h3 id="meow-source-guide-title">照片放在哪里，就选哪种相册</h3>
-            <div class="meow-source-cards">
-              <article class="meow-source-card">
-                <h4><FolderHeart :size="28" aria-hidden="true" />游戏高画质相册</h4>
-                <p>通过喵星图自动读取<code>NikkiPhotos_HighQuality</code>游戏文件夹中的照片。</p>
-              </article>
-              <article class="meow-source-card">
-                <h4><Folder :size="28" aria-hidden="true" />独立相册</h4>
-                <p>照片放在桌面或其他游戏目录外的文件夹？<br />请手动选择独立相册。</p>
-              </article>
-            </div>
-          </section>
+          <p v-if="error" class="meow-error" role="alert">{{ error }}</p>
         </section>
       </div>
     </section>
   </div>
 </template>
 <style scoped>
-.meow-mode-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 24px;
-}
-.meow-mode-picker [aria-pressed='true'] {
-  border-color: var(--pink-deep);
-  background: var(--surface-accent-subtle);
-}
 .meow-overlay {
   z-index: 10000;
 }
@@ -425,23 +423,27 @@ onMounted(() => {
   overflow: auto;
   overscroll-behavior: contain;
   display: grid;
-  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.5fr);
+  grid-template-columns: minmax(260px, 0.55fr) minmax(0, 1.45fr);
 }
 .meow-setup {
-  padding: 28px 26px;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 22px;
   background: var(--surface-accent-subtle);
   border-right: 1px solid var(--line-soft);
 }
 .meow-layout h3 {
-  font-size: 21px;
+  font-size: 19px;
   color: var(--heading);
 }
 .meow-steps {
+  flex: 1;
+  grid-template-rows: repeat(3, 1fr);
   list-style: none;
   padding: 0;
-  margin: 26px 0;
+  margin: 26px 0 12px;
   display: grid;
-  gap: 28px;
+  gap: 20px;
 }
 .meow-steps li {
   display: flex;
@@ -480,6 +482,7 @@ onMounted(() => {
   margin-bottom: 14px;
 }
 .meow-button {
+  text-decoration: none;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -520,54 +523,87 @@ onMounted(() => {
   flex-shrink: 0;
 }
 .meow-workspace {
-  padding: 28px 30px;
+  padding: 26px 28px 28px;
   min-width: 0;
 }
-.meow-source-guide {
-  margin-top: 26px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line-soft);
+.meow-workspace-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 26px;
 }
-.meow-source-guide h3 {
-  margin: 0 0 16px;
-  font-size: 18px;
-  line-height: 1.5;
+.meow-workspace-heading h3 {
+  margin: 0;
+  font-size: 21px;
 }
 .meow-source-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
+  margin: 0;
 }
 .meow-source-card {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--surface-accent-border);
+  min-height: 190px;
+  padding: 18px;
+  border: 2px solid var(--line-soft);
   border-radius: var(--radius-md);
-  background: var(--surface-accent-subtle);
+  background: var(--surface-strong);
+  transition:
+    border-color var(--motion-fast),
+    background var(--motion-fast);
 }
-.meow-source-card h4 {
+.meow-source-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  color: var(--pink-deep);
+  margin-bottom: 6px;
+}
+.meow-source-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--surface-accent-border);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.meow-source-card[aria-pressed='true'] .meow-source-check {
+  background: var(--pink-deep);
+  border-color: var(--pink-deep);
+  color: var(--surface-strong);
+}
+.meow-source-title {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
   color: var(--heading);
-  font-size: 15px;
+  font-size: 18px;
+  font-weight: 700;
   line-height: 1.5;
 }
-.meow-source-card h4 svg {
+.meow-source-title svg {
   flex-shrink: 0;
   color: var(--pink-deep);
 }
-.meow-source-card p {
+.meow-source-description {
   margin: 0;
   font-size: 13px;
   line-height: 1.75;
 }
-.meow-source-card p code {
+.meow-source-description code {
   white-space: normal;
   word-break: break-all;
 }
@@ -622,40 +658,32 @@ input {
   font: inherit;
   font-size: 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface-strong);
   color: var(--text);
-}
-.meow-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin: 28px 0;
 }
 .meow-status {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 22px;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--notice-success) 12%, var(--surface-strong));
+  color: var(--notice-success);
+  font-size: 13px;
   font-weight: 600;
   margin: 0 !important;
 }
 .meow-status svg {
   color: var(--notice-success);
 }
-.meow-account {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  font-size: 14px;
-}
+.meow-account,
 .meow-directory-field {
+  margin-top: 24px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 3em minmax(0, 1fr);
   align-items: center;
-  gap: 8px 18px;
+  gap: 14px;
   font-size: 14px;
 }
 .meow-directory-value {
@@ -664,10 +692,12 @@ input {
   gap: 8px;
   min-width: 0;
   min-height: 36px;
-  padding: 8px 12px;
+  padding: 7px 12px;
+  font-size: 13px;
+  line-height: 20px;
   box-sizing: border-box;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface-strong);
 }
 .meow-directory-value svg {
@@ -677,8 +707,7 @@ input {
   overflow-wrap: anywhere;
 }
 .meow-directory-hint {
-  grid-column: 2;
-  margin: 0;
+  margin: 12px 0 0;
   font-size: 13px;
   line-height: 1.7;
 }
@@ -687,25 +716,74 @@ input {
   min-width: 0;
 }
 .meow-account :deep(.cleanup-account-select) {
-  min-height: 34px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  font-size: 12px;
+  min-height: 36px;
+  line-height: 20px;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
   font-weight: 700;
 }
 .meow-count {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 0 !important;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 .meow-count svg {
-  color: var(--pink-deep);
+  color: var(--text);
+}
+.meow-source-card[aria-pressed='true'] {
+  border-color: var(--pink-deep);
+  background: var(--surface-accent-subtle);
+}
+.meow-source-card:hover:not(:disabled) {
+  border-color: var(--pink-deep);
+}
+.meow-source-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.meow-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'selection open' 'actions open';
+  gap: 18px 16px;
+  align-items: end;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+}
+.meow-selection {
+  grid-area: selection;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.meow-current {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.meow-count {
+  font-size: 13px;
+}
+.meow-open {
+  grid-area: open;
+  align-self: end;
+  min-width: 190px;
+  min-height: 44px;
+  font-size: 16px;
+  gap: 8px;
 }
 .meow-actions {
-  margin-top: 24px;
+  grid-area: actions;
+  align-items: center;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .meow-connection-note {
@@ -735,37 +813,5 @@ input {
 .meow-dialog :is(button, input, summary, a):focus-visible {
   outline: 2px solid var(--pink-deep);
   outline-offset: 3px;
-}
-@media (max-width: 700px) {
-  .meow-source-cards {
-    grid-template-columns: 1fr;
-  }
-  .meow-overlay {
-    padding: 12px;
-  }
-  .meow-dialog {
-    max-height: calc(100dvh - 24px);
-  }
-  .meow-layout {
-    grid-template-columns: 1fr;
-  }
-  .meow-setup {
-    border-right: 0;
-    border-bottom: 1px solid var(--line-soft);
-    padding: 22px;
-  }
-  .meow-workspace {
-    padding: 22px;
-  }
-  .meow-steps {
-    gap: 20px;
-    margin: 20px 0;
-  }
-  .meow-waiting {
-    padding-top: 24px;
-  }
-  .meow-layout h3 {
-    font-size: 19px;
-  }
 }
 </style>

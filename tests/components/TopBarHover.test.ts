@@ -347,10 +347,16 @@ it.each([false, true])(
       global: { stubs: { Teleport: true, Transition: true, LikeCounter: true } }
     })
     try {
-      const trigger = () =>
-        wrapper.get(
-          compact ? '.mobile-header-row [aria-label="打开当前相册菜单"]' : '.album-name-button'
+      if (compact) {
+        expect(wrapper.find('.mobile-header-row [aria-label="打开当前相册菜单"]').exists()).toBe(
+          false
         )
+        expect(wrapper.find('.album-name-button').exists()).toBe(false)
+        expect(wrapper.find('.album-dropdown').exists()).toBe(false)
+        expect(wrapper.text()).not.toContain('连接设置／选择相册')
+        return
+      }
+      const trigger = () => wrapper.get('.album-name-button')
       await trigger().trigger('click')
       const menu = () => wrapper.get('.album-dropdown [role="menu"]')
       expect(menu().text()).toContain('连接设置／选择相册')
@@ -371,14 +377,8 @@ it.each([false, true])(
           .every((button) => button.attributes('disabled') !== undefined)
       ).toBe(true)
       await wrapper.setProps({ meowMode: false, meowBusy: false })
-      if (!compact) {
-        expect(menu().text()).toContain('清除相册路径')
-        expect(menu().text()).not.toContain('扫描照片')
-      } else {
-        expect(wrapper.find('.mobile-header-row [aria-label="打开当前相册菜单"]').exists()).toBe(
-          false
-        )
-      }
+      expect(menu().text()).toContain('清除相册路径')
+      expect(menu().text()).not.toContain('扫描照片')
     } finally {
       wrapper.unmount()
     }

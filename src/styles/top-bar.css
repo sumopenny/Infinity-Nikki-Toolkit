@@ -97,7 +97,7 @@
 .header-search {
   position: relative;
   display: flex;
-  width: clamp(150px, 18vw, 240px);
+  width: clamp(150px, 16vw, 210px);
   height: 38px;
   align-items: center;
 }

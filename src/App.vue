@@ -2301,7 +2301,8 @@ function disconnectMeowAlbum() {
 }
 async function restoreMeowConnection() {
   await startupReady
-  if (appDisposed || meowSession.value || isAnyFileOperationBusy.value) return
+  if (compactLayout.value || appDisposed || meowSession.value || isAnyFileOperationBusy.value)
+    return
   try {
     const saved = JSON.parse(localStorage.getItem('nikkicube.meow.connection') || 'null')
     if (
@@ -2755,7 +2756,7 @@ function importAllDataFromMenu() {
   >
   <Transition name="confirm-dialog">
     <MeowStarAlbumDialog
-      v-if="meowStarVisible"
+      v-if="meowStarVisible && !compactLayout"
       :initial-mode="meowEntryMode"
       :session="meowSession"
       :account-label="gameAccountLabel"
@@ -3307,6 +3308,7 @@ function importAllDataFromMenu() {
               </button>
             </div>
             <button
+              v-if="!compactLayout"
               type="button"
               class="album-compatible-button album-entry-option album-entry-meowstar"
               :disabled="isAnyFileOperationBusy"
@@ -3321,7 +3323,7 @@ function importAllDataFromMenu() {
               <span class="album-entry-meowstar-action">{{ locale.grid.meowStarConnect }}</span>
             </button>
           </div>
-          <AlbumEntryHelp :title="locale.grid.albumOpeningHelp">
+          <AlbumEntryHelp :title="locale.grid.albumOpeningHelp" scroll-on-expand>
             <dl class="album-entry-faq">
               <template v-if="!compactLayout">
                 <dt>{{ compatibleMessages.firstOpenTitle }}</dt>
@@ -3340,8 +3342,8 @@ function importAllDataFromMenu() {
               >
               <dt>{{ compatibleMessages.hiddenFolderTitle }}</dt>
               <dd>{{ locale.grid.hiddenFolderTip }}</dd>
-              <dt>{{ compatibleMessages.systemFolderTitle }}</dt>
-              <dd>
+              <dt v-if="!compactLayout">{{ compatibleMessages.systemFolderTitle }}</dt>
+              <dd v-if="!compactLayout">
                 <p>{{ compatibleMessages.systemFolderHint }}</p>
                 <p
                   >{{ compatibleMessages.meowStarAccessHint }}

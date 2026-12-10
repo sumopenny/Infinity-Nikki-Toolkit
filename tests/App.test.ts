@@ -1044,6 +1044,41 @@ describe('App lifecycle coordination', () => {
     expect(document.title).toBe('Page not found · NikkiCube-Infinity Nikki Toolkit')
   })
 
+  it('does not restore or expose MeowStar on mobile even with a saved desktop connection', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: media === '(max-width: 899px)',
+      addEventListener() {},
+      removeEventListener() {}
+    }))
+    const saved = JSON.stringify({
+      base: 'https://127.0.0.1:27124',
+      scope: { accountUid: 'A', albumKey: '' }
+    })
+    localStorage.setItem('nikkicube.meow.connection', saved)
+    getSavedAlbumDirectoryHandleMock.mockResolvedValue(null)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
+    const wrapper = mount(App, { global: { stubs: { Teleport: true } } })
+    try {
+      await flushPromises()
+      expect(wrapper.find('.mobile-home').exists()).toBe(true)
+      expect(wrapper.find('.album-entry-meowstar').exists()).toBe(false)
+      expect(wrapper.findComponent({ name: 'MeowStarAlbumDialog' }).exists()).toBe(false)
+      expect(wrapper.find('.mobile-header-row [aria-label="打开当前相册菜单"]').exists()).toBe(
+        false
+      )
+      expect(wrapper.getComponent({ name: 'TopBar' }).props('meowMode')).toBe(false)
+      expect(fetchSpy.mock.calls.some(([url]) => /127\.0\.0\.1|localhost/.test(String(url)))).toBe(
+        false
+      )
+      expect(localStorage.getItem('nikkicube.meow.connection')).toBe(saved)
+    } finally {
+      wrapper.unmount()
+      fetchSpy.mockRestore()
+      localStorage.removeItem('nikkicube.meow.connection')
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('keeps the mobile root on home on startup and remount regardless of the obsolete saved module', async () => {
     vi.stubGlobal('matchMedia', (media: string) => ({
       matches: media === '(max-width: 899px)',

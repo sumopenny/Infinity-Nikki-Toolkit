@@ -5,9 +5,9 @@ export const compatibleAlbumMessages = {
     gameFolderTitle: '手动选择游戏相册时，应该选哪个文件夹？',
     hiddenFolderTitle: '找不到 GamePlayPhotos 文件夹怎么办？',
     reloadTitle: '为什么兼容打开后，刷新网页需要重新选文件夹？',
-    systemFolderTitle: '系统文件夹无法正常打开怎么办？',
+    systemFolderTitle: '显示文件夹包含系统文件，无法正常打开怎么办？',
     systemFolderHint:
-      '如果照片位于系统文件夹等浏览器无法正常读取的位置，可以尝试「兼容打开（只读）」，也可以使用「喵星图相册」连接照片。',
+      '这是因为照片位于系统文件夹等浏览器无法正常读取的位置，建议尝试「兼容打开（只读）」，也可以使用「喵星图相册」连接照片。',
     meowStarAccessHint:
       '使用喵星图需要下载电脑端喵星图软件，并安装暖立方连接插件。此方式不受浏览器文件夹选择限制，可以访问系统文件夹。',
     meowStarOutfitLimitation: '喵星图相册模式不支持自动更新游戏搭配码。',
@@ -32,9 +32,9 @@ export const compatibleAlbumMessages = {
     gameFolderTitle: 'Which folder should I choose for the game album?',
     hiddenFolderTitle: 'What if I cannot find the GamePlayPhotos folder?',
     reloadTitle: 'Why must I select the folder again after reloading in compatibility mode?',
-    systemFolderTitle: 'What if a system folder cannot be opened normally?',
+    systemFolderTitle: 'What if the browser says the folder contains system files and cannot open it?',
     systemFolderHint:
-      'If your photos are in a system folder or another location the browser cannot read normally, try “Compatibility open (read-only)” or connect through “MeowStar album”.',
+      'This happens because your photos are in a system folder or another location the browser cannot read normally. Try “Compatibility open (read-only)” or connect through “MeowStar album”.',
     meowStarAccessHint:
       'Download the MeowStar desktop app and install the NikkiCube connector plugin. This method is not subject to browser folder-selection restrictions and can access system folders.',
     meowStarOutfitLimitation:

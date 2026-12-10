@@ -41,6 +41,7 @@ import {
   RotateCcw,
   ScanSearch,
   Search,
+  Clock,
   Sun,
   Trash2,
   X
@@ -482,16 +483,6 @@ function openDonate() {
 
     <div v-show="compact" class="mobile-header-row">
       <button
-        v-if="meowMode"
-        type="button"
-        :aria-label="messages.albumMenuAria"
-        aria-haspopup="menu"
-        :aria-expanded="openMenu === 'album'"
-        @click.stop="toggleMenu('album', $event)"
-      >
-        <FolderOpen :size="20" aria-hidden="true" />
-      </button>
-      <button
         v-if="activeView !== 'animations' && activeView !== 'backup'"
         ref="mobileSearchTrigger"
         type="button"
@@ -600,7 +591,7 @@ function openDonate() {
         /></button>
       </div>
 
-      <div v-if="!compact || meowMode" class="header-menu-wrap">
+      <div v-if="!compact" class="header-menu-wrap">
         <button
           class="header-menu-button album-name-button"
           type="button"
@@ -628,7 +619,7 @@ function openDonate() {
         </button>
         <Teleport to="body">
           <Transition
-            :name="compact ? 'mobile-menu' : 'desktop-menu'"
+            name="desktop-menu"
             @before-enter="menuMotion.beforeEnter"
             @before-leave="beforeMenuLeave"
             @after-leave="menuMotion.afterLeave"
@@ -640,19 +631,9 @@ function openDonate() {
               @pointerleave="leaveMenu"
               tabindex="-1"
               class="header-dropdown album-dropdown"
-              :class="{ 'album-dropdown-with-profile': gameAlbumUid, 'mobile-menu-sheet': compact }"
+              :class="{ 'album-dropdown-with-profile': gameAlbumUid }"
               :style="menuStyle"
             >
-              <header v-if="compact" class="mobile-menu-heading">
-                <h2>{{ messages.currentAlbum }}</h2>
-                <button
-                  type="button"
-                  :aria-label="language === 'zh' ? '关闭' : 'Close'"
-                  @click="closeMenus"
-                >
-                  <X :size="20" />
-                </button>
-              </header>
               <GameAlbumProfileCard
                 v-if="gameAlbumUid"
                 :uid="gameAlbumUid"
@@ -1076,8 +1057,9 @@ function openDonate() {
                 type="button"
                 role="menuitem"
                 @click="runMenuAction(() => emit('openFortuneTime'))"
-                ><span class="menu-symbol" aria-hidden="true">✦</span
-                ><span>{{ messages.fortuneTime }}</span></button
+                ><Clock :size="17" aria-hidden="true" /><span>{{
+                  messages.fortuneTime
+                }}</span></button
               >
               <button
                 type="button"
