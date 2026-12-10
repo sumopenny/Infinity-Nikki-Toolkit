@@ -2,16 +2,17 @@ import { recordServerError, type ErrorEnv } from '../_lib/errorReporting'
 
 interface Context {
   request: Request
-  env: ErrorEnv
+  env: ErrorEnv & { ACCESS_AUDIT_DB?: NonNullable<ErrorEnv['ERROR_DB']> }
   data: Record<string, unknown>
   next(): Promise<Response>
   waitUntil(promise: Promise<unknown>): void
 }
-/** 不读取请求正文/Cookie；只收集请求阶段、状态和关联编号。 */
+/** 访问审计独立于错误诊断；不读取正文或 Cookie。 */
 export async function onRequest(context: Context): Promise<Response> {
-  const pathname = new URL(context.request.url).pathname
-  if (pathname === '/api/errors' || context.env.ERROR_REPORTING_ENABLED !== 'true')
-    return context.next()
+  const url = new URL(context.request.url)
+  const pathname = url.pathname
+  const diagnostics = pathname !== '/api/errors' && context.env.ERROR_REPORTING_ENABLED === 'true'
+  if (!diagnostics && !context.env.ACCESS_AUDIT_DB) return context.next()
   const started = Date.now()
   let requestId: string = crypto.randomUUID()
   let response: Response, failure: unknown
@@ -26,7 +27,32 @@ export async function onRequest(context: Context): Promise<Response> {
       { status: 500, headers: { 'cache-control': 'no-store' } }
     )
   }
-  if (response.status >= 500 && route !== '/api/outfit-code/:key') {
+  const durationMs = Date.now() - started
+  if (context.env.ACCESS_AUDIT_DB) {
+    context.waitUntil(
+      (async () => {
+        try {
+          await context.env
+            .ACCESS_AUDIT_DB!.prepare(
+              'INSERT INTO api_access_logs(created_at,route,method,status,duration_ms,origin,referer) VALUES(?,?,?,?,?,?,?)'
+            )
+            .bind(
+              started,
+              url.pathname + url.search,
+              context.request.method,
+              response.status,
+              durationMs,
+              context.request.headers.get('Origin'),
+              context.request.headers.get('Referer')
+            )
+            .run()
+        } catch {
+          console.warn('access-audit-write-failed')
+        }
+      })()
+    )
+  }
+  if (diagnostics && response.status >= 500 && route !== '/api/outfit-code/:key') {
     const detail = context.data.diagnosticFailure as
       | {
           error?: unknown
@@ -48,7 +74,7 @@ export async function onRequest(context: Context): Promise<Response> {
           method: context.request.method,
           status: response.status,
           requestId,
-          durationMs: Date.now() - started,
+          durationMs,
           stage: detail?.stage,
           operation: detail?.operation,
           upstreamStatus: detail?.upstreamStatus,

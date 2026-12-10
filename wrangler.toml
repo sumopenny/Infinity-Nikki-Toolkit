@@ -22,6 +22,12 @@ database_name = "wxnn-errors"
 database_id = "578e261f-9503-4812-815c-b96d0bd507fc"
 migrations_dir = "migrations-errors"
 
+[[d1_databases]]
+binding = "ACCESS_AUDIT_DB"
+database_name = "wxnn-access-audit"
+database_id = "fa751c86-9088-4692-a202-403af57d4d48"
+migrations_dir = "migrations-access-audit"
+
 [vars]
 # Pages 构建从此处读取普通变量，前端诊断开关与运行时配置一起维护。
 VITE_ERROR_REPORTING_ENABLED = "true"
