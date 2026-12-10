@@ -60,3 +60,33 @@ it('audits rejected requests even when error reporting is disabled', async () =>
   ])
   expect(run).toHaveBeenCalledOnce()
 })
+
+it.each([
+  ['https://nikkicube.pages.dev', false],
+  ['https://nikkicube.pages.dev/', false],
+  ['https://nikkicube.pages.dev/album?tab=photos', false],
+  ['https://other.test/album', true],
+  ['http://localhost:5173/album', true],
+  ['https://nikkicube.pages.dev.other.test/album', true],
+  ['https://nikkicube.pages.dev@other.test/album', true],
+  ['not-a-url', true]
+])('filters audit by exact Referer origin: %s', async (referer, audited) => {
+  const run = vi.fn(async () => ({}))
+  const prepare = vi.fn(() => ({ bind: () => ({ run }) }))
+  const tasks: Promise<unknown>[] = []
+  const next = vi.fn(async () => new Response('', { status: 500 }))
+  const response = await onRequest({
+    request: new Request('https://nikkicube.pages.dev/api/like', {
+      headers: { Referer: String(referer) }
+    }),
+    env: { ACCESS_AUDIT_DB: { prepare } as any },
+    data: {},
+    next,
+    waitUntil: (task) => tasks.push(task)
+  })
+  await Promise.all(tasks)
+  expect(response.status).toBe(500)
+  expect(next).toHaveBeenCalledOnce()
+  expect(prepare).toHaveBeenCalledTimes(audited ? 1 : 0)
+  expect(run).toHaveBeenCalledTimes(audited ? 1 : 0)
+})
