@@ -72,6 +72,7 @@ function request(body: unknown = sampleEvent(), extra: HeadersInit = {}) {
     method: 'POST',
     headers: {
       Origin: 'https://example.com',
+      Referer: 'https://example.com/',
       'Content-Type': 'application/json',
       'X-Error-Report': '1',
       ...extra
@@ -177,7 +178,9 @@ describe('error intake contract without a database', () => {
     const state = fakeDatabase(),
       tasks: Promise<unknown>[] = []
     const response = await middleware({
-      request: new Request('https://example.com/api/like'),
+      request: new Request('https://example.com/api/like', {
+        headers: { Referer: 'https://example.test/' }
+      }),
       env: state.env,
       data: {},
       next: async () => Response.json({ count: 123 }),
@@ -191,7 +194,9 @@ describe('error intake contract without a database', () => {
     const state = fakeDatabase()
     const waitUntil = vi.fn()
     const response = await middleware({
-      request: new Request('https://example.test/api/outfit-code/test'),
+      request: new Request('https://example.test/api/outfit-code/test', {
+        headers: { Referer: 'https://example.test/' }
+      }),
       env: state.env,
       data: {},
       next: async () => new Response(null, { status }),
@@ -239,7 +244,9 @@ describe('error intake contract without a database', () => {
     const state = fakeDatabase(),
       tasks: Promise<unknown>[] = [],
       data = {}
-    const request = new Request('https://example.test/api/home-build/UDB66QH')
+    const request = new Request('https://example.test/api/home-build/UDB66QH', {
+      headers: { Referer: 'https://example.test/' }
+    })
     const fetcher = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => new Response('private upstream body', { status: 503 }))
@@ -271,7 +278,9 @@ describe('error intake contract without a database', () => {
     const state = fakeDatabase(),
       tasks: Promise<unknown>[] = []
     const response = await middleware({
-      request: new Request('https://example.com/api/like'),
+      request: new Request('https://example.com/api/like', {
+        headers: { Referer: 'https://example.test/' }
+      }),
       env: state.env,
       data: {},
       next: async () => {
@@ -305,7 +314,7 @@ describe('error intake contract without a database', () => {
         data = {}
       const cause = new Error('archive-database-fixture')
       const request = new Request('https://example.test/api/archive/cloud?action=summary', {
-        headers: { Cookie: `resonance_session=${'a'.repeat(64)}` }
+        headers: { Referer: 'https://example.test/', Cookie: `resonance_session=${'a'.repeat(64)}` }
       })
       const db = {
         prepare() {

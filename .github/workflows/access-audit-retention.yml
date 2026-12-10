@@ -1,0 +1,28 @@
+name: Access audit retention
+on:
+  schedule:
+    - cron: '35 19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: access-audit-retention
+  cancel-in-progress: false
+jobs:
+  prune:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: node scripts/access-audit-prune.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ERROR_DIAGNOSTICS_CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
