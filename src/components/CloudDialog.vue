@@ -8,10 +8,10 @@ const props = defineProps<{
   busy: boolean
   title: string
   cancelLabel: string
-  archive?: boolean
+  auth?: boolean
   destructive?: boolean
 }>()
-const emit = defineEmits<{ close: []; submit: [] }>()
+const emit = defineEmits<{ close: []; submit: [form: HTMLFormElement] }>()
 const visible = toRef(props, 'visible')
 const dialog = ref<HTMLDialogElement | null>(null)
 let opener: HTMLElement | null = null
@@ -52,12 +52,16 @@ function close() {
         <div v-if="visible" class="dialog-overlay resonance-import-dialog" @click.self="close">
           <form
             class="dialog-panel resonance-import-panel resonance-cloud-panel"
-            :class="{ 'archive-cloud-panel': archive, 'is-destructive': destructive }"
+            :class="[
+              auth ? 'cloud-auth-panel' : 'archive-cloud-panel',
+              { 'is-destructive': destructive }
+            ]"
             novalidate
-            @submit.prevent="$emit('submit')"
+            @submit.prevent="emit('submit', $event.currentTarget as HTMLFormElement)"
           >
             <header
-              ><h2>{{ title }}</h2
+              ><slot name="heading"
+                ><h2>{{ title }}</h2></slot
               ><button type="button" :disabled="busy" :aria-label="cancelLabel" @click="close"
                 ><X :size="20" /></button
             ></header>
@@ -97,6 +101,33 @@ function close() {
   flex: 0 1 auto;
   gap: 16px;
 }
+.resonance-cloud-panel.cloud-auth-panel {
+  --auth-control-radius: 12px;
+  display: block;
+  width: min(440px, 100%);
+  border-radius: 20px;
+  overflow: auto;
+}
+.cloud-auth-panel > header {
+  padding: 16px clamp(18px, 5vw, 28px) 0;
+  border: 0;
+}
+.cloud-auth-panel > header button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: transparent;
+}
+.cloud-auth-panel .resonance-cloud-body {
+  gap: 14px;
+  padding: 12px clamp(18px, 5vw, 28px) 6px;
+  overflow: visible;
+}
+.cloud-auth-panel .resonance-import-footer {
+  position: static;
+  padding: 12px clamp(18px, 5vw, 28px) 20px;
+  border: 0;
+}
 .resonance-cloud-panel :deep(p) {
   font-size: 13px;
 }
@@ -110,7 +141,6 @@ function close() {
   outline-offset: 2px;
 }
 .resonance-cloud-panel footer {
-  justify-content: flex-end;
   flex-wrap: wrap;
 }
 /* 仅统一底部操作按钮，避免影响正文备份入口与标题栏关闭按钮。 */
@@ -130,9 +160,6 @@ function close() {
 }
 .resonance-cloud-panel footer :deep(.confirm-dialog-button.primary.is-danger:hover:not(:disabled)) {
   background: #872d38;
-}
-.archive-cloud-panel {
-  width: min(680px, 100%);
 }
 .archive-cloud-panel > header {
   padding: 24px 28px 16px;

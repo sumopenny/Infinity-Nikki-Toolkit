@@ -125,6 +125,18 @@ Normal deletion moves photos to **Recently Deleted**, where they stay until you 
 
 If folder access fails, try **Compatibility open (read-only)**. You can browse, parse and export photos, but cannot change the original folder. Select it again after refreshing or to see new photos.
 
+#### Read albums through MeowStar
+
+You can also connect through MeowStar on your computer. Select MeowStar as the album source, follow the prompts to install the client and NikkiCube album plugin, start the connection service in the plugin, then choose **Find and connect**. **Get plugin** downloads the latest release from the official marketplace; MeowStar checks compatibility during installation.
+
+Once connected, select an account to browse its high-quality album. For photos stored elsewhere, choose **Standalone album** and select a folder through MeowStar. Standalone albums show photos directly inside that folder, excluding subfolders. You can open the album while scanning and refresh when the scan finishes.
+
+Browse photos, extract camera settings and outfits, create share images, add favorites and notes, or locate the original file from the photo viewer toolbar. NikkiCube remembers the connected album and updates it when photos change or you return to the page. Keep MeowStar and the plugin running while using the album. **Favorites and notes are stored in MeowStar**, separately from the `album-metadata.json` used when opening a folder directly.
+
+Preview and restore deleted photos in MeowStar’s **Recently Deleted**. Permanent deletion removes them from MeowStar’s recovery list and moves files to the system recycle bin by default; related copies of the same photo may also be affected. Importing photos and rotating original files are not yet supported.
+
+For game albums, choose **Targeted cleanup → Low-quality images and screenshots**, select the game installation folder, and review the current account’s low-quality images and the screenshots shared within that installation before confirming. **Cleanup deletes files directly, bypasses the recycle bin and cannot be undone.** High-quality originals are kept. This cleanup method does not yet support standalone albums, logs, crash snapshots or web caches.
+
 ### Everyday tools
 
 Open these from the top **Tools** menu:

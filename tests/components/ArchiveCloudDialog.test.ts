@@ -320,6 +320,79 @@ describe('shared archive cloud window', () => {
     await open('login')
     expect((panel().querySelector('input[type=password]') as HTMLInputElement).value).toBe('')
   })
+  it('switches auth modes without a request and lets registration recover from a mismatch', async () => {
+    await open('login')
+    const field = (name: string) =>
+      panel().querySelector<HTMLInputElement>(`input[name="${name}"]`)!
+    const click = (label: string) =>
+      Array.from(panel().querySelectorAll('button'))
+        .find(
+          (button) =>
+            button.textContent?.trim() === label || button.getAttribute('aria-label') === label
+        )!
+        .click()
+    const calls = vi.mocked(cloudRequest).mock.calls.length
+    field('username').value = 'nikki'
+    field('password').value = 'abcdef'
+    click('显示密码')
+    await flushPromises()
+    expect(field('password').type).toBe('text')
+    click('立即注册')
+    await settle()
+    expect(field('username').value).toBe('nikki')
+    expect(field('password').value).toBe('')
+    expect(field('password').type).toBe('password')
+    field('password').value = 'abcdef'
+    field('confirmation').value = 'abcdefg'
+    await submit()
+    expect(panel().querySelector('[role="alert"]')?.textContent).toContain('两次输入的密码不一致')
+    expect(cloudRequest).toHaveBeenCalledTimes(calls)
+    expect(field('username').value).toBe('nikki')
+    expect(field('password').value).toBe('')
+    expect(field('confirmation').value).toBe('')
+    field('password').value = 'abcdef'
+    field('confirmation').value = 'abcdef'
+    await submit()
+    expect(cloudRequest).toHaveBeenCalledTimes(calls + 1)
+    expect(cloudRequest).toHaveBeenLastCalledWith('register', null, {
+      username: 'nikki',
+      password: 'abcdef'
+    })
+    expect(sync.visible.value).toBe(false)
+  })
+  it('blocks duplicate login submissions and keeps the form available after a request fails', async () => {
+    await open('login')
+    const form = panel().querySelector('form')!
+    const username = form.querySelector<HTMLInputElement>('[name="username"]')!
+    const password = form.querySelector<HTMLInputElement>('[name="password"]')!
+    username.value = 'nikki'
+    password.value = 'abcdef'
+    let rejectLogin!: (cause: Error) => void
+    vi.mocked(cloudRequest).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectLogin = reject
+      })
+    )
+    const calls = vi.mocked(cloudRequest).mock.calls.length
+    for (let i = 0; i < 2; i++)
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(cloudRequest).toHaveBeenCalledTimes(calls + 1)
+    expect(form.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(true)
+    sync.close()
+    await sync.open('register')
+    expect(sync.visible.value).toBe(true)
+    expect(sync.action.value).toBe('login')
+    rejectLogin(new CloudRequestError('NETWORK', 'auth-trace'))
+    await settle()
+    expect(panel().querySelector('[role="alert"]')?.textContent).toContain('auth-trace')
+    expect(username.value).toBe('nikki')
+    expect(password.value).toBe('')
+    password.value = 'abcdef'
+    await submit()
+    expect(cloudRequest).toHaveBeenCalledTimes(calls + 2)
+    expect(sync.visible.value).toBe(false)
+  })
   it.each(['upload', 'download'] as const)(
     'keeps resonance %s available when local wardrobe data is corrupt',
     async (action) => {

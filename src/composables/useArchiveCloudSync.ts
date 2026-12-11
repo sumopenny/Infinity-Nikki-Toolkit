@@ -26,14 +26,14 @@ import { reportError } from '../utils/errorReporting/errorReporter'
 import type { CloudUser } from '../utils/cloud/cloudClient'
 
 export type ArchiveDialogAction = ArchiveAction | 'login' | 'register'
-type Phase = 'idle' | 'preparing' | 'ready' | 'submitting' | 'conflict' | 'uncertain' | 'error'
+type Phase =
+  'idle' | 'preparing' | 'ready' | 'submitting' | 'logging-out' | 'conflict' | 'uncertain' | 'error'
 export function useArchiveCloudSync(
   run: <T>(task: () => Promise<T>) => Promise<T> = (task) => task()
 ) {
   const session = useCloudSession()
   const visible = ref(false),
-    checking = ref(true),
-    authBusy = ref(false)
+    checking = ref(true)
   const action = ref<ArchiveDialogAction>('upload'),
     phase = ref<Phase>('idle')
   const local = shallowRef<Partial<ArchiveLocal> | null>(null),
@@ -45,10 +45,10 @@ export function useArchiveCloudSync(
   const moduleErrors = ref<Partial<Record<ArchiveModule, string>>>({})
   const pending = shallowRef<ArchiveWrite | null>(null)
   const logoutNotice = ref(0)
-  const busy = computed(
-    () => authBusy.value || phase.value === 'preparing' || phase.value === 'submitting'
+  const busy = computed(() => ['preparing', 'submitting', 'logging-out'].includes(phase.value))
+  const authMode = computed(() =>
+    action.value === 'login' || action.value === 'register' ? action.value : null
   )
-  const auth = computed(() => action.value === 'login' || action.value === 'register')
   const localWardrobe = computed(() =>
     local.value?.wardrobe && hasWardrobeSnapshot(local.value.wardrobe)
       ? summarizeWardrobe(local.value.wardrobe)
@@ -73,11 +73,14 @@ export function useArchiveCloudSync(
       ['ready', 'uncertain'].includes(phase.value)
   )
   let generation = 0
-  function failure(cause: unknown) {
+  function recordError(cause: unknown) {
     reportError(cause, { module: 'archive-cloud', action: action.value })
     error.value = cause instanceof Error ? cause.message : 'SERVER_ERROR'
     traceId.value =
       cause && typeof cause === 'object' && 'traceId' in cause ? String(cause.traceId ?? '') : ''
+  }
+  function failure(cause: unknown) {
+    recordError(cause)
     phase.value = ['CONFLICT', 'LOCAL_CHANGED'].includes(error.value)
       ? 'conflict'
       : pending.value &&
@@ -87,7 +90,7 @@ export function useArchiveCloudSync(
     if (['ACCOUNT_CHANGED', 'LOGIN_REQUIRED'].includes(error.value)) session.invalidate()
   }
   async function prepare(initial = false) {
-    if (busy.value || auth.value || !account.value) return
+    if (busy.value || authMode.value || !account.value) return
     const current = ++generation
     phase.value = 'preparing'
     error.value = ''
@@ -145,17 +148,20 @@ export function useArchiveCloudSync(
   }
   async function open(next: ArchiveDialogAction) {
     if (busy.value || checking.value) return
+    const wasAuth = visible.value && authMode.value
     action.value = next
+    error.value = ''
+    traceId.value = ''
+    if (wasAuth && authMode.value) return
+
     visible.value = true
     phase.value = 'idle'
     local.value = null
     remote.value = null
-    error.value = ''
-    traceId.value = ''
     pending.value = null
     selected.value = []
     account.value = session.user.value ? { ...session.user.value } : null
-    if (!auth.value) await prepare(true)
+    if (!authMode.value) await prepare(true)
   }
   function close() {
     if (busy.value) return
@@ -168,18 +174,35 @@ export function useArchiveCloudSync(
     account.value = null
     moduleErrors.value = {}
   }
+  async function authenticate(username: string, password: string, confirmation: string) {
+    const mode = authMode.value
+    if (!mode || !visible.value || busy.value) return
+    phase.value = 'submitting'
+    error.value = ''
+    traceId.value = ''
+    try {
+      await session.authenticate(mode, username, password, confirmation)
+    } catch (cause) {
+      recordError(cause)
+      return
+    } finally {
+      phase.value = 'idle'
+    }
+    close()
+    return mode
+  }
   async function logout() {
     if (busy.value) return
-    authBusy.value = true
+    const previousPhase = phase.value
+    phase.value = 'logging-out'
     try {
       await run(session.logout)
+      phase.value = previousPhase
       logoutNotice.value++
     } catch (cause) {
       action.value = 'login'
       visible.value = true
       failure(cause)
-    } finally {
-      authBusy.value = false
     }
   }
   async function submit() {
@@ -259,7 +282,6 @@ export function useArchiveCloudSync(
     session,
     visible,
     checking,
-    authBusy,
     action,
     phase,
     local,
@@ -271,7 +293,7 @@ export function useArchiveCloudSync(
     moduleErrors,
     pending,
     busy,
-    auth,
+    authMode,
     localWardrobe,
     eligible,
     canSubmit,
@@ -279,6 +301,7 @@ export function useArchiveCloudSync(
     prepare,
     open,
     close,
+    authenticate,
     submit,
     logout
   }

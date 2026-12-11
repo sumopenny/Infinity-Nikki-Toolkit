@@ -10,7 +10,7 @@ export const gridZh: LocaleMessages['grid'] = {
   separateDirectoryHint: '打开你单独存放照片的文件夹',
   compatibleDirectoryHint: '在无法访问游戏目录时使用',
   meowStarTitle: '喵星图相册（需下载软件）',
-  meowStarHint: '通过喵星图连接游戏相册，在暖立方浏览和管理照片。',
+  meowStarHint: '通过喵星图电脑软件连接任意相册，在暖立方浏览和管理照片。',
   meowStarSetup: '先在喵星图的暖立方插件中启动连接服务。',
   albumOpeningHelp: '相册打开帮助',
   emptyFavoritesTitle: '收藏夹还是空的',

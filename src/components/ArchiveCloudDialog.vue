@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { ArrowRight, AlertTriangle, UserRound } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { ArrowRight, AlertTriangle, Cloud, UserRound } from 'lucide-vue-next'
 import CloudDialog from './CloudDialog.vue'
 import CloudAuthFields from './CloudAuthFields.vue'
 import { useArchiveCloud } from '../composables/useArchiveCloudSync'
 import { archiveCloudMessages } from '../i18n/messages/archiveCloud'
+import { viewNavEn, viewNavZh } from '../i18n/messages/viewNav'
 import { archiveModules, type ArchiveModule } from '../utils/cloud/archiveSchema'
-import { reportError } from '../utils/errorReporting/errorReporter'
 import type { ConfirmableStatus } from '../composables/useOperationNotice'
 
 const props = defineProps<{ language: 'zh' | 'en' }>()
@@ -26,7 +26,7 @@ const {
   moduleErrors,
   pending,
   busy,
-  auth,
+  authMode,
   eligible,
   canSubmit,
   error,
@@ -34,13 +34,7 @@ const {
   localWardrobe
 } = sync
 const t = computed(() => archiveCloudMessages[props.language])
-const username = ref(''),
-  password = ref(''),
-  confirmation = ref('')
-watch(visible, () => {
-  password.value = ''
-  confirmation.value = ''
-})
+const registering = computed(() => authMode.value === 'register')
 const message = computed(
   () => t.value.errors[error.value as keyof typeof t.value.errors] || t.value.errors.SERVER_ERROR
 )
@@ -98,30 +92,22 @@ function unavailable(module: ArchiveModule) {
       ? t.value.emptyLocal
       : ''
 }
-async function submit() {
-  if (auth.value) {
-    if (busy.value) return
-    sync.authBusy.value = true
-    error.value = ''
-    try {
-      await sync.session.authenticate(
-        action.value as 'login' | 'register',
-        username.value,
-        password.value,
-        confirmation.value
-      )
-      const text = action.value === 'login' ? t.value.loginSuccess : t.value.registerSuccess
-      sync.authBusy.value = false
-      sync.close()
-      emit('notice', { message: text, tone: 'success', source: 'archive-cloud' })
-    } catch (cause) {
-      reportError(cause, { module: 'archive-cloud', action: action.value })
-      error.value = cause instanceof Error ? cause.message : 'SERVER_ERROR'
-    } finally {
-      sync.authBusy.value = false
-      password.value = ''
-      confirmation.value = ''
-    }
+function notifySuccess(message: string) {
+  emit('notice', { message, tone: 'success', source: 'archive-cloud' })
+}
+async function submit(form: HTMLFormElement) {
+  if (busy.value) return
+  if (authMode.value) {
+    const username = form.querySelector<HTMLInputElement>('input[name="username"]')
+    const password = form.querySelector<HTMLInputElement>('input[name="password"]')
+    const confirmation = form.querySelector<HTMLInputElement>('input[name="confirmation"]')
+    const mode = await sync
+      .authenticate(username?.value ?? '', password?.value ?? '', confirmation?.value ?? '')
+      .finally(() => {
+        if (password) password.value = ''
+        if (confirmation) confirmation.value = ''
+      })
+    if (mode) notifySuccess(mode === 'login' ? t.value.loginSuccess : t.value.registerSuccess)
     return
   }
   const result = await sync.submit()
@@ -130,11 +116,9 @@ async function submit() {
     (k) =>
       `${t.value[k]} ${k === 'resonance' ? (result.action === 'upload' ? result.local.resonance!.length : result.remote.resonance.count) : result.action === 'upload' ? localWardrobe.value!.ownedCount : result.remote.wardrobe.summary!.ownedCount} ${k === 'resonance' ? t.value.records : t.value.count}`
   )
-  emit('notice', {
-    message: `${result.action === 'upload' ? t.value.uploadSuccess : result.action === 'download' ? t.value.downloadSuccess : t.value.deleteSuccess}：${labels.join(' · ')}`,
-    tone: 'success',
-    source: 'archive-cloud'
-  })
+  notifySuccess(
+    `${result.action === 'upload' ? t.value.uploadSuccess : result.action === 'download' ? t.value.downloadSuccess : t.value.deleteSuccess}：${labels.join(' · ')}`
+  )
   if (result.action === 'download') emit('restored', result.modules)
 }
 </script>
@@ -144,21 +128,20 @@ async function submit() {
     :visible="visible"
     :busy="busy"
     :title="t[action]"
-    :cancel-label="t.cancel"
-    :archive="!auth"
+    :cancel-label="authMode ? t.auth.close : t.cancel"
+    :auth="!!authMode"
     :destructive="action === 'delete'"
     @close="sync.close"
     @submit="submit"
   >
-    <CloudAuthFields
-      v-if="auth"
-      :language="language"
-      :registering="action === 'register'"
-      :busy="busy"
-      v-model:username="username"
-      v-model:password="password"
-      v-model:confirmation="confirmation"
-    />
+    <template v-if="authMode" #heading>
+      <div class="archive-auth-brand">
+        <Cloud :size="22" aria-hidden="true" />
+        <strong>{{ (language === 'zh' ? viewNavZh : viewNavEn).resonance }}</strong>
+        <span>{{ t.auth.cloudSave }}</span>
+      </div>
+    </template>
+    <CloudAuthFields v-if="authMode" :t="t" :registering="registering" :busy="busy" />
     <template v-else>
       <div class="archive-cloud-intro">
         <p>{{ description }}</p>
@@ -293,37 +276,95 @@ async function submit() {
       ><p v-if="traceId" class="archive-cloud-trace">{{ t.traceId }}: {{ traceId }}</p></div
     >
     <template #footer>
-      <span v-if="!auth && remote" class="archive-cloud-footer-count"
-        >{{ t.selected }} {{ selected.length }} {{ t.moduleUnit }}</span
-      >
-      <button
-        type="button"
-        class="confirm-dialog-button ghost"
-        :disabled="busy"
-        @click="sync.close"
-        >{{ t.cancel }}</button
-      >
-      <button
-        v-if="!auth && (phase === 'conflict' || phase === 'error')"
-        type="button"
-        class="confirm-dialog-button ghost"
-        :disabled="busy || !sync.session.user.value"
-        @click="sync.prepare()"
-        >{{ t.refresh }}</button
-      >
-      <button
-        v-else
-        type="submit"
-        class="confirm-dialog-button primary archive-cloud-confirm"
-        :class="{ 'is-danger': action === 'delete' }"
-        :disabled="auth ? busy : !canSubmit"
-        >{{ busy ? t.working : pending ? t.retry : auth ? t[action] : t.confirm }}</button
-      >
+      <div v-if="authMode" class="archive-auth-actions">
+        <button type="submit" class="primary-button archive-auth-submit" :disabled="busy">
+          {{ busy ? t.working : registering ? t.auth.create : t.login }}
+        </button>
+        <p class="archive-auth-switch">
+          {{ registering ? t.auth.hasAccount : t.auth.noAccount }}
+          <button
+            type="button"
+            :disabled="busy"
+            @click="sync.open(registering ? 'login' : 'register')"
+            >{{ registering ? t.auth.goLogin : t.auth.goRegister }}</button
+          >
+        </p>
+        <p class="archive-auth-note">{{ t.auth.separateAccount }}</p>
+      </div>
+      <template v-else>
+        <span v-if="remote" class="archive-cloud-footer-count"
+          >{{ t.selected }} {{ selected.length }} {{ t.moduleUnit }}</span
+        >
+        <button
+          type="button"
+          class="confirm-dialog-button ghost"
+          :disabled="busy"
+          @click="sync.close"
+          >{{ t.cancel }}</button
+        >
+        <button
+          v-if="phase === 'conflict' || phase === 'error'"
+          type="button"
+          class="confirm-dialog-button ghost"
+          :disabled="busy || !sync.session.user.value"
+          @click="sync.prepare()"
+          >{{ t.refresh }}</button
+        >
+        <button
+          v-else
+          type="submit"
+          class="confirm-dialog-button primary archive-cloud-confirm"
+          :class="{ 'is-danger': action === 'delete' }"
+          :disabled="!canSubmit"
+          >{{ busy ? t.working : pending ? t.retry : t.confirm }}</button
+        >
+      </template>
     </template>
   </CloudDialog>
 </template>
 
 <style scoped>
+.archive-auth-brand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--heading);
+}
+.archive-auth-brand svg {
+  color: var(--pink-deep);
+}
+.archive-auth-brand span {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+}
+.archive-auth-actions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  text-align: center;
+}
+.archive-auth-actions .archive-auth-submit {
+  min-height: 46px;
+  border-radius: var(--auth-control-radius);
+  font-size: 15px;
+}
+.archive-auth-switch button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--heading);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.archive-auth-note {
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
 .archive-cloud-intro,
 .archive-cloud-selection,
 .archive-cloud-warning,

@@ -42,7 +42,7 @@ const options = computed(() => [
   ...homeWallpapers.map((item) => ({
     id: item.id,
     name: props.language === 'zh' ? item.label : item.en,
-    url: wallpaperUrl(item, true),
+    url: wallpaperUrl(item),
     custom: false
   })),
   ...customPhotos.value.map((item) => ({

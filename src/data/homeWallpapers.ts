@@ -1,5 +1,3 @@
-import { IMAGEKIT_IMAGES, encodeImagePath } from '../utils/imagekit'
-
 export interface HomeWallpaper {
   id: string
   file: string
@@ -17,19 +15,11 @@ export const homeWallpapers: readonly HomeWallpaper[] = Array.from({ length: 5 }
   }
 })
 export const defaultHomeWallpaper = 'wallpaper-1'
-// 替换 ImageKit 预设图片后更新版本，刷新大图和缩略图缓存。
-const wallpaperVersion = '20261204'
+// 图片放在 public/wallpapers；替换文件后更新版本，刷新壁纸和选择器缓存。
+const wallpaperVersion = '20261211'
 
-export function wallpaperUrl(wallpaper: HomeWallpaper, thumbnail = false) {
-  const path = encodeImagePath('wallpapers/' + wallpaper.file)
-  return (
-    IMAGEKIT_IMAGES +
-    path +
-    '?tr=' +
-    (thumbnail ? 'w-480,f-webp,q-40' : 'f-webp,q-95') +
-    '&v=' +
-    wallpaperVersion
-  )
+export function wallpaperUrl(wallpaper: HomeWallpaper) {
+  return `/wallpapers/${encodeURIComponent(wallpaper.file)}?v=${wallpaperVersion}`
 }
 
 export function defaultWallpaperId(): string | null {

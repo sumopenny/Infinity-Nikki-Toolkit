@@ -228,9 +228,10 @@ onMounted(() => {
                 ><h4>安装相册插件</h4><p>在喵星图的「设置 → 插件管理」中安装暖立方相册插件。</p
                 ><a
                   class="meow-button"
-                  href="https://plugin.qianqianlulu.cn/api/plugins/nikkicube.album-reader/versions/1.0.0/download"
+                  href="/api/plugin/download"
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="noopener"
+                  referrerpolicy="origin"
                   ><Puzzle :size="17" aria-hidden="true" />获取插件</a
                 ></div
               ></li

@@ -119,12 +119,11 @@ it('discovers and reads directly without pairing or development options', async 
   expect(download.text()).toBe('下载喵星图')
   expect(download.attributes('target')).toBe('_blank')
   expect(download.attributes('rel')).toContain('noopener')
-  const plugin = wrapper.get(
-    'a[href="https://plugin.qianqianlulu.cn/api/plugins/nikkicube.album-reader/versions/1.0.0/download"]'
-  )
+  const plugin = wrapper.get('a[href="/api/plugin/download"]')
   expect(plugin.text()).toBe('获取插件')
   expect(plugin.attributes('target')).toBe('_blank')
-  expect(plugin.attributes('rel')).toContain('noopener')
+  expect(plugin.attributes('rel')).toBe('noopener')
+  expect(plugin.attributes('referrerpolicy')).toBe('origin')
   expect(wrapper.text()).not.toMatch(/配对|代理|模拟|测试场景/)
   await button(wrapper, '查找并连接').trigger('click')
   await flushPromises()

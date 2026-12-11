@@ -1,6 +1,22 @@
 import { expect, it, vi } from 'vitest'
 import { onRequest } from '../../functions/api/_middleware'
 
+it.each(['/api/plugin/download', '/api/plugin/download/extra', '/api/plugin/other'])(
+  'requires Referer for plugin routes: %s',
+  async (path) => {
+    const next = vi.fn()
+    const response = await onRequest({
+      request: new Request(`https://example.test${path}`),
+      env: {},
+      data: {},
+      next,
+      waitUntil() {}
+    })
+    expect(response.status).toBe(403)
+    expect(next).not.toHaveBeenCalled()
+  }
+)
+
 it.each([undefined, '', '   '])(
   'rejects empty Referer without invoking the handler: %s',
   async (referer) => {
