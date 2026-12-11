@@ -58,6 +58,45 @@ const descriptions: Record<string, Record<Language, string>> = {
   }
 }
 
+const keywords: Record<string, Record<Language, string>> = {
+  '/': {
+    zh: '暖立方, 无限暖暖, 无限暖暖工具集, 游戏相册, 搭配码, 家园方案, 相机参数, 共鸣记录, 个人衣橱, 妆容图鉴, 满进动画',
+    en: 'NikkiCube, Infinity Nikki, Infinity Nikki tools, photo album, outfit codes, home schemes, camera settings, resonance records, wardrobe, makeup catalog, outfit evolution animations'
+  },
+  '/album': {
+    zh: '暖立方, 无限暖暖, 游戏相册, 照片管理, 拍照参数, 喵星图',
+    en: 'NikkiCube, Infinity Nikki, photo album, photo manager, photo settings, MeowStar'
+  },
+  '/outfits': {
+    zh: '暖立方, 无限暖暖, 搭配码, 搭配收藏, 搭配码解析',
+    en: 'NikkiCube, Infinity Nikki, outfit codes, outfit collection, outfit code parser'
+  },
+  '/home': {
+    zh: '暖立方, 无限暖暖, 家园码, 组合码, 家园方案',
+    en: 'NikkiCube, Infinity Nikki, home codes, combination codes, home schemes'
+  },
+  '/camera': {
+    zh: '暖立方, 无限暖暖, 相机参数, 参数码, 拍照参数解析',
+    en: 'NikkiCube, Infinity Nikki, camera settings, camera presets, photo settings parser'
+  },
+  '/archive/resonance': {
+    zh: '暖立方, 无限暖暖, 共鸣记录, 抽卡记录, 套装收集',
+    en: 'NikkiCube, Infinity Nikki, resonance records, pull history, outfit collection'
+  },
+  '/archive/wardrobe': {
+    zh: '暖立方, 无限暖暖, 个人衣橱, 服装图鉴, 套装收集, 进化形态',
+    en: 'NikkiCube, Infinity Nikki, wardrobe, clothing catalog, outfit collection, outfit evolution'
+  },
+  '/archive/makeup': {
+    zh: '暖立方, 无限暖暖, 妆容图鉴, 全妆, 妆容部件',
+    en: 'NikkiCube, Infinity Nikki, makeup catalog, full makeup, makeup components'
+  },
+  '/archive/animations': {
+    zh: '暖立方, 无限暖暖, 满进动画, 套装动画, 套装演示',
+    en: 'NikkiCube, Infinity Nikki, outfit evolution animations, outfit animations, outfit showcase'
+  }
+}
+
 /** 沿用页面已有标题，仅同步 head；未知路径不声明规范地址。 */
 export function updatePageMetadata(path: string, language: Language, title: string): void {
   const normalizedPath = path.replace(/\/+$/, '') || '/'
@@ -79,6 +118,7 @@ export function updatePageMetadata(path: string, language: Language, title: stri
     node.content = value
   }
   meta('description', description)
+  meta('keywords', keywords[normalizedPath]?.[language] ?? '')
   meta('robots', isPrivateSearchPath(normalizedPath) ? 'noindex, follow' : '')
   for (const prefix of ['og', 'twitter']) {
     for (const [key, value] of Object.entries({

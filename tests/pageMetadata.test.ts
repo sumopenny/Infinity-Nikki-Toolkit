@@ -21,6 +21,9 @@ it.each([...Object.values(viewPaths), '/album/favorites'])(
     const body = document.body.innerHTML
     updatePageMetadata(path, 'zh', '原模块标题')
     expect(document.title).toBe('原模块标题')
+    expect(Boolean(document.querySelector('meta[name="keywords"]'))).toBe(
+      !isPrivateSearchPath(path)
+    )
     expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toBeTruthy()
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
       SITE_ORIGIN + path
@@ -41,6 +44,9 @@ it.each([...Object.values(viewPaths), '/album/favorites'])(
 it('updates language and canonical after navigation without duplicate tags', () => {
   updatePageMetadata('/outfits', 'zh', '搭配码')
   const chinese = document.querySelector('meta[name="description"]')?.getAttribute('content')
+  expect(document.querySelector('meta[name="keywords"]')?.getAttribute('content')).toContain(
+    '搭配码'
+  )
   updatePageMetadata('/outfits/', 'en', 'Outfits')
   expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).not.toBe(
     chinese
@@ -49,6 +55,10 @@ it('updates language and canonical after navigation without duplicate tags', () 
     SITE_ORIGIN + '/outfits'
   )
   updatePageMetadata('/camera', 'en', 'Camera settings')
+  expect(document.querySelector('meta[name="keywords"]')?.getAttribute('content')).toContain(
+    'camera settings'
+  )
+  expect(document.querySelectorAll('meta[name="keywords"]')).toHaveLength(1)
   expect(document.querySelectorAll('meta[name="description"]')).toHaveLength(1)
   expect(document.querySelectorAll('meta[property="og:title"]')).toHaveLength(1)
   expect(document.querySelectorAll('link[rel="canonical"]')).toHaveLength(1)
@@ -62,6 +72,7 @@ it('removes stale canonical and description on unknown routes and restores known
   expect(document.querySelector('link[rel="canonical"]')).toBeNull()
   expect(document.querySelector('meta[property="og:url"]')).toBeNull()
   expect(document.querySelector('meta[name="description"]')).toBeNull()
+  expect(document.querySelector('meta[name="keywords"]')).toBeNull()
   updatePageMetadata('/', 'zh', HOME_TITLE)
   expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
     SITE_ORIGIN + '/'
@@ -70,6 +81,10 @@ it('removes stale canonical and description on unknown routes and restores known
 it('provides default metadata without changing the HTML body', () => {
   const html = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html')
   expect(html.title).toBe(HOME_TITLE)
+  updatePageMetadata('/', 'zh', HOME_TITLE)
+  expect(html.querySelector('meta[name="keywords"]')?.getAttribute('content')).toBe(
+    document.querySelector('meta[name="keywords"]')?.getAttribute('content')
+  )
   expect(html.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
     HOME_DESCRIPTION
   )
