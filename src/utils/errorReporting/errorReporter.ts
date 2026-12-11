@@ -148,7 +148,7 @@ export function createErrorReporter(options: ReporterOptions) {
               body: serializedBody,
               credentials: 'omit',
               cache: 'no-store',
-              referrerPolicy: 'no-referrer',
+              referrerPolicy: 'strict-origin',
               signal: currentController.signal
             })
             const body: unknown = await response.json().catch(() => null)
