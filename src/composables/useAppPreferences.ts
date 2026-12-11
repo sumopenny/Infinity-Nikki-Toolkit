@@ -70,10 +70,15 @@ export function useAppPreferences({ compactLayout, canPersist, onStatus }: AppPr
   const language = ref<Language>(isLanguage(storedLanguage) ? storedLanguage : DEFAULT_LANGUAGE)
   const locale = computed(() => messages[language.value])
   const autoParseActionsEnabled = ref(storedAutoParseActions === 'true')
-  const homeWaterEffectEnabled = ref(readLocalStorage(HOME_WATER_EFFECT_KEY) !== 'false')
-  watch(homeWaterEffectEnabled, (value) => {
-    if (canPersist()) writeLocalStorage(HOME_WATER_EFFECT_KEY, String(value))
-  })
+  function homeDisplayPreference(key: string) {
+    const enabled = ref(readLocalStorage(key) !== 'false')
+    watch(enabled, value => {
+      if (canPersist()) writeLocalStorage(key, String(value))
+    })
+    return enabled
+  }
+  const homeWaterEffectEnabled = homeDisplayPreference(HOME_WATER_EFFECT_KEY)
+  const showHomeBottomPanels = homeDisplayPreference('infinity-nikki-home-bottom-panels')
   function waterPreference(key: string, fallback: number, maximum: number) {
     const stored = readLocalStorage(key)
     const parsed = stored?.trim() ? Number(stored) : NaN
@@ -238,6 +243,7 @@ export function useAppPreferences({ compactLayout, canPersist, onStatus }: AppPr
     themeMode,
     autoParseActionsEnabled,
     homeWaterEffectEnabled,
+    showHomeBottomPanels,
     homeWaterStrength,
     homeWaterDecay,
     thumbnailMode,

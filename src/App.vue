@@ -475,6 +475,7 @@ const {
   themeMode,
   autoParseActionsEnabled,
   homeWaterEffectEnabled,
+  showHomeBottomPanels,
   homeWaterStrength,
   homeWaterDecay,
   thumbnailMode,
@@ -2932,8 +2933,12 @@ function importAllDataFromMenu() {
 
         <section
           v-if="activeView === 'landing' && !compactLayout"
-          :aria-label="mobileText('水波效果', 'Water ripple effect')"
+          :aria-label="mobileText('主页显示设置', 'Home display settings')"
         >
+          <label class="home-water-toggle">
+            <span>{{ mobileText('显示底栏', 'Show bottom bar') }}</span>
+            <input v-model="showHomeBottomPanels" type="checkbox" role="switch" />
+          </label>
           <label class="home-water-toggle">
             <span>{{ mobileText('水波效果', 'Water ripple effect') }}</span>
             <input v-model="homeWaterEffectEnabled" type="checkbox" role="switch" />
@@ -3088,6 +3093,7 @@ function importAllDataFromMenu() {
         <DesktopHome
           v-else
           :language="language"
+          :hide-bottom-panels="!showHomeBottomPanels"
           :water-effect-enabled="homeWaterEffectEnabled"
           :water-strength="homeWaterStrength"
           :water-decay="homeWaterDecay"
@@ -3100,6 +3106,8 @@ function importAllDataFromMenu() {
           :favorite-count="cameraFavoriteCodes.length"
           @navigate="changeAlbumView"
           @open-redeem-codes="isRedeemCodesVisible = true"
+          @open-avatar-simulator="openAvatarSimulator"
+          @open-fortune-time="isFortuneTimeVisible = true"
           @open-help="openHelpAbout"
           @wallpaper-loading="(message) => updateLoadingNotice('home-wallpaper', message)"
           @status="(message, tone) => showStatus({ message, tone })"
@@ -3320,7 +3328,6 @@ function importAllDataFromMenu() {
                 <span>{{ locale.grid.meowStarHint }}</span>
               </span>
               <span class="album-entry-meowstar-note">{{ locale.grid.meowStarSetup }}</span>
-              <span class="album-entry-meowstar-action">{{ locale.grid.meowStarConnect }}</span>
             </button>
           </div>
           <AlbumEntryHelp :title="locale.grid.albumOpeningHelp" scroll-on-expand>

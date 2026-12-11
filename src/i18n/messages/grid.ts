@@ -12,7 +12,6 @@ export const gridZh: LocaleMessages['grid'] = {
   meowStarTitle: '喵星图相册（需下载软件）',
   meowStarHint: '通过喵星图连接游戏相册，在暖立方浏览和管理照片。',
   meowStarSetup: '先在喵星图的暖立方插件中启动连接服务。',
-  meowStarConnect: '连接喵星图',
   albumOpeningHelp: '相册打开帮助',
   emptyFavoritesTitle: '收藏夹还是空的',
   emptyFavoritesDescription: '点击照片右上角的爱心，即可加入收藏夹。',
@@ -60,7 +59,6 @@ export const gridEn: LocaleMessages['grid'] = {
   meowStarHint:
     'Connect your game album through MeowStar to browse and manage photos in NikkiCube.',
   meowStarSetup: 'Start the connection service in MeowStar’s NikkiCube plugin first.',
-  meowStarConnect: 'Connect MeowStar',
   albumOpeningHelp: 'Album opening help',
   emptyFavoritesTitle: 'No favorites yet',
   emptyFavoritesDescription: 'Click the heart at the top right of a photo to add it to Favorites.',

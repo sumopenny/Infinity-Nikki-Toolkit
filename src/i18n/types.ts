@@ -313,7 +313,6 @@ export interface FullLocaleMessages {
     meowStarTitle: string
     meowStarHint: string
     meowStarSetup: string
-    meowStarConnect: string
     albumOpeningHelp: string
     manualAlbumRecommendation: string
     manualAlbumPath: string

@@ -7,13 +7,16 @@ import { useHomeWallpaper } from '../composables/useHomeWallpaper'
 import { useRedeemCodeNotice } from '../composables/useRedeemCodeNotice'
 import {
   ArrowRight,
+  BookOpen,
   Camera,
+  CircleUserRound,
+  Clock,
   Gift,
   House,
   Image,
   ImagePlus,
   ShieldAlert,
-  Sparkles
+  Ticket
 } from 'lucide-vue-next'
 import type { AlbumView } from './AlbumViewSwitcher.vue'
 import type { BackupButtonStatus } from '../utils/directory-backup/buttonStatus'
@@ -26,6 +29,7 @@ const props = defineProps<{
   outfitsCount: number | null
   homeSchemesCount: number
   favoriteCount: number
+  hideBottomPanels?: boolean
   waterEffectEnabled?: boolean
   waterStrength?: number
   waterDecay?: number
@@ -35,6 +39,8 @@ const emit = defineEmits<{
   navigate: [view: AlbumView]
   openHelp: []
   openRedeemCodes: []
+  openAvatarSimulator: []
+  openFortuneTime: []
   status: [message: string, tone: 'error' | 'info']
   wallpaperLoading: [message: string | null]
 }>()
@@ -210,43 +216,45 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
       </div>
     </Teleport>
     <div class="home-hero-copy" @click.self="wallpaperOpen && closeWallpaper()">
-      <div
-        ref="heroTilt"
-        class="home-hero-tilt"
-        @pointermove="moveHeroTilt"
-        @pointerleave="resetHeroTilt"
-        @pointercancel="resetHeroTilt"
-      >
-        <div class="home-hero-text">
-          <p class="home-eyebrow"
-            >{{ t('你好，', 'Hello, ') }}{{ nickname || t('搭配师', 'Stylist') }}</p
-          >
-          <h1>{{ t('欢迎回到暖立方', 'Welcome back to NikkiCube') }}</h1>
-          <p class="home-description">{{
-            t(
-              '相册管理 · 搭配收藏 · 家园方案 · 相机参数 · 暖暖档案',
-              'Albums · Outfits · Home schemes · Camera parameters · Nikki archive'
-            )
-          }}</p>
-        </div>
-      </div>
-      <div class="home-hero-actions" @click.self="wallpaperOpen && closeWallpaper()">
-        <button class="home-guide-button" type="button" @click="emit('openHelp')">
-          <Sparkles :size="16" aria-hidden="true" />
-          {{ t('使用教程', 'User guide') }}
-          <ArrowRight :size="16" aria-hidden="true" />
-        </button>
-        <button
-          ref="wallpaperTrigger"
-          class="home-wallpaper-button"
-          type="button"
-          :aria-expanded="wallpaperOpen"
-          aria-controls="home-wallpaper-drawer"
-          @click="openWallpaper"
+      <div class="home-hero-group">
+        <div
+          ref="heroTilt"
+          class="home-hero-tilt"
+          @pointermove="moveHeroTilt"
+          @pointerleave="resetHeroTilt"
+          @pointercancel="resetHeroTilt"
         >
-          {{ t('更换主页壁纸', 'Change home wallpaper')
-          }}<ImagePlus :size="16" aria-hidden="true" />
-        </button>
+          <div class="home-hero-text">
+            <p class="home-eyebrow"
+              >{{ t('你好，', 'Hello, ') }}{{ nickname || t('搭配师', 'Stylist') }}</p
+            >
+            <h1>{{ t('欢迎回到暖立方', 'Welcome back to NikkiCube') }}</h1>
+            <p class="home-description">{{
+              t(
+                '相册管理 · 搭配收藏 · 家园方案 · 相机参数 · 暖暖档案',
+                'Albums · Outfits · Home schemes · Camera parameters · Nikki archive'
+              )
+            }}</p>
+          </div>
+        </div>
+        <div class="home-hero-actions" @click.self="wallpaperOpen && closeWallpaper()">
+          <button class="home-guide-button" type="button" @click="emit('openHelp')">
+            <BookOpen :size="16" aria-hidden="true" />
+            {{ t('使用帮助', 'Help') }}
+            <ArrowRight :size="16" aria-hidden="true" />
+          </button>
+          <button
+            ref="wallpaperTrigger"
+            class="home-wallpaper-button"
+            type="button"
+            :aria-expanded="wallpaperOpen"
+            aria-controls="home-wallpaper-drawer"
+            @click="openWallpaper"
+          >
+            {{ t('更换主页壁纸', 'Change home wallpaper')
+            }}<ImagePlus :size="16" aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <div class="home-notices">
         <section
@@ -315,46 +323,62 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
       </div>
     </div>
 
-    <nav
-      class="home-overview"
+    <div
+      v-if="!hideBottomPanels"
+      class="home-bottom-panels"
       :class="{ 'is-hidden': wallpaperOpen }"
       :inert="wallpaperOpen || undefined"
       :aria-hidden="wallpaperOpen || undefined"
-      :aria-label="t('收藏概览', 'Collection overview')"
     >
-      <button
-        v-for="item in collections"
-        :key="item.view"
-        :data-view="item.view"
-        type="button"
-        :disabled="disabled"
-        @click="emit('navigate', item.view)"
-      >
-        <span class="home-overview-icon" aria-hidden="true">
-          <component v-if="item.icon" :is="item.icon" :size="38" :stroke-width="1.65" />
-          <svg
-            v-else
-            viewBox="0 0 24 24"
-            width="38"
-            height="38"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.65"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path
-              d="M8 2c0 2 1.5 3 4 3s4-1 4-3l3 2-2.5 5.5 4.8 10.1c-5.7 3.2-12.9 3.2-18.6 0L7.5 9.5 5 4Z"
-            />
-            <path d="M7.5 9.5h9" />
-          </svg>
-        </span>
-        <span class="home-overview-text">
-          <strong>{{ item.count === null ? '—' : numberFormat.format(item.count) }}</strong>
-          <span>{{ item.label }}</span>
-        </span>
-      </button>
-    </nav>
+      <nav class="home-overview" :aria-label="t('收藏概览', 'Collection overview')">
+        <button
+          v-for="item in collections"
+          :key="item.view"
+          :data-view="item.view"
+          type="button"
+          :disabled="disabled"
+          @click="emit('navigate', item.view)"
+        >
+          <span class="home-overview-icon" aria-hidden="true">
+            <component v-if="item.icon" :is="item.icon" :size="38" :stroke-width="1.65" />
+            <svg
+              v-else
+              viewBox="0 0 24 24"
+              width="38"
+              height="38"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.65"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M8 2c0 2 1.5 3 4 3s4-1 4-3l3 2-2.5 5.5 4.8 10.1c-5.7 3.2-12.9 3.2-18.6 0L7.5 9.5 5 4Z"
+              />
+              <path d="M7.5 9.5h9" />
+            </svg>
+          </span>
+          <span class="home-overview-text">
+            <strong>{{ item.count === null ? '—' : numberFormat.format(item.count) }}</strong>
+            <span>{{ item.label }}</span>
+          </span>
+        </button>
+      </nav>
+      <nav class="home-overview home-tools" :aria-label="t('工具', 'Tools')">
+        <button type="button" :disabled="disabled" @click="emit('openRedeemCodes')">
+          <span class="home-overview-icon" aria-hidden="true"><Ticket /></span>
+          <span>{{ t('兑换码', 'Redeem codes') }}</span>
+        </button>
+        <button type="button" :disabled="disabled" @click="emit('openAvatarSimulator')">
+          <span class="home-overview-icon" aria-hidden="true"><CircleUserRound /></span>
+          <span>{{ t('头像框', 'Avatar frames') }}</span>
+        </button>
+        <button type="button" :disabled="disabled" @click="emit('openFortuneTime')">
+          <span class="home-overview-icon" aria-hidden="true"><Clock /></span>
+          <span>{{ t('抽卡吉时', 'Fortune time') }}</span>
+        </button>
+      </nav>
+    </div>
     <HomeWallpaperDialog
       :visible="wallpaperOpen"
       :language="language"
@@ -423,14 +447,12 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   border-radius: 26px;
 }
 .home-hero-text {
-  width: fit-content;
-  max-width: 100%;
   padding: 16px 22px;
   background: rgba(255, 255, 255, 0.3);
   background: color-mix(in srgb, var(--surface) 30%, transparent);
   backdrop-filter: blur(8px);
 }
-.home-hero-tilt {
+.home-hero-group {
   width: fit-content;
   max-width: 100%;
 }
@@ -464,8 +486,9 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   line-height: 1.7;
 }
 .home-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  contain: inline-size;
   gap: 12px;
   margin-top: 22px;
 }
@@ -604,13 +627,22 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   border-color: var(--line);
   background: var(--surface);
 }
-.home-overview {
+.home-bottom-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  gap: 12px;
   align-self: end;
   margin: 0 clamp(24px, 6vw, 88px) calc(clamp(20px, 11vh, 96px) - 20px);
+}
+@media (max-width: 1000px) {
+  .home-bottom-panels { grid-template-columns: 1fr; }
+}
+.home-overview {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   align-items: center;
-  padding: clamp(10px, 1.3vw, 16px) 0;
+  padding: clamp(5px, 0.65vw, 8px) 0;
 
   background: var(--surface);
   background: color-mix(in srgb, var(--surface-strong) 70%, transparent);
@@ -618,20 +650,14 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   backdrop-filter: blur(8px);
   color: var(--text);
 }
-.home-overview,
+.home-bottom-panels,
 .home-backup-notice {
   transition: opacity 180ms ease;
 }
-.home-overview.is-hidden,
+.home-bottom-panels.is-hidden,
 .home-backup-notice.is-hidden {
   opacity: 0;
   pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-overview,
-  .home-backup-notice {
-    transition: none;
-  }
 }
 .home-overview button {
   --overview-icon: #9b62b1;
@@ -646,15 +672,22 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   border: 0;
   background: transparent;
   color: inherit;
+  font-size: clamp(12px, 1vw, 15px);
   text-align: left;
+}
+.home-tools button {
+  flex-direction: column;
+  gap: 4px;
 }
 .home-overview button + button {
   border-left: 1px solid rgba(174, 128, 132, 0.25);
 }
+.home-tools button:nth-child(2),
 .home-overview button[data-view='outfits'] {
   --overview-icon: #bf5576;
   --overview-icon-bg: #f8dce4;
 }
+.home-tools button:nth-child(3),
 .home-overview button[data-view='home'] {
   --overview-icon: #b18b43;
   --overview-icon-bg: #f3e8d6;
@@ -667,7 +700,7 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: clamp(28px, 3vw, 44px);
+  width: clamp(26px, 2.7vw, 40px);
   aspect-ratio: 1;
   border-radius: 50%;
   color: var(--overview-icon);
@@ -683,14 +716,6 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
     background: color-mix(in srgb, var(--overview-icon-bg) 88%, var(--overview-icon));
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .home-overview-icon {
-    transition: none;
-  }
-  .home-overview button:hover:not(:disabled) .home-overview-icon {
-    transform: none;
-  }
-}
 .home-overview-icon svg {
   width: 72%;
   height: 72%;
@@ -700,17 +725,13 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   min-width: 0;
   gap: 4px;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .home-overview-text strong {
   color: #4d2938;
-  font-size: clamp(18px, 1.6vw, 26px);
+  font-size: clamp(17px, 1.45vw, 24px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.home-overview-text > span {
-  font-size: clamp(12px, 1.05vw, 16px);
-  overflow-wrap: anywhere;
 }
 :global(:root[data-theme='dark']) .home-hero-text,
 :global(:root[data-theme='dark']) .home-overview {
@@ -769,10 +790,7 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
 .home-overview button:focus-visible:not(:disabled) .home-overview-text {
   transform: translateY(-2px);
 }
-.home-overview button:active:not(:disabled) > span {
-  transform: scale(0.98);
-  transition-duration: 90ms;
-}
+.home-overview button:active:not(:disabled) > span,
 .home-guide-button:active svg,
 .home-backup-notice button:active:not(:disabled) svg,
 .home-wallpaper-button:active svg {
@@ -780,6 +798,10 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   transition-duration: 90ms;
 }
 @media (prefers-reduced-motion: reduce) {
+  .home-bottom-panels,
+  .home-backup-notice {
+    transition: none;
+  }
   .home-hero-text,
   .home-hero-actions > button,
   .home-backup-notice > *,
