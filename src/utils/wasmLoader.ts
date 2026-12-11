@@ -6,7 +6,8 @@ export const WASM_DOWNLOAD_TIMEOUT_MS = 12_000
 /** Share one lazy instance; a failed or stalled download must not poison later retries. */
 export function createWasmLoader<T extends WebAssembly.Exports>(
   url: string,
-  measure: Measure = (_stage, action) => action()
+  measure: Measure = (_stage, action) => action(),
+  downloadTimeoutMs = WASM_DOWNLOAD_TIMEOUT_MS
 ): () => Promise<T> {
   let pending: Promise<T> | null = null
   return () => {
@@ -26,7 +27,7 @@ export function createWasmLoader<T extends WebAssembly.Exports>(
                 const error = new Error('WASM download timed out')
                 reject(error)
                 controller.abort(error)
-              }, WASM_DOWNLOAD_TIMEOUT_MS)
+              }, downloadTimeoutMs)
             })
           ])
         } finally {

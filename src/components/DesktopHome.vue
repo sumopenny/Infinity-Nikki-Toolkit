@@ -370,12 +370,11 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   position: relative;
   display: grid;
   flex: 1;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: auto minmax(min-content, 1fr);
   gap: clamp(24px, 5vh, 56px);
   min-width: 0;
   min-height: 440px;
-  padding: clamp(28px, 6vh, 72px) clamp(24px, 6vw, 88px) clamp(32px, 13vh, 112px);
-  overflow: hidden;
+  overflow: auto;
   border-radius: 0;
   color: white;
   color: color-mix(in srgb, var(--share-ink), white var(--home-text-lightness, 100%));
@@ -414,7 +413,7 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   }
 }
 .home-hero-copy {
-  align-self: center;
+  margin: clamp(28px, 12vh, 96px) clamp(24px, 6vw, 88px) 0;
   max-width: 100%;
   text-shadow: 0 2px 12px rgba(46, 36, 52, 0.25);
 }
@@ -606,6 +605,8 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   background: var(--surface);
 }
 .home-overview {
+  align-self: end;
+  margin: 0 clamp(24px, 6vw, 88px) calc(clamp(20px, 11vh, 96px) - 20px);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;

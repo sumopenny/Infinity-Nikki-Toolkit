@@ -9,7 +9,8 @@ interface Exports extends WebAssembly.Exports {
   __unpin(pointer: number): void
   decodeCustomizationDetails(input: number, itemId: number): number
 }
-const load = createWasmLoader<Exports>(wasmUrl)
+// Allow a cold download of the 16 MB customization module on slower connections.
+const load = createWasmLoader<Exports>(wasmUrl, undefined, 120_000)
 export async function loadCustomization(input: string, itemId: number): Promise<OutfitCustomization | undefined> {
   const wasm = await load()
   const pointer = wasm.__pin(wasm.__newString(input))
