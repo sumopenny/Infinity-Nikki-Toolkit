@@ -269,7 +269,7 @@ async function requestLookbookPayload(url: string, signal: AbortSignal): Promise
           fetch(url, {
             signal: controller.signal,
             credentials: 'omit',
-            referrerPolicy: 'no-referrer',
+            referrerPolicy: 'strict-origin',
             headers: { Accept: 'application/json, application/octet-stream' }
           })
         )
