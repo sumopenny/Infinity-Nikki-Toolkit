@@ -497,7 +497,6 @@ function resetHomeWaterSettings() {
   homeWaterStrength.value = 100
   homeWaterDecay.value = 50
 }
-const directorySupported = supportsDirectoryAuthorization()
 const mobileFiltersOpen = ref(false)
 const mobileCollectionPicker = computed(
   () =>
@@ -862,6 +861,53 @@ function handleBackupNotice(event: Event) {
     if (message) showStatus({ message, tone: tone ?? 'success', source })
   }
 }
+// 更新提醒独立于操作通知，切换相册或清理进度时仍保留。
+const siteUpdateNoticeId = 0 // 普通操作通知的编号从 1 开始。
+const siteUpdated = ref(false)
+function closeTopNotice(id: number) {
+  if (id === siteUpdateNoticeId) siteUpdated.value = false
+  else closeStatusNotice(id)
+}
+const topNotices = computed(() =>
+  siteUpdated.value
+    ? [
+        {
+          id: siteUpdateNoticeId,
+          message: locale.value.app.siteUpdated,
+          tone: 'info' as const,
+          loading: false
+        },
+        ...statusNotices.value
+      ]
+    : statusNotices.value
+)
+if (import.meta.env.PROD) {
+  let timer: number
+  onMounted(() => {
+    timer = window.setInterval(
+      async () => {
+        if (document.hidden) return
+        try {
+          const response = await fetch('/version.json', {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(10000)
+          })
+          if (!response.ok) return
+          const { buildId } = await response.json()
+          if (typeof buildId !== 'string' || !buildId.trim() || buildId === __ERROR_BUILD__.buildId)
+            return
+          window.clearInterval(timer)
+          siteUpdated.value = true
+        } catch {
+          // 网络异常或版本文件暂不可用，等下一轮再检查。
+        }
+      },
+      3 * 60 * 1000
+    )
+  })
+  onBeforeUnmount(() => window.clearInterval(timer))
+}
+
 // A single top notice protects users when an old site build meets a newer local database.
 const databaseVersionNotice = () =>
   showStatus({
@@ -939,7 +985,6 @@ const {
   clearAlbumSelection,
   clearTrashSelection,
   toggleDate,
-  visiblePhotos,
   previewPhotos,
   currentPreviewOutfit,
   formattedDateGroups,
@@ -953,6 +998,7 @@ const {
   viewTitle,
   actionGroups
 } = useAlbumWorkspace({
+  sidebarMode,
   outfits,
   photoFavoritesOnly,
   activeView,
@@ -1085,7 +1131,7 @@ const {
   favoriteIds,
   currentPreview,
   currentPreviewIndex,
-  visiblePhotos,
+  previewPhotos,
   locale,
   activeOperation,
   isAnyFileOperationBusy: computed(() => isAnyFileOperationBusy.value || notesBlocked.value),
@@ -1378,6 +1424,7 @@ const {
   forgetDirectoryRestore
 } = useDirectorySession({
   language,
+  updateLoadingNotice,
   activeOperation,
   isAnyFileOperationBusy,
   publishStatus,
@@ -2787,7 +2834,6 @@ function importAllDataFromMenu() {
       :meow-busy="isAnyFileOperationBusy || meowScopeSwitching"
       @meow-action="handleMeowAction"
       :active-view="activeView"
-      :directory-supported="directorySupported"
       :directory-name="
         isCompatibleAlbum && !meowSession
           ? `${directoryName} · ${compatibleMessages.readOnly}`
@@ -3153,7 +3199,7 @@ function importAllDataFromMenu() {
               class="resonance-choice"
               :aria-pressed="activeView === 'resonance'"
               @click="changeAlbumView('resonance')"
-              >{{ locale.viewNav.resonanceRecords }}</button
+              >{{ mobileText(locale.viewNav.resonanceRecords, 'Pulls') }}</button
             >
             <button
               type="button"
@@ -3161,7 +3207,7 @@ function importAllDataFromMenu() {
               class="resonance-choice"
               :aria-pressed="activeView === 'wardrobe'"
               @click="changeAlbumView('wardrobe')"
-              >{{ locale.viewNav.wardrobe }}</button
+              >{{ mobileText(locale.viewNav.wardrobe, 'Closet') }}</button
             >
             <button
               type="button"
@@ -3169,7 +3215,7 @@ function importAllDataFromMenu() {
               class="resonance-choice"
               :aria-pressed="activeView === 'makeup'"
               @click="changeAlbumView('makeup')"
-              >{{ locale.viewNav.makeup }}</button
+              >{{ mobileText(locale.viewNav.makeup, 'Makeup') }}</button
             >
             <button
               type="button"
@@ -3177,7 +3223,7 @@ function importAllDataFromMenu() {
               :disabled="operations.isBusy.value"
               :aria-pressed="activeView === 'animations'"
               @click="changeAlbumView('animations')"
-              >{{ locale.viewNav.animations }}</button
+              >{{ mobileText(locale.viewNav.animations, 'Videos') }}</button
             >
           </nav>
           <div
@@ -4145,10 +4191,10 @@ function importAllDataFromMenu() {
 
     <OperationNotice
       :language="language"
-      :notices="statusNotices"
+      :notices="topNotices"
       :title="locale.app.operationNoticeTitle"
       :close-label="locale.app.operationNoticeCloseAria"
-      @close="closeStatusNotice"
+      @close="closeTopNotice"
       @pause="pauseStatusNoticeTimer"
       @resume="resumeStatusNoticeTimer"
     />
@@ -4194,12 +4240,12 @@ function importAllDataFromMenu() {
   --action-selected-bg: #f5d2dd;
   --action-selected-border: #be7086;
 }
-:global(:root[data-theme='dark']) .photo-trash-button {
+:root[data-theme='dark'] .photo-trash-button {
   --action-ink: #cbbbd9;
   --action-border: #584963;
   --action-hover: #302a37;
 }
-:global(:root[data-theme='dark']) .photo-favorites-button {
+:root[data-theme='dark'] .photo-favorites-button {
   --action-ink: #f0b1c3;
   --action-border: #704454;
   --action-hover: #3b2831;
@@ -4210,6 +4256,7 @@ function importAllDataFromMenu() {
   color: var(--action-ink);
   background: var(--surface-strong);
   border-color: var(--action-border);
+  transition-property: background-color, border-color, color;
 }
 .photo-header-actions.collection-actions
   button:is(.photo-trash-button, .photo-favorites-button):hover:not(:disabled) {

@@ -3,7 +3,8 @@ import { reportError } from '../utils/errorReporting/errorReporter'
 import CatalogQuality from './CatalogQuality.vue'
 import { catalogQualityLabel } from '../utils/catalogQuality'
 import { vSegmentedIndicator } from '../utils/segmentedIndicator'
-import { computed, ref, shallowRef } from 'vue'
+import { useCatalogPagination } from '../composables/useCatalogPagination'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useLatestRequest } from '../composables/useLatestRequest'
 import { useAfterArchiveMotion } from '../composables/useAfterArchiveMotion'
 import { ArrowLeftRight } from 'lucide-vue-next'
@@ -164,6 +165,14 @@ const filtered = computed(() => {
         `${entry.id} ${entry.name.zh} ${entry.name.en}`.toLocaleLowerCase().includes(query))
   )
 })
+
+const { limit, loadMoreTarget, resetLimit } = useCatalogPagination(() => filtered.value.length)
+watch(filtered, resetLimit)
+const visibleEntries = computed(() =>
+  tab.value === 'part' && filtered.value.length > limit.value
+    ? filtered.value.slice(0, limit.value)
+    : filtered.value
+)
 </script>
 
 <template>
@@ -293,7 +302,7 @@ const filtered = computed(() => {
       </div>
       <div v-else-if="filtered.length" class="makeup-grid" :class="{ 'is-pieces': tab === 'part' }">
         <article
-          v-for="(entry, index) in filtered"
+          v-for="(entry, index) in visibleEntries"
           :key="entry.id"
           v-card-reveal="`makeup:${entry.id}`"
           class="makeup-card is-openable"
@@ -342,6 +351,12 @@ const filtered = computed(() => {
           ? text('没有符合条件的妆容', 'No matching makeup')
           : text('没有符合条件的妆容部件', 'No matching makeup pieces')
       }}</p>
+      <div
+        v-if="visibleEntries.length < filtered.length"
+        ref="loadMoreTarget"
+        class="makeup-load-more-target"
+        aria-hidden="true"
+      ></div>
     </ContentLoadingSurface>
   </section>
   <MakeupDetailDialog
@@ -358,6 +373,10 @@ const filtered = computed(() => {
 </template>
 
 <style scoped>
+.makeup-load-more-target {
+  height: 1px;
+}
+
 .makeup-category-tabs {
   margin: 0 0 10px;
   width: 100%;

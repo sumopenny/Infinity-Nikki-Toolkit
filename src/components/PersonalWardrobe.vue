@@ -20,6 +20,7 @@ import {
 } from '../utils/wardrobe/wardrobePresentation'
 import { hasWardrobeSnapshot, getOwnershipSummary } from '../utils/wardrobe/wardrobeOwnership'
 import { backupBaseName } from '../utils/backup/backupName'
+import { useCatalogPagination } from '../composables/useCatalogPagination'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
 import { ArrowLeftRight, ChevronDown, RotateCcw, Shirt, Info, X } from 'lucide-vue-next'
 import ResonanceDataActions from './ResonanceDataActions.vue'
@@ -172,7 +173,7 @@ const selectedForms = ref<Record<string, string>>({})
 const formPreviewRevision = ref(0)
 watch(showEvolutions, (value) => {
   formPreviewRevision.value++
-  limit.value = 48
+  resetLimit()
   try {
     localStorage.setItem(evolutionPreferenceKey, String(value))
   } catch {
@@ -193,33 +194,7 @@ const displayEntries = computed(() =>
 )
 const hasMultipleForms = (entry: WardrobeEntry) =>
   (catalogFamilies.value.get(wardrobeFamilyKey(entry))?.length ?? 0) > 1
-const limit = ref(48)
-const loadMoreTarget = ref<HTMLElement | null>(null)
-let loadMoreObserver: IntersectionObserver | null = null
-watch(
-  [loadMoreTarget, limit],
-  ([target]) => {
-    loadMoreObserver?.disconnect()
-    loadMoreObserver = null
-    if (!target) return
-    if (!('IntersectionObserver' in window)) {
-      limit.value = displayEntries.value.length
-      return
-    }
-    // 每次追加后重新观察，首屏不足一屏时也能继续补足。
-    loadMoreObserver = new IntersectionObserver(
-      (entries, observer) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return
-        observer.disconnect()
-        limit.value = Math.min(limit.value + 48, displayEntries.value.length)
-      },
-      { rootMargin: '600px 0px' }
-    )
-    loadMoreObserver.observe(target)
-  },
-  { flush: 'post' }
-)
-onBeforeUnmount(() => loadMoreObserver?.disconnect())
+const { limit, loadMoreTarget, resetLimit } = useCatalogPagination(() => displayEntries.value.length)
 
 const variants = computed(() => wardrobeVariantLabels[props.language])
 // 沿用共鸣侧栏的自定义下拉菜单与选中样式，避免浏览器原生弹层风格不一致。
@@ -361,7 +336,7 @@ const stats = computed(() => ({
   outfits: (catalog.value?.entries ?? []).filter((e) => e.kind === 'outfit' && complete(e)).length
 }))
 watch([tab, query, ownership, rarity, variant, version, style, source, tag, category, sort], () => {
-  limit.value = 48
+  resetLimit()
   formPreviewRevision.value++
 })
 function resetFilters() {
@@ -884,9 +859,7 @@ async function clearRecords() {
 
         <div v-if="filtered.length" class="wardrobe-grid" :class="{ 'is-pieces': tab === 'item' }">
           <article
-            v-for="(entry, imageIndex) in tab === 'outfit'
-              ? displayEntries
-              : displayEntries.slice(0, limit)"
+            v-for="(entry, imageIndex) in displayEntries.slice(0, limit)"
             :key="merged ? wardrobeFamilyKey(entry) : entry.id"
             v-card-reveal="`wardrobe:${merged ? wardrobeFamilyKey(entry) : entry.id}`"
             class="wardrobe-card"
@@ -970,7 +943,7 @@ async function clearRecords() {
           </button>
         </div>
         <div
-          v-if="tab === 'item' && displayEntries.length > limit"
+          v-if="displayEntries.length > limit"
           ref="loadMoreTarget"
           class="wardrobe-load-more-target"
           aria-hidden="true"

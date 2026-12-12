@@ -5,33 +5,54 @@ import type { FullLocaleMessages } from '../types'
 export const updateLogZh: FullLocaleMessages['updateLog'] = {
   title: '更新记录',
   helpAbout: '使用帮助',
-  currentTitle: '当前版本',
   currentVersion,
-  currentDate: '2026.12.07 更新',
+  currentDate: '2026.12.12 更新',
   currentItems: [
     {
-      title: '新增兑换码功能。',
-      text: '可从「工具」→「兑换码」打开。支持查看未过期的兑换码、奖励内容和有效期，一键复制，并按「全部」「未兑换」「已兑换」筛选。复制后会自动标记为已兑换，也可手动调整标记，方便记录使用情况。'
+      title: '新增喵星图相册模式。',
+      text: '电脑端支持通过喵星图打开游戏高画质相册及独立相册，解决部分浏览器无法直接访问系统文件夹的问题。支持切换游戏账号、自动刷新照片、收藏、备注、回收站管理及定位原图。\n使用前需安装喵星图软件及暖立方相册插件，并保持连接服务运行。可在暖立方左侧栏我的相册中的「喵星图相册」中查看安装与使用指引。该模式暂不支持自动更新游戏搭配码、导入照片及旋转保存原图。'
     },
     {
-      title: '完善搭配解析的染色条件判断。',
-      text: '染色条件现在会同时考虑染色盘要求与服装本身的进化形态，按更高的条件显示。例如，染色盘一进即可解锁，但搭配使用的是二进服装时，会显示「二进可染」。'
+      title: '喵星图相册支持专项清理。',
+      text: '喵星图相册模式支持清理当前游戏账号下的低画质图片和截图。\n请注意，清理的文件将直接删除，不会进入系统回收站，操作前请确认无需保留。'
     },
     {
-      title: '主页水波效果支持细调。',
-      text: '新增水波强度和消退速度设置，可按喜好调整主页的水波反馈。'
+      title: '优化云端账号登录与注册。',
+      text: '重新设计云端账号登录与注册窗口样式。'
     },
     {
-      title: '优化手机端主页。',
-      text: '调整主页布局与样式，补充官方链接入口，方便访问游戏相关官方页面。'
-    },
-    {
-      title: '优化加载与操作体验。',
-      text: '改善功能按需加载和跨页面操作体验，完善相册、搭配码与相机参数的选择状态管理。优化预设壁纸资源体积，并更新部分服装图鉴图片。'
+      title: '新增网站更新提醒。',
+      text: '使用过程中检测到网站有更新时，页面顶部将显示更新提醒。请在保存当前内容后刷新页面，即可使用最新版本。'
     }
   ],
   historyTitle: '历史版本记录',
   history: [
+    {
+      version: 'v3.0.4',
+      date: '2026.12.07',
+      items: [
+        {
+          title: '新增兑换码功能。',
+          text: '可从「工具」→「兑换码」打开。支持查看未过期的兑换码、奖励内容和有效期，一键复制，并按「全部」「未兑换」「已兑换」筛选。复制后会自动标记为已兑换，也可手动调整标记，方便记录使用情况。'
+        },
+        {
+          title: '完善搭配解析的染色条件判断。',
+          text: '染色条件现在会同时考虑染色盘要求与服装本身的进化形态，按更高的条件显示。例如，染色盘一进即可解锁，但搭配使用的是二进服装时，会显示「二进可染」。'
+        },
+        {
+          title: '主页水波效果支持细调。',
+          text: '新增水波强度和消退速度设置，可按喜好调整主页的水波反馈。'
+        },
+        {
+          title: '优化手机端主页。',
+          text: '调整主页布局与样式，补充官方链接入口，方便访问游戏相关官方页面。'
+        },
+        {
+          title: '优化加载与操作体验。',
+          text: '改善功能按需加载和跨页面操作体验，完善相册、搭配码与相机参数的选择状态管理。优化预设壁纸资源体积，并更新部分服装图鉴图片。'
+        }
+      ]
+    },
     {
       version: 'v3.0.3',
       date: '2026.12.03',
@@ -166,33 +187,54 @@ export const updateLogZh: FullLocaleMessages['updateLog'] = {
 export const updateLogEn: FullLocaleMessages['updateLog'] = {
   title: 'Release history',
   helpAbout: 'Help',
-  currentTitle: 'Current version',
   currentVersion,
-  currentDate: 'Updated 2026.12.07',
+  currentDate: 'Updated 2026.12.12',
   currentItems: [
     {
-      title: 'New redeem codes feature.',
-      text: 'Open Tools → Redeem codes to view unexpired codes, rewards, and expiry dates. Copy codes with one click and filter by All, Unredeemed, or Redeemed. Copying automatically marks a code as redeemed; you can also change the mark manually to track usage.'
+      title: 'New MeowStar album mode.',
+      text: ' On desktop, you can use MeowStar to open high-quality game albums and standalone albums, even when your browser restricts access to system folders. Switch game accounts, refresh photos automatically, mark favorites, add notes, manage the recycle bin and locate original files.\nInstall MeowStar and the NikkiCube album plugin, then keep the connection service running. For setup instructions, select My album → MeowStar album in the NikkiCube sidebar. This mode does not yet support automatic outfit code updates, photo imports or saving rotations to original files.'
     },
     {
-      title: 'Improved dye requirement detection in outfit parsing.',
-      text: 'Dye requirements now account for both the palette requirements and the evolution form of the clothing, showing the higher requirement. For example, an Evolution 1 palette used on Evolution 2 clothing is labeled Evolution 2.'
+      title: 'Targeted cleanup for MeowStar albums.',
+      text: ' You can now remove low-quality images and screenshots for the current game account in MeowStar album mode.\nCleanup permanently deletes files without sending them to the system recycle bin. Make sure you no longer need them before proceeding.'
     },
     {
-      title: 'Adjustable home page water effects.',
-      text: 'Added water strength and fade speed settings to customize the water effect on the home page.'
+      title: 'Updated cloud account forms.',
+      text: ' We redesigned the sign-in and registration windows for cloud accounts.'
     },
     {
-      title: 'Improved mobile home page.',
-      text: 'Refined the layout and styling and added shortcuts to official game pages.'
-    },
-    {
-      title: 'Improved loading and interactions.',
-      text: 'Improved on-demand feature loading, cross-page operations, and selection management for albums, outfit codes, and camera parameters. Reduced preset wallpaper sizes and updated some wardrobe catalog images.'
+      title: 'New website update notifications.',
+      text: ' When an update is available, a notice appears at the top of the page. Save your work, then refresh the page to use the latest version.'
     }
   ],
   historyTitle: 'Previous releases',
   history: [
+    {
+      version: 'v3.0.4',
+      date: '2026.12.07',
+      items: [
+        {
+          title: 'New redeem codes feature.',
+          text: 'Open Tools → Redeem codes to view unexpired codes, rewards, and expiry dates. Copy codes with one click and filter by All, Unredeemed, or Redeemed. Copying automatically marks a code as redeemed; you can also change the mark manually to track usage.'
+        },
+        {
+          title: 'Improved dye requirement detection in outfit parsing.',
+          text: 'Dye requirements now account for both the palette requirements and the evolution form of the clothing, showing the higher requirement. For example, an Evolution 1 palette used on Evolution 2 clothing is labeled Evolution 2.'
+        },
+        {
+          title: 'Adjustable home page water effects.',
+          text: 'Added water strength and fade speed settings to customize the water effect on the home page.'
+        },
+        {
+          title: 'Improved mobile home page.',
+          text: 'Refined the layout and styling and added shortcuts to official game pages.'
+        },
+        {
+          title: 'Improved loading and interactions.',
+          text: 'Improved on-demand feature loading, cross-page operations, and selection management for albums, outfit codes, and camera parameters. Reduced preset wallpaper sizes and updated some wardrobe catalog images.'
+        }
+      ]
+    },
     {
       version: 'v3.0.3',
       date: '2026.12.03',

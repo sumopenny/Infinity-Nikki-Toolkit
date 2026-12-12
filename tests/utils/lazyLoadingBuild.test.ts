@@ -84,6 +84,7 @@ it('keeps business pages and catalog image maps outside the initial production g
     'CameraFavorites',
     'PersonalWardrobe',
     'ResonanceRecords',
+    'ResonanceSidebar',
     'MakeupCatalog'
   ]
   for (const page of pages) {
@@ -98,6 +99,14 @@ it('keeps business pages and catalog image maps outside the initial production g
     const dependencies = [...initial]
       .flatMap((chunk) => Object.keys(chunk.modules))
       .map((id) => id.replaceAll('\\', '/'))
+    if (page === 'ResonanceRecords' || page === 'ResonanceSidebar') {
+      expect(
+        dependencies.filter((id) =>
+          /\/data\/wardrobe\/.*Map\.json$|\/(WardrobeFormPopover|DataImportWindow)\.vue/.test(id)
+        ),
+        page
+      ).toEqual([])
+    }
     for (const other of pages.filter((name) => name !== page)) {
       expect(
         dependencies.some((id) => id.includes(`/components/${other}.vue`)),

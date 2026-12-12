@@ -13,7 +13,7 @@ description: 发布 Infinity Nikki Toolkit 的 Git tag 与 GitHub/Gitee Release�
 
 1. 确认工作区干净：`git status --short`。发现无关改动时停止并说明。
 2. 确认远端：`origin` 为 GitHub，`gitee` 为 Gitee。
-3. 从 `main`、`src/i18n.ts`、`log.md`、README 和提交记录确认版本号、用户可见更新内容及发布范围。
+3. 从目标提交的 `src/i18n/version.ts` 读取网站版本号 `currentVersion`，核对 `src/i18n/messages/updateLog.ts` 中的中英文更新记录，结合 `log.md`、README 和提交记录确认发布范围。`scripts/error-build.ts` 生成的 `buildId` 仅标识单次构建，不用作发布版本号或 tag。
 4. 发布 tag 默认指向发布时 `main` 的当前最新提交：创建前以 `git rev-parse main` 记录目标 commit，并以该 commit 创建 tag。只有用户明确指定其他 commit 时才例外。
 5. 检查本地与远端是否已有同名 tag/Release；默认不覆盖。
 

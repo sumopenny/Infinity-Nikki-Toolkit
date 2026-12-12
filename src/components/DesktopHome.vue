@@ -733,12 +733,12 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-:global(:root[data-theme='dark']) .home-hero-text,
-:global(:root[data-theme='dark']) .home-overview {
+:global(:root[data-theme='dark'] .home-hero-text),
+:global(:root[data-theme='dark'] .home-overview) {
   border-color: rgba(255, 248, 244, 0.25);
 }
 
-:global(:root[data-theme='dark']) .home-overview-text strong {
+:global(:root[data-theme='dark'] .home-overview-text strong) {
   color: var(--heading);
 }
 

@@ -21,7 +21,6 @@ defineProps<{
   importing: boolean
   confirming: boolean
   hasPreview: boolean
-  progressText?: string
   disabled?: boolean
   confirmDisabled?: boolean
 }>()
@@ -31,9 +30,7 @@ const token = defineModel<string>('token', { required: true })
 const openid = defineModel<string>('openid', { required: true })
 const emit = defineEmits<{
   close: []
-  keydown: [event: KeyboardEvent]
   panel: [value: HTMLElement | null]
-  fileInput: [value: HTMLInputElement | null]
   selectMethod: [value: 'pearpal' | 'file']
   selectCookieMethod: [value: 'bookmark' | 'console' | 'userscript']
   selectFile: [event: Event]
@@ -44,7 +41,6 @@ const emit = defineEmits<{
 const panel = ref<HTMLElement | null>(null),
   fileInput = ref<HTMLInputElement | null>(null)
 watch(panel, (value) => emit('panel', value), { flush: 'sync' })
-watch(fileInput, (value) => emit('fileInput', value), { flush: 'sync' })
 const VIDEO_TUTORIALS = [
   {
     label: 'desktopVideoTutorial',
@@ -74,7 +70,6 @@ const VIDEO_TUTORIALS = [
         aria-modal="true"
         :aria-labelledby="titleId"
         @click.self="emit('close')"
-        @keydown="emit('keydown', $event)"
       >
         <section ref="panel" class="dialog-panel resonance-import-panel" tabindex="-1">
           <header class="resonance-import-header">
@@ -350,9 +345,6 @@ const VIDEO_TUTORIALS = [
               </div>
             </section>
 
-            <p v-if="progressText" class="resonance-status-line is-progress" role="status">{{
-              progressText
-            }}</p>
             <slot />
           </div>
 

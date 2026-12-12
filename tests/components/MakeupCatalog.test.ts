@@ -55,6 +55,80 @@ beforeEach(() => {
 })
 
 describe('makeup catalog', () => {
+  it('pages pieces, searches all entries and ignores stale callbacks after switching views', async () => {
+    resources.makeups.mockResolvedValue(
+      Array.from({ length: 97 }, (_, i) => [91000 + i, 5, 1, 0, 21001])
+    )
+    let append!: () => void
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private callback: IntersectionObserverCallback) {}
+        observe(target: Element) {
+          if (!target.classList.contains('makeup-load-more-target')) return
+          append = () =>
+            this.callback(
+              [{ target, isIntersecting: true } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver
+            )
+        }
+        disconnect() {}
+        unobserve() {}
+      }
+    )
+    const wrapper = mount(MakeupCatalog, { global: { stubs: { teleport: true } } })
+    try {
+      await flushPromises()
+      const tabs = wrapper.findAll('.makeup-category-tabs button')
+      const cards = () => wrapper.findAll('.makeup-card')
+      await tabs[1]!.trigger('click')
+      expect(cards()).toHaveLength(48)
+      expect(wrapper.get('.makeup-header').text()).toContain('97')
+      await wrapper.setProps({ searchQuery: '91096' })
+      expect(cards()).toHaveLength(1)
+      expect(cards()[0]!.get('h3').text()).toBe('91096')
+      await wrapper.setProps({ searchQuery: '' })
+      const stale = append
+      await tabs[0]!.trigger('click')
+      await tabs[1]!.trigger('click')
+      stale()
+      await flushPromises()
+      expect(cards()).toHaveLength(48)
+      append()
+      await flushPromises()
+      expect(cards()).toHaveLength(96)
+      append()
+      await flushPromises()
+      expect(cards()).toHaveLength(97)
+      expect(wrapper.find('.makeup-load-more-target').exists()).toBe(false)
+      await cards()[96]!.trigger('click')
+      expect(wrapper.get('#makeup-detail-title').text()).toBe('91096')
+      await wrapper.get('.makeup-detail-header button').trigger('click')
+      expect(cards()).toHaveLength(97)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows every piece when IntersectionObserver is unavailable', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined)
+    resources.makeups.mockResolvedValue(
+      Array.from({ length: 49 }, (_, i) => [91000 + i, 5, 1, 0, 21001])
+    )
+    const wrapper = mount(MakeupCatalog)
+    try {
+      await flushPromises()
+      await wrapper.findAll('.makeup-category-tabs button')[1]!.trigger('click')
+      await flushPromises()
+      expect(wrapper.findAll('.makeup-card')).toHaveLength(49)
+      expect(wrapper.find('.makeup-load-more-target').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('shows the other four pieces above the two related sections and updates on selection', async () => {
     const ids = [1020810438, 1020820438, 1020830438, 1020840438, 1020850438]
     resources.rows.mockResolvedValue([[10001001, ids]])

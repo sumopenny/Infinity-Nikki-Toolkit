@@ -51,6 +51,7 @@ describe('mobile navigation and collection controls', () => {
           })
       )
     vi.stubGlobal('fetch', fetchMock)
+    const likeRequests = () => fetchMock.mock.calls.filter(([url]) => url === '/api/like')
     const view = ref('outfits')
     const language = ref<'zh' | 'en'>('zh')
     const root = defineComponent({
@@ -100,14 +101,14 @@ describe('mobile navigation and collection controls', () => {
     expect(button.getAttribute('aria-label')).toContain('12,000')
     button.click()
     await flushPromises()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(likeRequests()).toHaveLength(2)
     for (const nextView of ['landing', 'home', 'resonance', 'favorites', 'landing', 'outfits']) {
       view.value = nextView
       await flushPromises()
       expect(document.querySelector('.collection-like-target .like-counter')).toBe(button)
       expect(document.querySelectorAll('.like-counter')).toHaveLength(1)
       expect(button.getAttribute('aria-label')).toContain('12,001')
-      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(likeRequests()).toHaveLength(2)
     }
     view.value = 'trash'
     await flushPromises()
@@ -130,7 +131,7 @@ describe('mobile navigation and collection controls', () => {
     expect(document.querySelector('.retained-camera .like-counter')).toBe(button)
     expect(button.querySelector('.like-counter-number')!.textContent).toBe('12,005')
     expect(button.getAttribute('aria-label')).toContain('12,005')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(likeRequests()).toHaveLength(2)
   })
 
   it('navigates to resonance once even after a compatibility hover event', async () => {
@@ -171,8 +172,7 @@ describe('mobile navigation and collection controls', () => {
         thumbnailModeOptions: [],
         themeMode: 'light',
         language: 'zh',
-        messages: messages.zh.topBar,
-        directorySupported: false
+        messages: messages.zh.topBar
       },
       global: { stubs: { transition: false } }
     })

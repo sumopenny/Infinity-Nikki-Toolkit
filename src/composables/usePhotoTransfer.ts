@@ -9,7 +9,6 @@ export function usePhotoTransfer() {
     total: 0,
     succeeded: 0,
     failedNames: [] as string[],
-    succeededPhotos: [] as PhotoItem[],
     kind: 'export' as 'import' | 'export',
     title: ''
   })
@@ -24,7 +23,6 @@ export function usePhotoTransfer() {
     state.total = 0
     state.succeeded = 0
     state.failedNames = []
-    state.succeededPhotos = []
     movePending.value = null
   }
 
@@ -51,7 +49,6 @@ export function usePhotoTransfer() {
   }
 
   function markExportResult(succeededPhotos: PhotoItem[], cancelled: boolean) {
-    state.succeededPhotos = succeededPhotos
     state.phase = cancelled ? 'cancelled' : 'completed'
     movePending.value = succeededPhotos.length ? succeededPhotos : null
   }

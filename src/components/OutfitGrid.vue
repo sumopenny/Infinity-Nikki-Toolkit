@@ -94,12 +94,9 @@ function toggleOutfit(outfitId: string) {
             class="photo-overlay outfit-overlay"
             :class="{ 'outfit-overlay-untagged': !outfit.tags.length }"
           >
-            <span class="outfit-card-tag" :title="outfit.tags.join('、')"
-              ><span>{{ outfit.tags[0] || messages.uncategorized }}</span
-              ><small v-if="outfit.tags.length > 1" class="mobile-only"
-                >+{{ outfit.tags.length - 1 }}</small
-              ></span
-            >
+            <span class="outfit-card-tag" :title="outfit.tags.join('、')">
+              <span>{{ outfit.tags[0] || messages.uncategorized }}</span>
+            </span>
           </div>
           <PhotoSelectionBadge
             :selected="selectedIds.has(outfit.id)"

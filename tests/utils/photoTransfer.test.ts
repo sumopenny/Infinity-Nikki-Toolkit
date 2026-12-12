@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePhotoTransfer } from '../../src/composables/usePhotoTransfer'
 import type { PhotoItem } from '../../src/utils/photoGrouping'
 import { preparePhotoTransfer, runPhotoTransfer } from '../../src/utils/file-system/photoTransfer'
 
@@ -296,5 +297,11 @@ it('stops scheduling copies on cancellation but commits the copy already in flig
   )
   expect(result).toMatchObject({ cancelled: true, succeeded: 1, completed: 1 })
   expect(result.succeededPhotos).toEqual([photos[0]])
+
+  const transfer = usePhotoTransfer()
+  transfer.markExportResult(result.succeededPhotos, result.cancelled)
+  expect(transfer.state.phase).toBe('cancelled')
+  expect(transfer.takeMovePending()).toEqual([photos[0]])
+  expect(transfer.takeMovePending()).toBeNull()
   expect(target.files.has('two.jpg')).toBe(false)
 })

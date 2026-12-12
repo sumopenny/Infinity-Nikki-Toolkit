@@ -100,6 +100,43 @@ afterEach(() => {
 })
 
 describe('personal wardrobe interactions', () => {
+  it('pages outfits without limiting search or the total and resets after filtering', async () => {
+    let append!: () => void
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private callback: IntersectionObserverCallback) {}
+        observe(target: Element) {
+          if (!target.classList.contains('wardrobe-load-more-target')) return
+          append = () =>
+            this.callback(
+              [{ target, isIntersecting: true } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver
+            )
+        }
+        disconnect() {}
+        unobserve() {}
+      }
+    )
+    await choose('ownership', '全部')
+    const cards = () => wrapper.findAll('.wardrobe-card')
+    const total = wrapper.get('.wardrobe-filter-results strong').text()
+    expect(Number(total.replaceAll(',', ''))).toBeGreaterThan(96)
+    expect(cards()).toHaveLength(48)
+    append()
+    await flushPromises()
+    expect(cards()).toHaveLength(96)
+    const name = cards()[95]!.get('h3').text()
+    const stale = append
+    await setProps({ searchQuery: name })
+    expect(cards().some((card) => card.get('h3').text() === name)).toBe(true)
+    await setProps({ searchQuery: '' })
+    stale()
+    await flushPromises()
+    expect(cards()).toHaveLength(48)
+    expect(wrapper.get('.wardrobe-filter-results strong').text()).toBe(total)
+  })
+
   it('keeps the mobile switch mounted and disabled while wardrobe data loads', async () => {
     const saved = await storage.loadWardrobe()
     wrapper.unmount()

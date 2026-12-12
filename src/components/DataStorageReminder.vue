@@ -134,7 +134,7 @@ watch(
   color: #c62828;
   font-weight: 700;
 }
-:global(:root[data-theme='dark']) .data-storage-reminder-panel .data-storage-reminder-warning {
+:global(:root[data-theme='dark'] .data-storage-reminder-panel .data-storage-reminder-warning) {
   color: #ff8a80;
 }
 .data-storage-reminder-panel .update-log-footer {

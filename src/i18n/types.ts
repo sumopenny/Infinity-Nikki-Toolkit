@@ -28,6 +28,7 @@ export interface FullLocaleMessages {
     restorePathFailedStatus: string
     readFailedStatus: string
     databaseDisconnected: string
+    siteUpdated: string
     databaseVersionMismatch: string
     clearedStatus: string
     operationNoticeTitle: string
@@ -43,7 +44,6 @@ export interface FullLocaleMessages {
     clearDataFirstConfirmMessage: string
     clearDataSections: Array<{ title: string; items?: string[]; text?: string }>
     clearDataConsequence: string
-    clearDataBackup: string
     clearDataConfirm: string
     clearDataStatus: string
     clearDataFailed: string
@@ -209,7 +209,6 @@ export interface FullLocaleMessages {
   updateLog: {
     title: string
     helpAbout: string
-    currentTitle: string
     currentVersion: string
     currentDate: string
     currentItems: Array<

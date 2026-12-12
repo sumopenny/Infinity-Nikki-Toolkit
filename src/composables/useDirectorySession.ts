@@ -47,6 +47,7 @@ interface DirectorySessionOptions {
   language: Ref<'zh' | 'en'>
   activeOperation: Ref<ActiveOperation | null>
   isAnyFileOperationBusy: ComputedRef<boolean>
+  updateLoadingNotice: ReturnType<typeof useOperationNotice>['updateLoadingNotice']
   publishStatus: (status: StatusState) => void
   locale: ComputedRef<LocaleMessages>
   directoryState: Ref<DirectoryState>
@@ -66,6 +67,7 @@ export function useDirectorySession(options: DirectorySessionOptions) {
     activeOperation,
     isAnyFileOperationBusy,
     publishStatus,
+    updateLoadingNotice,
     locale,
     directoryState,
     gameAlbum,
@@ -277,8 +279,8 @@ export function useDirectorySession(options: DirectorySessionOptions) {
   async function chooseDirectory() {
     if (isAnyFileOperationBusy.value) return
     activeOperation.value = 'loading'
-    publishStatus({ type: 'reading' })
     try {
+      updateLoadingNotice('album-read', locale.value.app.readingStatus)
       const result = await pickAlbumDirectory(messages.value)
       await replaceAlbum(result, {
         type: 'success',
@@ -293,6 +295,7 @@ export function useDirectorySession(options: DirectorySessionOptions) {
       }
     } finally {
       finishLoading()
+      updateLoadingNotice('album-read', null)
     }
   }
 

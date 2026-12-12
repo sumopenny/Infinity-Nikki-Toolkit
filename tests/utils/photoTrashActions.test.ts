@@ -60,7 +60,7 @@ function setup() {
       statusState.value = state
     },
     albumDirectoryHandle: ref({ name: 'Album' } as FileSystemDirectoryHandle),
-    visiblePhotos: computed(() => photos.value),
+    previewPhotos: computed(() => [...photos.value].sort((a, b) => a.id.localeCompare(b.id))),
     currentPreviewIndex: computed(() => 0),
     locale: computed(() => messages.zh),
     isAnyFileOperationBusy: computed(() => activeOperation.value !== null),
@@ -80,6 +80,20 @@ function setup() {
     confirm
   }
 }
+
+it('advances in preview order when the source list is in a different order', async () => {
+  const s = setup()
+  s.photos.value.unshift(photo('c'))
+  const current = s.photos.value[1]!
+  vi.mocked(movePhotosToRecentlyDeleted).mockResolvedValue({
+    succeeded: [current],
+    movedPhotos: [trash('ta')],
+    failedNames: []
+  })
+  await s.actions.movePhotosToTrash([current], true)
+  expect(s.photos.value.map((item) => item.id)).toEqual(['c', 'b'])
+  expect(s.currentPreview.value?.id).toBe('b')
+})
 
 it('updates only successfully moved photos, preserves failed selections and advances the preview', async () => {
   const s = setup()

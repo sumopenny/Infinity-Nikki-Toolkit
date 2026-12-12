@@ -3,6 +3,14 @@ import type { Language } from '../i18n/types'
 import { reportError } from './errorReporting/errorReporter'
 import LazyDialogFallback from '../components/LazyDialogFallback.vue'
 
+export function confirmPageReload(language: Language) {
+  const message =
+    language === 'zh'
+      ? '刷新页面可能丢失尚未保存的编辑内容，请先保存。确定刷新页面吗？'
+      : 'Reloading may discard unsaved edits. Save your work first. Reload this page?'
+  if (window.confirm(message)) window.location.reload()
+}
+
 /** 页面首次使用时加载；网络失败保留重试入口，不要求刷新丢失当前会话。 */
 export function lazyFeature<T extends Component>(
   loader: () => Promise<T | { default: T }>,
@@ -12,13 +20,7 @@ export function lazyFeature<T extends Component>(
 ) {
   const retry = shallowRef<(() => void) | null>(null)
   const resourceFailed = shallowRef(false)
-  const reloadPage = () => {
-    const message =
-      language() === 'zh'
-        ? '刷新页面可能丢失尚未保存的编辑内容，请先保存。确定刷新页面吗？'
-        : 'Reloading may discard unsaved edits. Save your work first. Reload this page?'
-    if (window.confirm(message)) window.location.reload()
-  }
+  const reloadPage = () => confirmPageReload(language())
   const loading = defineComponent({
     // 加载占位不接收业务组件的属性和事件，避免误透传到模态层。
     inheritAttrs: false,

@@ -70,6 +70,56 @@ describe('groupPhotosByAction', () => {
   })
 })
 
+function createWorkspace(
+  language = ref<'zh' | 'en'>('zh'),
+  actionInfo = new Map<string, PhotoActionInfo>()
+) {
+  const sidebarMode = ref<'date' | 'action'>('date')
+  const searchQuery = ref('')
+  const photoFavoritesOnly = ref(false)
+  const model = useAlbumWorkspace({
+    sidebarMode,
+    outfits: ref([]),
+    photoFavoritesOnly,
+    activeView: ref('all'),
+    visibleOutfits: ref([]),
+    searchQuery,
+    currentPreview: ref(null),
+    thumbnailMode: ref('default'),
+    outfitThumbnailMode: ref('default'),
+    homeThumbnailMode: ref('default'),
+    directoryState: ref({ type: 'none' }),
+    language,
+    locale: computed(() => messages[language.value]),
+    actionInfo: ref(actionInfo),
+    actionSort: ref('name')
+  })
+  return { model, sidebarMode, searchQuery, photoFavoritesOnly }
+}
+
+it('previews the displayed date order across days, searches and favorites', () => {
+  const { model, searchQuery, photoFavoritesOnly } = createWorkspace()
+  model.photos.value = ['old', 'middle', 'new'].map(
+    (id, timestamp) =>
+      ({
+        id,
+        name: id,
+        note: '',
+        timestamp,
+        favorite: id !== 'middle',
+        dateKey: timestamp ? '2026-01-02' : '2026-01-01'
+      }) as PhotoItem
+  )
+  const order = () => model.previewPhotos.value.map((photo) => photo.id)
+  expect(order()).toEqual(['new', 'middle', 'old'])
+  photoFavoritesOnly.value = true
+  expect(order()).toEqual(['new', 'old'])
+  searchQuery.value = 'new'
+  expect(order()).toEqual(['new'])
+  searchQuery.value = 'missing'
+  expect(order()).toEqual([])
+})
+
 it('sorts action groups by the displayed language even when names were cached in Chinese', () => {
   const language = ref<'zh' | 'en'>('zh')
   const ids = ['1340020002', '1340020003', '1340020004', '1340020005', '1340020008', '1340020009']
@@ -84,25 +134,14 @@ it('sorts action groups by the displayed language even when names were cached in
       }
     ])
   )
-  const model = useAlbumWorkspace({
-    outfits: ref([]),
-    photoFavoritesOnly: ref(false),
-    activeView: ref('all'),
-    visibleOutfits: ref([]),
-    searchQuery: ref(''),
-    currentPreview: ref(null),
-    thumbnailMode: ref('default'),
-    outfitThumbnailMode: ref('default'),
-    homeThumbnailMode: ref('default'),
-    directoryState: ref({ type: 'none' }),
-    language,
-    locale: computed(() => messages[language.value]),
-    actionInfo: ref(actionInfo),
-    actionSort: ref('name')
-  })
+  const { model, sidebarMode } = createWorkspace(language, actionInfo)
+  sidebarMode.value = 'action'
   model.photos.value = photos
   for (const current of ['zh', 'en', 'zh'] as const) {
     language.value = current
+    expect(model.previewPhotos.value.map((photo) => photo.id)).toEqual(
+      model.actionGroups.value.flatMap((group) => group.photos.map((photo) => photo.id))
+    )
     expect(model.actionGroups.value.map((group) => group.actionName)).toEqual(
       ids.map((id) => resourceName('pose', id, current)).sort((a, b) => a.localeCompare(b))
     )

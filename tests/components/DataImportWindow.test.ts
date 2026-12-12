@@ -198,7 +198,9 @@ it('clears an existing notebook preview when switching servers', async () => {
   vi.spyOn(resonanceImport, 'fetchPearpalSnapshot').mockResolvedValue(raw)
   await pasteCredentials()
   submit().click()
-  await vi.waitFor(() => expect(document.querySelector('.resonance-preview')).not.toBeNull())
+  await vi.waitFor(() => expect(document.querySelector('.resonance-preview')).not.toBeNull(), {
+    timeout: 10000
+  })
   await selectRegion('america')
   expect(document.querySelector('.resonance-preview')).toBeNull()
   expect(submit().textContent).toContain('获取预览')

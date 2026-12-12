@@ -1114,11 +1114,9 @@ function handleAddTag(value: string) {
                   v-if="item.tags[0]"
                   class="home-scheme-card-tag desktop-only"
                   :title="item.tags.join('、')"
-                  ><span>{{ item.tags[0] }}</span
-                  ><small v-if="item.tags.length > 1" class="mobile-only"
-                    >+{{ item.tags.length - 1 }}</small
-                  ></span
                 >
+                  <span>{{ item.tags[0] }}</span>
+                </span>
               </div>
               <div v-if="item.metadata.furnitureCount !== null" class="home-scheme-card-meta">
                 <span>{{ item.metadata.furnitureCount }} {{ messages.furnitureCount }}</span>
@@ -1132,9 +1130,9 @@ function handleAddTag(value: string) {
                   v-if="item.tags[0]"
                   class="home-scheme-card-tag mobile-only"
                   :title="item.tags.join('、')"
-                  ><span>{{ item.tags[0] }}</span
-                  ><small v-if="item.tags.length > 1">+{{ item.tags.length - 1 }}</small></span
                 >
+                  <span>{{ item.tags[0] }}</span>
+                </span>
               </div>
               <div class="outfit-card-actions" @click.stop @dblclick.stop>
                 <button

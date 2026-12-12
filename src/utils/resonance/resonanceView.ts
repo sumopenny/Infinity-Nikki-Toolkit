@@ -1,8 +1,5 @@
-import { getCatalogImageSource } from '../gongeo/catalogImage'
 import { getBannerMeta } from './resonanceBanners'
 import type { ResonancePart, ResonanceRecord, ResonanceRarity } from './resonanceTypes'
-export const getResonancePartIconUrl = (itemId: string): string =>
-  getCatalogImageSource('icon', itemId)
 
 export type ResonanceBannerOrder = 'newest' | 'oldest'
 export type ResonanceRarityFilter = 'all' | ResonanceRarity

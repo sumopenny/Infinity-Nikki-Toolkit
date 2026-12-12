@@ -72,7 +72,6 @@ type OpenMenu = 'album' | 'view' | 'tools' | 'more' | null
 const props = defineProps<{
   meowMode?: boolean
   meowBusy?: boolean
-  directorySupported?: boolean
   albumReadOnly?: boolean
   readOnlyHint?: string
   compatibleLabel?: string

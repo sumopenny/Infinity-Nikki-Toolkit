@@ -6,7 +6,6 @@ import { vCardReveal } from '../utils/cardReveal'
 import { takeDownloadFiles } from '../utils/backup/downloadFallback'
 import { downloadBackupBlob } from '../utils/backup/zipBackup'
 import { reportError as captureDiagnosticError } from '../utils/errorReporting/errorReporter'
-import CatalogImage from './LoadingCatalogImage.vue'
 import ContentLoadingSurface from './ContentLoadingSurface.vue'
 import { backupBaseName } from '../utils/backup/backupName'
 import MobileEmptyScreenshot from './MobileEmptyScreenshot.vue'
@@ -14,32 +13,23 @@ import { useCompactLayout } from '../composables/useCompactLayout'
 import { useModuleOperation } from '../composables/useOperationCoordinator'
 const trackOperation = useModuleOperation('resonance')
 import ResonanceDataActions from './ResonanceDataActions.vue'
-import DataImportWindow from './DataImportWindow.vue'
+import { confirmPageReload, lazyFeature } from '../utils/lazyFeature'
 import ArchiveCloudActions from './ArchiveCloudActions.vue'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useAfterArchiveMotion } from '../composables/useAfterArchiveMotion'
 import ConfirmDialog from './ConfirmDialog.vue'
-import WardrobeOutfitDialog from './WardrobeOutfitDialog.vue'
-import WardrobeItemDialog from './WardrobeItemDialog.vue'
-import MakeupDetailDialog from './MakeupDetailDialog.vue'
 import { ChevronRight } from 'lucide-vue-next'
 import { catalogResources } from '../utils/gongeo/catalogResources'
-import { loadMakeupCatalog, type MakeupCatalogData } from '../utils/loadMakeupCatalog'
+import type { MakeupCatalogData } from '../utils/loadMakeupCatalog'
 import type { MakeupEntry } from '../utils/makeupCatalog'
-import WardrobeFormPopover from './WardrobeFormPopover.vue'
 import { groupWardrobeEntries, wardrobeFamilyKey } from '../utils/wardrobe/wardrobeFamilies'
 import { useLatestRequest } from '../composables/useLatestRequest'
-import {
-  loadWardrobeCatalog,
-  type WardrobeCatalog,
-  type WardrobeEntry
-} from '../utils/wardrobe/wardrobeCatalog'
+import type { WardrobeCatalog, WardrobeEntry } from '../utils/wardrobe/wardrobeCatalog'
 import { emptyWardrobe, loadWardrobe } from '../utils/wardrobe/wardrobeStorage'
 import type { Language } from '../i18n/types'
 import { messages } from '../i18n'
 import { createResonanceExport } from '../utils/resonance/resonanceFile'
 import {
-  getResonancePartIconUrl,
   sortResonanceParts,
   sortResonanceRecords,
   type ResonanceBannerOrder,
@@ -76,6 +66,7 @@ const emit = defineEmits<{
   recordsChange: [records: ResonanceRecord[]]
 }>()
 
+const assets = shallowRef<typeof import('./resonanceRecordAssets')>()
 const previewCatalog = shallowRef<WardrobeCatalog | null>(null)
 const previewSnapshot = ref(emptyWardrobe())
 const outfitPreview = shallowRef<WardrobeEntry | null>(null)
@@ -102,8 +93,9 @@ watch(
 const contextRequest = useLatestRequest()
 /** 后台补齐形态与拥有信息，不阻塞共鸣记录的展示。 */
 async function loadFormContext() {
+  if (!assets.value) return
   const request = contextRequest.begin()
-  const results = await Promise.allSettled([loadWardrobeCatalog(), loadWardrobe()])
+  const results = await Promise.allSettled([assets.value.loadWardrobeCatalog(), loadWardrobe()])
   if (!request.isCurrent()) return
   if (results[0].status === 'fulfilled') previewCatalog.value = results[0].value
   if (results[1].status === 'fulfilled') previewSnapshot.value = results[1].value
@@ -138,11 +130,11 @@ async function loadMakeupRelations() {
 }
 
 async function openMakeup(record: ResonanceRecord) {
-  if (props.disabled || makeupLoading.value) return
+  if (!assets.value || props.disabled || makeupLoading.value) return
   const request = makeupRequest.begin()
   makeupLoading.value = record.id
   try {
-    const data = makeupData.value ?? (await loadMakeupCatalog())
+    const data = makeupData.value ?? (await assets.value.loadMakeupCatalog())
     if (!request.isCurrent()) return
     const makeupIds = makeupByOutfit.value.get(record.outfitId) ?? []
     const entry = makeupIds.map((id) => data.entries.find((item) => item.id === id)).find(Boolean)
@@ -153,7 +145,6 @@ async function openMakeup(record: ResonanceRecord) {
     if (request.isCurrent()) {
       captureDiagnosticError(error, { module: 'resonance', action: 'load-makeup-detail' })
       notify(
-        'makeup-error',
         props.language === 'zh'
           ? '妆容详情加载失败，请重试。'
           : 'Makeup details could not be loaded. Retry.',
@@ -173,10 +164,14 @@ const itemOutfits = computed(() =>
 )
 async function openPreview(id: string, kind: 'outfit' | 'item') {
   expandedRecordId.value = null
+  if (!assets.value) return
   contextRequest.invalidate()
   const request = previewRequest.begin()
   try {
-    const [catalog, snapshot] = await Promise.all([loadWardrobeCatalog(), loadWardrobe()])
+    const [catalog, snapshot] = await Promise.all([
+      assets.value.loadWardrobeCatalog(),
+      loadWardrobe()
+    ])
     if (!request.isCurrent()) return
     const entry = catalog.byId.get(id)
     if (!entry || entry.kind !== kind) throw new Error('DETAIL_UNAVAILABLE')
@@ -189,7 +184,6 @@ async function openPreview(id: string, kind: 'outfit' | 'item') {
       captureDiagnosticError(error, { module: 'resonance', action: 'load-detail' })
     if (request.isCurrent())
       notify(
-        'detail-error',
         props.language === 'zh'
           ? '详情加载失败，请稍后重试。'
           : 'Details could not be loaded. Please retry.',
@@ -202,15 +196,21 @@ const recordsRead = ref(false)
 const motionReady = ref(false)
 // 先确认是否有数据：空记录不等待工具栏动画，也不展示卡片骨架。
 const recordsLoaded = computed(
-  () => recordsRead.value && (!records.value.length || motionReady.value)
+  () => recordsRead.value && (!records.value.length || (motionReady.value && !!assets.value))
 )
-const recordsLoadFailed = ref(false)
+const loadFailure = ref<'records' | 'assets'>()
 const selectedSet = ref<Record<string, 1 | 2>>({})
 const compactLayout = useCompactLayout()
-const showAddDialog = ref(false)
+// 首次打开时才加载导入窗口，之后保留组件以完成关闭动画。
+const showAddDialog = ref<boolean>()
+const DataImportWindow = lazyFeature(
+  () => import('./DataImportWindow.vue'),
+  () => props.language,
+  { active: () => !!showAddDialog.value, cancel: () => (showAddDialog.value = false) }
+)
 const showClearConfirm = ref(false)
 const clearing = ref(false)
-let activeNoticeId: string | null = null
+let hasActiveNotice = false
 const sortedRecords = computed(() =>
   sortResonanceRecords(records.value, props.bannerOrder, props.rarityFilter)
 )
@@ -221,13 +221,8 @@ function displayName(value: ResonanceLocalizedName): string {
   return value[props.language] || value.zh || value.en
 }
 
-function notify(
-  id: string,
-  message: string,
-  tone: 'success' | 'warning' | 'error',
-  downloadFiles?: File[]
-) {
-  activeNoticeId = id
+function notify(message: string, tone: 'success' | 'warning' | 'error', downloadFiles?: File[]) {
+  hasActiveNotice = true
   emit('notice', {
     message,
     tone,
@@ -236,9 +231,9 @@ function notify(
   })
 }
 
-function clearNotice(id?: string) {
-  if (!activeNoticeId || (id && activeNoticeId !== id)) return
-  activeNoticeId = null
+function clearNotice() {
+  if (!hasActiveNotice) return
+  hasActiveNotice = false
   emit('clearNotice')
 }
 
@@ -299,10 +294,10 @@ function exportRecords() {
       type: 'application/json'
     })
     downloadBackupBlob(backupBaseName('共鸣记录') + '.json', blob, 'resonance')
-    notify('export-success', t.value.exportSuccess, 'success', takeDownloadFiles('resonance'))
+    notify(t.value.exportSuccess, 'success', takeDownloadFiles('resonance'))
   } catch (error) {
     captureDiagnosticError(error, { module: 'resonance', action: 'export' })
-    notify('export-error', t.value.exportError, 'error')
+    notify(t.value.exportError, 'error')
     takeDownloadFiles('resonance')
   }
 }
@@ -331,10 +326,10 @@ async function clearRecords() {
       records.value = []
       selectedSet.value = {}
       showClearConfirm.value = false
-      notify('clear-success', t.value.clearSuccess, 'success')
+      notify(t.value.clearSuccess, 'success')
     } catch (error) {
       captureDiagnosticError(error, { module: 'resonance', action: 'clear' })
-      notify('clear-error', t.value.clearError, 'error')
+      notify(t.value.clearError, 'error')
     } finally {
       clearing.value = false
     }
@@ -343,23 +338,22 @@ async function clearRecords() {
 
 /** 与衣橱保持相同刷新契约，调用方可汇总已保存但刷新失败的情况。 */
 async function reload(): Promise<boolean> {
-  recordsLoadFailed.value = false
+  loadFailure.value = undefined
   return trackOperation(async () => {
     try {
       expandedRecordId.value = null
       records.value = await loadResonanceRecords()
       selectedSet.value = {}
       recordsRead.value = true
-      if (records.value.length && motionReady.value) {
-        void loadFormContext()
-        void loadMakeupRelations()
+      if (records.value.length && !assets.value) {
+        assets.value = await import('./resonanceRecordAssets')
       }
       return true
     } catch (error) {
-      recordsLoadFailed.value = true
+      loadFailure.value = records.value.length && !assets.value ? 'assets' : 'records'
       captureDiagnosticError(error, { module: 'resonance', action: 'load' })
+      if (loadFailure.value === 'assets') return false
       notify(
-        'load-error',
         props.language === 'zh'
           ? '共鸣记录读取失败，请刷新页面后重试。'
           : 'Records could not be loaded. Reload the page and retry.',
@@ -373,7 +367,9 @@ async function reload(): Promise<boolean> {
 onMounted(reload)
 useAfterArchiveMotion(() => {
   motionReady.value = true
-  if (recordsRead.value && records.value.length) {
+})
+watch([records, recordsLoaded], () => {
+  if (recordsLoaded.value && records.value.length) {
     void loadFormContext()
     void loadMakeupRelations()
   }
@@ -408,7 +404,7 @@ defineExpose({ reload })
     </header>
 
     <ContentLoadingSurface
-      :loading="!recordsLoaded && !recordsLoadFailed"
+      :loading="!recordsLoaded && !loadFailure"
       :label="language === 'zh' ? '正在加载共鸣记录…' : 'Loading resonance records…'"
     >
       <template #skeleton>
@@ -453,13 +449,26 @@ defineExpose({ reload })
           </article>
         </div>
       </template>
-      <div v-if="recordsLoadFailed" class="resonance-empty" role="alert">
-        <p>{{
+      <div v-if="loadFailure" class="resonance-empty" role="alert">
+        <p v-if="loadFailure === 'assets'">{{
+          language === 'zh'
+            ? '页面资源加载失败。重试后仍无法显示时，请先保存当前内容，再刷新页面。'
+            : 'Page resources could not load. Retry first. If this continues, save your edits and reload.'
+        }}</p>
+        <p v-else>{{
           language === 'zh' ? '共鸣记录加载失败，请重试。' : 'Could not load records. Please retry.'
         }}</p>
         <button type="button" class="primary-button" @click="reload">{{
           language === 'zh' ? '重新加载' : 'Retry'
         }}</button>
+        <button
+          v-if="loadFailure === 'assets'"
+          type="button"
+          class="confirm-dialog-button ghost"
+          @click="confirmPageReload(language)"
+        >
+          {{ language === 'zh' ? '刷新页面' : 'Reload page' }}
+        </button>
       </div>
       <div v-else-if="!records.length" class="resonance-empty">
         <h3>{{ t.emptyTitle }}</h3>
@@ -472,7 +481,7 @@ defineExpose({ reload })
         <h3>{{ t.noMatchingRarity }}</h3>
       </div>
 
-      <div v-else class="resonance-list">
+      <div v-else-if="assets" class="resonance-list">
         <article
           v-for="(
             { record, isCrown, pulls, currentSet, displayedSets }, recordIndex
@@ -575,14 +584,14 @@ defineExpose({ reload })
                 :class="{ 'is-crown-quality': isCrown }"
                 :aria-label="displayName(record.outfitName)"
                 @click="openPreview(record.outfitId, 'outfit')"
-                ><CatalogImage
+                ><assets.CatalogImage
                   :language="language"
                   referrerpolicy="strict-origin-when-cross-origin"
                   :src="record.outfitImageUrl"
                   :index="recordIndex * 100"
                   :alt="displayName(record.outfitName)"
               /></button>
-              <WardrobeFormPopover
+              <assets.WardrobeFormPopover
                 v-if="formEntry(record.outfitId)"
                 :entry="formEntry(record.outfitId)!"
                 :catalog="previewCatalog"
@@ -622,10 +631,10 @@ defineExpose({ reload })
                       'is-missing': part.pullNumber === 0 && !part.manual
                     }"
                   >
-                    <CatalogImage
+                    <assets.CatalogImage
                       :language="language"
                       referrerpolicy="strict-origin-when-cross-origin"
-                      :src="getResonancePartIconUrl(part.id)"
+                      :src="assets.getCatalogImageSource('icon', part.id)"
                       :index="recordIndex * 100 + (set.setNumber - 1) * 30 + partIndex + 1"
                       :alt="displayName(part.name)"
                     />
@@ -651,12 +660,13 @@ defineExpose({ reload })
       </div>
     </ContentLoadingSurface>
     <DataImportWindow
+      v-if="showAddDialog !== undefined"
       :visible="showAddDialog"
       :language="language"
       :disabled="disabled || !recordsLoaded"
       @close="showAddDialog = false"
       @imported="reload"
-      @notice="(message, tone) => notify('data-import', message, tone)"
+      @notice="notify"
     />
 
     <ConfirmDialog
@@ -671,7 +681,8 @@ defineExpose({ reload })
       @cancel="closeClearConfirm"
     />
   </section>
-  <WardrobeItemDialog
+  <assets.WardrobeItemDialog
+    v-if="assets"
     :item="itemPreview"
     :catalog="previewCatalog"
     :snapshot="previewSnapshot"
@@ -681,8 +692,8 @@ defineExpose({ reload })
     @close="itemPreview = null"
     @open-outfit="openPreview($event.id, 'outfit')"
   />
-  <MakeupDetailDialog
-    v-if="makeupData"
+  <assets.MakeupDetailDialog
+    v-if="assets && makeupData"
     :detail="makeupPreview"
     :entries="makeupData.entries"
     :parts="makeupData.parts"
@@ -694,7 +705,8 @@ defineExpose({ reload })
     @select-form="makeupPreview = $event"
     @select-entry="makeupPreview = $event"
   />
-  <WardrobeOutfitDialog
+  <assets.WardrobeOutfitDialog
+    v-if="assets"
     :detail="outfitPreview"
     :catalog="previewCatalog"
     :snapshot="previewSnapshot"

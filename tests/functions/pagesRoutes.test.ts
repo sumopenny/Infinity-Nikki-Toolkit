@@ -26,7 +26,8 @@ it('bypasses only existing resources, preserving API, HTML and missing-path hand
 it('stays within Pages limits without wildcard broadening', () => {
   const files = Array.from({ length: 120 }, (_, i) => `assets/${i}.js`)
   files.push('assets/' + 'a'.repeat(100) + '.js')
-  const routes = staticAssetRoutes(files)
+  const routes = staticAssetRoutes([...files, 'version.json'])
+  expect(routes.exclude).toContain('/version.json')
   expect(routes.exclude).toHaveLength(99)
   expect(routes.exclude.every((path) => path.length <= 100 && !path.includes('*'))).toBe(true)
 })

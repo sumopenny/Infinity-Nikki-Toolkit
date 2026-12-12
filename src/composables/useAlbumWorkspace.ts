@@ -30,6 +30,7 @@ import type { ThumbnailMode } from '../types/thumbnail'
 import { resourceName } from '../utils/photo-params/resourceManifest'
 
 export function useAlbumWorkspace(options: {
+  sidebarMode: Ref<'date' | 'action'>
   outfits: Ref<OutfitItem[]>
   photoFavoritesOnly: Ref<boolean>
   activeView: Ref<AlbumView>
@@ -109,11 +110,6 @@ export function useAlbumWorkspace(options: {
       activeView.value === 'all' && photoFavoritesOnly.value ? favoritePhotos.value : photos.value
     return source.filter((photo) => matchesSearch(`${photo.name} ${photo.note}`))
   })
-  const previewPhotos = computed<(PhotoItem | OutfitItem)[]>(() => {
-    if (activeView.value === 'trash') return recentlyDeleted.value
-    if (activeView.value === 'outfits') return visibleOutfits.value.filter((outfit) => outfit.image)
-    return visiblePhotos.value
-  })
   const currentPreviewOutfit = computed(() => {
     if (activeView.value !== 'outfits' || !currentPreview.value) return null
     return outfits.value.find((outfit) => outfit.id === currentPreview.value?.id) ?? null
@@ -136,6 +132,12 @@ export function useAlbumWorkspace(options: {
       (id) => resourceName('pose', id, language.value)
     )
   )
+  const previewPhotos = computed<(PhotoItem | OutfitItem)[]>(() => {
+    if (activeView.value === 'trash') return recentlyDeleted.value
+    if (activeView.value === 'outfits') return visibleOutfits.value.filter((outfit) => outfit.image)
+    const groups = options.sidebarMode.value === 'action' ? actionGroups.value : dateGroups.value
+    return groups.flatMap((group) => group.photos)
+  })
   const visibleCount = computed(() => visiblePhotos.value.length)
   const favoriteCount = computed(() => favoritePhotos.value.length)
   const trashTotalSize = computed(() =>
@@ -181,7 +183,6 @@ export function useAlbumWorkspace(options: {
     albumThumbnailCache,
     replacePhotos,
     outfitLocale,
-    visiblePhotos,
     visibleOutfits,
     previewPhotos,
     currentPreviewOutfit,

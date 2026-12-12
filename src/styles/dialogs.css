@@ -2355,15 +2355,6 @@
   box-shadow: var(--input-focus-shadow);
 }
 
-.resonance-status-line {
-  margin: 0;
-  font-size: 13px;
-}
-
-.resonance-status-line.is-progress {
-  color: var(--muted);
-}
-
 /* 导入预览复用吉时表格的横向滚动、边框和单元格样式 */
 .resonance-preview {
   display: grid;

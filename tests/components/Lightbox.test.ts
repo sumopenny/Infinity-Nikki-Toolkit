@@ -325,9 +325,11 @@ describe('Lightbox preview navigation', () => {
     })
     await flushPromises()
 
-    expect(wrapper.get('.lightbox-panel').attributes('style')).toContain(
-      '--lightbox-image-aspect-ratio: 1.7777777777777777'
-    )
+    const { style } = wrapper.get<HTMLElement>('.lightbox-panel').element
+    const width = parseFloat(style.getPropertyValue('--lightbox-panel-width'))
+    const height = parseFloat(style.getPropertyValue('--lightbox-stage-height'))
+    expect(width).toBeCloseTo(Math.min(window.innerWidth - 16, (window.innerHeight - 16) * (16 / 9)))
+    expect(height).toBeCloseTo(width * (9 / 16))
     wrapper.unmount()
   })
 

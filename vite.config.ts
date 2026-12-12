@@ -123,7 +123,13 @@ export default defineConfig(({ mode, command }) => {
   }
 
   return {
-    plugins: [searchDiscovery(), vue(), localPearpalApi(), pearpalUserscript(), pagesRoutes()],
+    plugins: [
+      searchDiscovery(),
+      vue(),
+      localPearpalApi(),
+      pearpalUserscript(),
+      pagesRoutes(diagnosticBuild.buildId)
+    ],
     define: { __ERROR_BUILD__: JSON.stringify(diagnosticBuild) },
     build: { sourcemap: false },
     server: {

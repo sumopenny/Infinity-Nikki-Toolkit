@@ -240,7 +240,7 @@ onMounted(() => {
               <span class="meow-step-number" aria-hidden="true">3</span>
               <div>
                 <h4>启动连接服务</h4>
-                <p>在暖立方相册插件中启动连接服务，再点击当前窗口右侧的「查找并连接」。</p>
+                <p>在喵星图左侧栏的暖立方相册插件中启动连接服务，再点击当前窗口右侧的「查找并连接」。</p>
               </div>
             </li>
           </ol>

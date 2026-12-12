@@ -285,14 +285,6 @@ const isPreviewLoading = computed(() =>
 const photoActionsDisabled = computed(
   () => props.isDeleting || rotating.value || isPreviewLoading.value
 )
-const imageOrientation = computed(() => {
-  if (!imageAspectRatio.value) return 'pending'
-  if (imageAspectRatio.value < 0.95) return 'portrait'
-  if (imageAspectRatio.value > 1.05) return 'landscape'
-  return 'square'
-})
-const lightboxPanelClass = computed(() => `lightbox-panel--${imageOrientation.value}`)
-
 const lightboxLayout = computed(() => {
   if (!imageAspectRatio.value || !viewportSize.value.width || !viewportSize.value.height)
     return null
@@ -307,11 +299,10 @@ const lightboxLayout = computed(() => {
 })
 
 const lightboxPanelStyle = computed(() =>
-  lightboxLayout.value && imageAspectRatio.value
+  lightboxLayout.value
     ? {
         '--lightbox-panel-width': `${lightboxLayout.value.panelWidth}px`,
-        '--lightbox-stage-height': `${lightboxLayout.value.stageHeight}px`,
-        '--lightbox-image-aspect-ratio': `${imageAspectRatio.value}`
+        '--lightbox-stage-height': `${lightboxLayout.value.stageHeight}px`
       }
     : undefined
 )
@@ -468,7 +459,7 @@ onUnmounted(() => {
             <X :size="19" />
           </button>
         </div>
-        <div class="lightbox-panel" :class="lightboxPanelClass" :style="lightboxPanelStyle">
+        <div class="lightbox-panel" :style="lightboxPanelStyle">
           <div
             class="lightbox-stage"
             @wheel="handleWheel"

@@ -44,7 +44,7 @@ describe('useOperationNotice', () => {
   it('keeps loading notices visible until explicitly closed', () => {
     vi.useFakeTimers()
     const notice = useOperationNotice(computed(() => messages.zh))
-    notice.publishStatus({ type: 'reading' })
+    notice.publishStatus({ type: 'restoring' })
     vi.advanceTimersByTime(100)
     expect(notice.isVisible.value).toBe(true)
     notice.closeNotice()

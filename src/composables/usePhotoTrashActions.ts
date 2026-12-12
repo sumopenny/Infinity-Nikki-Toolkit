@@ -25,7 +25,7 @@ interface PhotoTrashActionsOptions {
   favoriteIds: Ref<Set<string>>
   currentPreview: Ref<PhotoDisplayItem | null>
   currentPreviewIndex: ComputedRef<number>
-  visiblePhotos: ComputedRef<PhotoItem[]>
+  previewPhotos: ComputedRef<PhotoDisplayItem[]>
   locale: ComputedRef<LocaleMessages>
   activeOperation: Ref<ActiveOperation | null>
   isAnyFileOperationBusy: ComputedRef<boolean>
@@ -44,7 +44,7 @@ export function usePhotoTrashActions(options: PhotoTrashActionsOptions) {
     favoriteIds,
     currentPreview,
     currentPreviewIndex,
-    visiblePhotos,
+    previewPhotos,
     locale,
     activeOperation,
     isAnyFileOperationBusy,
@@ -91,8 +91,8 @@ export function usePhotoTrashActions(options: PhotoTrashActionsOptions) {
     )
     if (currentPreview.value && movedIds.has(currentPreview.value.id)) {
       currentPreview.value = keepPreviewOpen
-        ? (visiblePhotos.value[
-            Math.min(Math.max(previewIndex, 0), visiblePhotos.value.length - 1)
+        ? (previewPhotos.value[
+            Math.min(Math.max(previewIndex, 0), previewPhotos.value.length - 1)
           ] ?? null)
         : null
     }

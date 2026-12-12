@@ -8,10 +8,12 @@ import {
   type GameAlbumBinding
 } from '../../src/composables/useDirectorySession'
 import type { ActiveOperation } from '../../src/composables/useOperationNotice'
+import { DirectoryAccessError } from '../../src/utils/file-system/directoryErrors'
 import { messages } from '../../src/i18n'
 import { gameAlbumMessages } from '../../src/i18n/messages/gameAlbum'
 import {
   getSavedAlbumDirectoryHandle,
+  pickAlbumDirectory,
   readAlbumDirectory
 } from '../../src/utils/file-system/albumFileSystem'
 import {
@@ -43,22 +45,53 @@ afterEach(() => {
 function setup(language: 'zh' | 'en' = 'zh') {
   const activeOperation = ref<ActiveOperation | null>(null)
   const busy = computed(() => activeOperation.value !== null)
-  const publishStatus = vi.fn()
+  const locale = computed(() => messages[language])
+  const notice = useOperationNotice(locale)
+  const publishStatus = vi.fn<typeof notice.publishStatus>()
   const replaceAlbum = vi.fn(async () => {})
   const session = useDirectorySession({
     language: ref(language),
     activeOperation,
     isAnyFileOperationBusy: busy,
     publishStatus,
-    locale: computed(() => messages[language]),
+    locale,
+    updateLoadingNotice: notice.updateLoadingNotice,
     directoryState: ref<DirectoryState>({ type: 'none' }),
     gameAlbum: shallowRef<GameAlbumBinding | null>(null),
     authorizedGameDirectory: shallowRef<FileSystemDirectoryHandle | null>(null),
     replaceAlbum,
-    createErrorStatus: useOperationNotice(computed(() => messages[language])).createErrorStatus
+    createErrorStatus: notice.createErrorStatus
   })
-  return { session, busy, publishStatus, replaceAlbum }
+  return { session, busy, publishStatus, replaceAlbum, notice }
 }
+
+it.each(['cancelled', 'read-failed', 'success'] as const)(
+  'closes only the standalone album loading notice after %s',
+  async (result) => {
+    const { session, busy, notice, replaceAlbum, publishStatus } = setup()
+    publishStatus.mockImplementation(notice.publishStatus)
+    notice.updateLoadingNotice('other', 'Other task')
+    if (result === 'success') {
+      vi.mocked(pickAlbumDirectory).mockResolvedValue({
+        directoryName: 'album',
+        directoryHandle: {} as FileSystemDirectoryHandle,
+        photos: []
+      })
+    } else {
+      vi.mocked(pickAlbumDirectory).mockRejectedValue(new DirectoryAccessError(result, result))
+    }
+    const opening = session.chooseDirectory()
+    expect(notice.notices.value.at(-1)?.message).toBe(messages.zh.app.readingStatus)
+    await opening
+    expect(busy.value).toBe(false)
+    expect(notice.notices.value.filter((item) => item.loading).map((item) => item.source)).toEqual([
+      'other'
+    ])
+    expect(replaceAlbum).toHaveBeenCalledTimes(result === 'success' ? 1 : 0)
+    if (result === 'read-failed') expect(notice.notices.value.at(-1)?.tone).toBe('error')
+    if (result === 'cancelled') expect(notice.notices.value).toHaveLength(1)
+  }
+)
 
 it.each(['zh', 'en'] as const)(
   'guides a timed-out standalone album to reselection in %s and ignores late results',

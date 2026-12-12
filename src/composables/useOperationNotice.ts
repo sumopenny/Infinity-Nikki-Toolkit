@@ -36,7 +36,6 @@ export type ActiveOperation =
 
 export type StatusState =
   | { type: 'initial' }
-  | { type: 'reading' }
   | { type: 'restoring' }
   | { type: 'restoreFailed' }
   | { type: 'restorePathFailed' }
@@ -86,8 +85,6 @@ export function useOperationNotice(
   const formatStatusMessage = (state: StatusState) => {
     const app = locale.value.app
     switch (state.type) {
-      case 'reading':
-        return app.readingStatus
       case 'restoring':
         return app.restoringStatus
       case 'restoreFailed':
@@ -180,7 +177,7 @@ export function useOperationNotice(
     appendNotice({
       message: formatStatusMessage(state),
       tone,
-      loading: state.type === 'reading' || state.type === 'restoring'
+      loading: state.type === 'restoring'
     })
   }
   /** 更新同一条顶部进度通知，不随每张照片产生新通知；结束时仅移除该任务通知。 */

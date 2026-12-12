@@ -759,10 +759,6 @@
   .home-scheme-card-tag > span {
     min-width: 0;
   }
-  .outfit-card-tag small,
-  .home-scheme-card-tag small {
-    flex-shrink: 0;
-  }
   .camera-name-tags {
     flex-direction: column;
     gap: 6px;
