@@ -21,11 +21,22 @@ import {
 import { hasWardrobeSnapshot, getOwnershipSummary } from '../utils/wardrobe/wardrobeOwnership'
 import { backupBaseName } from '../utils/backup/backupName'
 import { useCatalogPagination } from '../composables/useCatalogPagination'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  toRef,
+  watch
+} from 'vue'
 import { ArrowLeftRight, ChevronDown, RotateCcw, Shirt, Info, X } from 'lucide-vue-next'
 import ResonanceDataActions from './ResonanceDataActions.vue'
 import ArchiveCloudActions from './ArchiveCloudActions.vue'
 import WardrobeEvolutionSwitch from './WardrobeEvolutionSwitch.vue'
+import { catalogThumbnailsKey } from '../utils/gongeo/catalogImage'
 import WardrobeFormPopover from './WardrobeFormPopover.vue'
 import CollectionFilterBar from './CollectionFilterBar.vue'
 import AdaptiveFilterPanel from './AdaptiveFilterPanel.vue'
@@ -57,6 +68,7 @@ import {
   updateWardrobe,
   type WardrobeSnapshot
 } from '../utils/wardrobe/wardrobeStorage'
+provide(catalogThumbnailsKey, true)
 const props = withDefaults(
   defineProps<{
     language?: Language

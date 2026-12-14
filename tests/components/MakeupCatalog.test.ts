@@ -162,6 +162,32 @@ describe('makeup catalog', () => {
     }
   })
 
+  it('sizes catalog thumbnails without resizing previews or retrying at full size', async () => {
+    resources.rows.mockResolvedValue([[10001001, [1020810438]]])
+    const wrapper = mount(MakeupCatalog, { global: { stubs: { teleport: true } } })
+    const src = (selector: string) => wrapper.get(selector + ' img').attributes('src')
+    try {
+      await flushPromises()
+      expect(src('.makeup-card')).toMatch(/\?tr=w-360,f-webp,q-70$/)
+      await wrapper.get('.makeup-card img').trigger('error')
+      await wrapper.get('.makeup-card img').trigger('click')
+      expect(src('.makeup-card')).toMatch(/\?tr=w-360,f-webp,q-70$/)
+      await wrapper.get('.makeup-card').trigger('click')
+      expect(src('.makeup-detail-preview')).toMatch(/\?tr=f-webp,q-70$/)
+      expect(src('.makeup-detail-piece')).toMatch(/\?tr=w-160,f-webp,q-70$/)
+      expect(src('.makeup-related-section')).toMatch(/\?tr=w-120,f-webp,q-70$/)
+      await wrapper.get('.makeup-detail-piece').trigger('click')
+      expect(src('.makeup-detail-preview')).toMatch(/\?tr=f-webp,q-70$/)
+      expect(src('.makeup-form-stage')).toMatch(/\?tr=w-160,f-webp,q-70$/)
+      expect(src('.makeup-related-makeups')).toMatch(/\?tr=w-120,f-webp,q-70$/)
+      await wrapper.get('.makeup-detail-header button').trigger('click')
+      await wrapper.findAll('.makeup-category-tabs button')[1]!.trigger('click')
+      expect(src('.makeup-card')).toMatch(/\?tr=w-360,f-webp,q-70$/)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('opens piece details and navigates between a full makeup and its piece', async () => {
     resources.rows.mockResolvedValue([[10001001, [1020810438]]])
     const wrapper = mount(MakeupCatalog, { global: { stubs: { teleport: true } } })
@@ -258,6 +284,9 @@ describe('makeup catalog', () => {
       await flushPromises()
       await wrapper.findAll('.makeup-card')[0]!.trigger('keydown', { key: 'Enter' })
       let dialog = wrapper.get('.makeup-detail-dialog')
+      expect(dialog.get('.makeup-form-stage img').attributes('src')).toContain(
+        'tr=w-160,f-webp,q-70'
+      )
       expect(dialog.findAll('.makeup-form-stage > button').map((x) => x.text())).toEqual([
         '原套',
         '满进'

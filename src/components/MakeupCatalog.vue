@@ -4,7 +4,7 @@ import CatalogQuality from './CatalogQuality.vue'
 import { catalogQualityLabel } from '../utils/catalogQuality'
 import { vSegmentedIndicator } from '../utils/segmentedIndicator'
 import { useCatalogPagination } from '../composables/useCatalogPagination'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, provide, ref, shallowRef, watch } from 'vue'
 import { useLatestRequest } from '../composables/useLatestRequest'
 import { useAfterArchiveMotion } from '../composables/useAfterArchiveMotion'
 import { ArrowLeftRight } from 'lucide-vue-next'
@@ -21,11 +21,12 @@ import {
   matchesWardrobeSource
 } from '../utils/wardrobe/wardrobeFilters'
 import { loadMakeupCatalog, type MakeupCatalogData } from '../utils/loadMakeupCatalog'
-import { catalogImagePlaceholder } from '../utils/gongeo/catalogImage'
+import { catalogImagePlaceholder, catalogThumbnailsKey } from '../utils/gongeo/catalogImage'
 import { vCardReveal } from '../utils/cardReveal'
 import { wardrobeVariantLabels } from '../utils/wardrobe/wardrobePresentation'
 import type { Language } from '../i18n/types'
 
+provide(catalogThumbnailsKey, true)
 const props = withDefaults(
   defineProps<{
     language?: Language
@@ -324,6 +325,7 @@ const visibleEntries = computed(() =>
             <CatalogImage
               v-else
               :src="entry.image"
+              :thumbnail-width="360"
               width="520"
               height="724"
               :alt="entry.name[language]"

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import WardrobeFormNav from '../../src/components/WardrobeFormNav.vue'
+import { catalogThumbnailsKey, getCatalogImageSource } from '../../src/utils/gongeo/catalogImage'
 import WardrobeFormPopover from '../../src/components/WardrobeFormPopover.vue'
 import { emptyWardrobe } from '../../src/utils/wardrobe/wardrobeSchema'
 import type { WardrobeEntry } from '../../src/utils/wardrobe/wardrobeCatalog'
@@ -106,3 +108,21 @@ it.each([undefined, 44])(
     expect(popup.classList.contains('is-upward')).toBe(true)
   }
 )
+
+it.each([
+  ['outfit', true, 'w-160,f-webp,q-70'],
+  ['outfit', false, 'f-webp,q-70'],
+  ['item', true, 'f-webp,q-70']
+] as const)('limits form thumbnails to catalog outfits (%s, %s)', (kind, inCatalog, expected) => {
+  const image =
+    kind === 'outfit'
+      ? getCatalogImageSource('outfit', 10001)
+      : getCatalogImageSource('icon', 1020100001)
+  const first = { ...entry, kind, image }
+  const entries = [first, { ...first, id: '2', familyRootId: '1', variant: 1 }]
+  const wrapper = mount(WardrobeFormNav, {
+    props: { entry: first, catalog: { entries, byId: new Map() }, language: 'zh' },
+    global: { provide: inCatalog ? { [catalogThumbnailsKey]: true } : {} }
+  })
+  expect(wrapper.get('img').attributes('src')).toBe(image.split('?')[0] + '?tr=' + expected)
+})

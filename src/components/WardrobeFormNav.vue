@@ -79,7 +79,12 @@ function status(entry: WardrobeEntry) {
         @click="$emit('select', form)"
       >
         <span class="wardrobe-form-image">
-          <CatalogImage :src="form.image" :language="language" alt="" />
+          <CatalogImage
+            :src="form.image"
+            :thumbnail-width="form.kind === 'outfit' ? 160 : undefined"
+            :language="language"
+            alt=""
+          />
           <Check
             v-if="compact && entry.id === form.id"
             class="wardrobe-form-selected"

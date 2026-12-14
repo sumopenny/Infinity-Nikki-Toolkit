@@ -8,6 +8,8 @@ import {
   optimizedImageKitUrl
 } from '../imagekit'
 
+// Shared dialogs also open outside the catalogs, where image URLs must stay unchanged.
+export const catalogThumbnailsKey = Symbol('catalogThumbnails')
 export const catalogImagePlaceholder = '/catalog-placeholder.svg'
 
 /** Only numeric IDs with a known resource filename may produce a remote request. */

@@ -218,6 +218,7 @@ useModalFocus(open, panel, close)
                   >
                     <CatalogImage
                       :src="form.image"
+                      :thumbnail-width="160"
                       :language="language"
                       alt=""
                       width="520"
@@ -288,6 +289,7 @@ useModalFocus(open, panel, close)
                     >
                       <CatalogImage
                         :src="getCatalogImageSource('icon', part.id)"
+                        :thumbnail-width="160"
                         :language="language"
                         :alt="part.entry?.name[language] ?? part.id"
                         width="100"
@@ -326,6 +328,7 @@ useModalFocus(open, panel, close)
                     >
                       <CatalogImage
                         :src="makeup.image"
+                        :thumbnail-width="120"
                         :language="language"
                         alt=""
                         width="520"
@@ -357,6 +360,7 @@ useModalFocus(open, panel, close)
                     >
                       <CatalogImage
                         :src="outfit.image"
+                        :thumbnail-width="120"
                         :language="language"
                         alt=""
                         width="64"
