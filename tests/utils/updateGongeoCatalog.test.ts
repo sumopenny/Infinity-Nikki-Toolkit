@@ -8,7 +8,7 @@ beforeEach(() => vi.stubEnv('NO_PROXY', '*'))
 afterEach(() => vi.unstubAllEnvs())
 // @ts-expect-error Native ESM build scripts are outside the frontend TypeScript compilation.
 // prettier-ignore
-import { compareGameVersions, formatGongeoResult, parseGongeoBanners, updateGongeoCatalog } from '../../scripts/update-gongeo-catalog.mjs'
+import { compareGameVersions, formatGongeoResult, parseGongeoBanners, updateGongeoCatalog, updateImageMaps } from '../../scripts/update-gongeo-catalog.mjs'
 
 const baseUrl = 'https://raw.example.test/gongeo/master'
 const indexUrl = baseUrl + '/public/catalog/index.json'
@@ -539,4 +539,39 @@ it('parses dynamic permanent end dates without truncating the runs array', () =>
   expect(parseGongeoBanners(source, {}, '2026-10-18')[0].runs).toEqual([
     { version: '1.0.0', start: '2024-12-05', end: '2026-10-18' }
   ])
+})
+
+it('只按同版本清单补齐已知 ID，冲突不写入，重复运行保持原样', async () => {
+  const dir = await temporaryDir()
+  const put = async (name: string, data: unknown) => {
+    const file = join(dir, name + '.json')
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, JSON.stringify(data))
+  }
+  await put('gongeo/catalogSource', { gameVersion: '3.0.2' })
+  await put('gongeo/items', [[[1, 2]]])
+  for (const name of ['makeups', 'makeupItems', 'outfits']) await put('gongeo/' + name, [])
+  await put('wardrobe/itemIconMap', { 1: 'old.png' })
+  await put('wardrobe/itemImageMap', { 1: 'a.png', 2: 'b.png' })
+  await put('wardrobe/outfitImageMap', {})
+  const sync = () => updateImageMaps(dir, join(dir, 'Output'))
+  expect(await sync()).toEqual({ added: 0, missing: 1 })
+  const row = (ID: number, name: string) => ({
+    ID,
+    PNG文件名: name + '.png',
+    FModel资源路径: 'X6Game/Content/UI/Image/IconClothes/' + name + '.uasset'
+  })
+  const report = 'Output/3.0.2资源更新-test/图片匹配结果'
+  const rows = [1, 2, 3].map((id) => row(id, 'T_Icon_clothes_' + id))
+  await put(report, { 版本: '3.0.1', 明细: rows })
+  expect(await sync()).toEqual({ added: 0, missing: 1 })
+  await put(report, { 版本: '3.0.2', 明细: [...rows, row(2, 'T_Icon_clothes_other')] })
+  await expect(sync()).rejects.toThrow('图片映射冲突')
+  await put(report, { 版本: '3.0.2', 明细: rows })
+  expect(await sync()).toEqual({ added: 1, missing: 0 })
+  expect(await sync()).toEqual({ added: 0, missing: 0 })
+  expect(JSON.parse(await readFile(join(dir, 'wardrobe/itemIconMap.json'), 'utf8'))).toEqual({
+    1: 'old.png',
+    2: 'T_Icon_clothes_2.png'
+  })
 })

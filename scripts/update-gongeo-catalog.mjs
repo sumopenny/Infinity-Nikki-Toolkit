@@ -1,7 +1,7 @@
 import resourceNetwork from './resource-network.cjs'
 const { fetchResource } = resourceNetwork
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -502,6 +502,82 @@ export function formatGongeoResult(result) {
   )
 }
 
+// 图鉴只提供 ID。按同版本的资源清单补缺，图片上传后可以移走本地 PNG。
+export async function updateImageMaps(
+  dataDir = resolve('src/data'),
+  output = resolve('../Output')
+) {
+  const read = async (name) => JSON.parse(await readFile(resolve(dataDir, name + '.json'), 'utf8'))
+  const { gameVersion } = await read('gongeo/catalogSource')
+  const ids = (rows) => rows.flatMap((row) => row[0]).map(String)
+  const parts = (await read('gongeo/makeups')).filter((row) => row[2] >= 1 && row[2] <= 5)
+  const items = ids([...(await read('gongeo/items')), ...parts])
+  const maps = [
+    ['itemIconMap', items, 'IconClothes', 'T_Icon_clothes_'],
+    [
+      'itemImageMap',
+      [...items, ...ids(await read('gongeo/makeupItems'))],
+      'Showpic',
+      'T_showpic_clothes_'
+    ],
+    ['outfitImageMap', ids(await read('gongeo/outfits')), 'SuitShowPic', 'T_showpic_suit_']
+  ]
+  const pending = new Map()
+  let missing = 0
+  for (const [name, required, folder, prefix] of maps) {
+    const file = resolve(dataDir, 'wardrobe', name + '.json')
+    const raw = await readFile(file, 'utf8')
+    const map = JSON.parse(raw)
+    const gaps = new Set(required.filter((id) => !Object.hasOwn(map, id)))
+    if (gaps.size) pending.set(folder, { file, raw, map, gaps, prefix, additions: new Map() })
+    missing += gaps.size
+  }
+  if (!missing) return { added: 0, missing: 0 }
+
+  const batches = await readdir(output, { withFileTypes: true }).catch((error) => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  for (const batch of batches) {
+    if (!batch.isDirectory() || !batch.name.startsWith(gameVersion + '资源更新')) continue
+    const report = await readOptional(resolve(output, batch.name, '图片匹配结果.json'))
+    if (!report) continue
+    const { 版本, 明细 } = JSON.parse(report)
+    if (版本 !== gameVersion) continue
+    for (const { ID, PNG文件名: png, FModel资源路径: path } of 明细) {
+      const id = String(ID)
+      const folder = path?.match(/\/UI\/Image\/([^/]+)\//)?.[1]
+      const entry = pending.get(folder)
+      if (
+        !entry?.gaps.has(id) ||
+        !png?.startsWith(entry.prefix) ||
+        !/^[\w-]+\.png$/.test(png) ||
+        !path.endsWith('/' + png.slice(0, -4) + '.uasset') ||
+        Object.hasOwn(entry.map._excludedImages ?? {}, png)
+      )
+        continue
+      const previous = entry.additions.get(id)
+      if (previous && previous !== png)
+        throw new Error('图片映射冲突 ' + id + '：' + previous + ' / ' + png)
+      entry.additions.set(id, png)
+    }
+  }
+
+  let added = 0
+  for (const { file, raw, map, additions } of pending.values()) {
+    if (!additions.size) continue
+    // 仅追加，避免 JSON.stringify 重排历史数字键。
+    const lines = [...additions].map(
+      ([id, png]) => '  ' + JSON.stringify(id) + ': ' + JSON.stringify(png)
+    )
+    const head = raw.trimEnd().slice(0, -1).trimEnd()
+    const content = head + (Object.keys(map).length ? ',' : '') + '\n' + lines.join(',\n') + '\n}\n'
+    await writeIfChanged(file, content)
+    added += additions.size
+  }
+  return { added, missing: missing - added }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const baseUrl = args['base-url'] ?? process.env.GONGEO_CATALOG_BASE_URL ?? DEFAULT_BASE_URL
@@ -535,7 +611,12 @@ async function main() {
         (error instanceof Error ? error.message : String(error))
     )
     if (args.strict === true) throw error
+    return
   }
+  if (args.output) return
+  const { added, missing } = await updateImageMaps()
+  console.log('衣橱图片映射：新增 ' + added + ' 条，仍缺 ' + missing + ' 条')
+  if (missing) console.warn('请检查 Output 下同版本的「图片匹配结果.json」，补齐后再次同步。')
 }
 
 const entryUrl = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : ''
