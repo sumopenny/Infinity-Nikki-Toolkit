@@ -2,7 +2,7 @@ export const privacyPolicy = {
   zh: {
     title: '隐私政策',
     close: '关闭隐私政策',
-    updated: '更新日期：2026年11月28日',
+    updated: '更新日期：2026年12月17日',
     intro: '暖立方由素茉penny维护。以下说明本工具集实际使用的数据、用途及您的管理方式。',
     sections: [
       [
@@ -22,12 +22,12 @@ export const privacyPolicy = {
         '为定位故障，启用错误上报时会自动将错误消息、调用栈、发生时间、版本、页面路径及来源、相关操作步骤，以及浏览器、系统、设备型号（如可获取）、语言、时区、屏幕、网络状态和存储用量等技术信息发送至本站服务端。代码会过滤已知凭据字段、请求正文和文件内容等，并对文本作脱敏处理，但不承诺所有自由文本都能完全识别。服务端会使用经哈希或签名处理的 IP 标识限制请求频率。点赞接口只保存累计数量。'
       ],
       [
-        '第三方服务与广告',
-        '网站使用 Cloudflare 提供托管、接口和数据库服务，使用 ImageKit 加载部分图片，并在相关功能中访问游戏官方接口、哔哩哔哩视频及外部链接。连接这些服务时，服务提供方可能接收 IP 地址、浏览器信息及请求信息，并按其政策处理。本站接入 Google AdSense；Google 及其他第三方广告服务商可能在您的浏览器中放置或读取 Cookie，或使用网络信标、IP 地址和其他标识符，用于广告投放、衡量和个性化广告（如适用）。'
+        '第三方服务',
+        '网站使用 Cloudflare 提供托管、接口和数据库服务，使用 ImageKit 加载部分图片，并在相关功能中访问游戏官方接口、哔哩哔哩视频及外部链接。连接这些服务时，服务提供方可能接收 IP 地址、浏览器信息及请求信息，并按其政策处理。'
       ],
       [
         '您的选择与数据清理',
-        '您可以不使用云同步或官方数据导入，并通过浏览器管理目录权限、Cookie 和站点存储。在「更多」中导出备份、清除缓存或清除本地数据；清除前请先备份，浏览器数据丢失后本站无法替您恢复。云端存档可在数据同步功能中删除；电脑上的原图和备份文件需另行管理。Google 广告偏好可通过下方链接调整；关闭个性化广告不代表停止全部广告或所有必要的数据处理。'
+        '您可以不使用云同步或官方数据导入，并通过浏览器管理目录权限、Cookie 和站点存储。在「更多」中导出备份、清除缓存或清除本地数据；清除前请先备份，浏览器数据丢失后本站无法替您恢复。云端存档可在数据同步功能中删除；电脑上的原图和备份文件需另行管理。'
       ],
       [
         '保存与联系',
@@ -37,15 +37,12 @@ export const privacyPolicy = {
         '政策更新',
         '本政策适用于暖立方工具集，将随实际功能和数据处理方式调整，并在此更新日期。外部网站和服务适用其各自的隐私政策。'
       ]
-    ],
-    googleData: 'Google 如何使用合作伙伴网站或应用中的信息',
-    googlePrivacy: 'Google 隐私政策',
-    adSettings: 'Google 广告偏好'
+    ]
   },
   en: {
     title: 'Privacy policy',
     close: 'Close privacy policy',
-    updated: 'Updated: November 28, 2026',
+    updated: 'Updated: December 17, 2026',
     intro:
       'NikkiCube is maintained by 素茉penny. This policy explains the data used by the toolkit, its purposes and your controls.',
     sections: [
@@ -66,12 +63,12 @@ export const privacyPolicy = {
         'When error reporting is enabled, faults automatically send technical information to our server: error messages, stacks, timestamps, versions, page paths and origins, related operation breadcrumbs, browser, OS, device model where available, language, timezone, screen, network status and storage usage. The code filters known credential fields, request bodies and file content and redacts text, but cannot guarantee detection of all sensitive free text. The server uses hashed or signed IP identifiers for rate limiting. The like endpoint stores only an aggregate count.'
       ],
       [
-        'Third-party services and advertising',
-        'Cloudflare provides hosting, APIs and databases; ImageKit serves some images. Relevant features connect to official game APIs, Bilibili videos and external links. These providers may receive your IP address, browser and request information and handle it under their own policies. This site integrates Google AdSense. Google and other advertising providers may place or read cookies, or use web beacons, IP addresses and other identifiers for ad delivery, measurement and personalized advertising where applicable.'
+        'Third-party services',
+        'Cloudflare provides hosting, APIs and databases; ImageKit serves some images. Relevant features connect to official game APIs, Bilibili videos and external links. These providers may receive your IP address, browser and request information and handle it under their own policies.'
       ],
       [
         'Your choices and deletion',
-        'You can avoid cloud sync or official imports and manage folder permissions, cookies and site storage in your browser. Use More to export backups, clear caches or clear local data. Back up first: we cannot restore lost browser data for you. Delete cloud saves through Data sync; manage original photos and backup files separately. Use the link below to adjust Google ad preferences. Turning off personalized ads does not stop all ads or all necessary data processing.'
+        'You can avoid cloud sync or official imports and manage folder permissions, cookies and site storage in your browser. Use More to export backups, clear caches or clear local data. Back up first: we cannot restore lost browser data for you. Delete cloud saves through Data sync; manage original photos and backup files separately.'
       ],
       [
         'Retention and contact',
@@ -81,9 +78,6 @@ export const privacyPolicy = {
         'Policy updates',
         'This policy applies to the NikkiCube toolkit and will be updated here, with its date, when features or data handling change. External websites and services have their own privacy policies.'
       ]
-    ],
-    googleData: 'How Google uses information from partner sites and apps',
-    googlePrivacy: 'Google Privacy Policy',
-    adSettings: 'Google ad preferences'
+    ]
   }
 }

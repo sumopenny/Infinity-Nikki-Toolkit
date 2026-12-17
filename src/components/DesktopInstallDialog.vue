@@ -9,6 +9,8 @@ interface InstallEvent extends Event {
 }
 
 defineProps<{ language: Language }>()
+// 用绑定保留图标版本参数，避免静态资源转换时被移除。
+const installIcon = '/pwa-192.png?v=2'
 const dialog = ref<HTMLDialogElement | null>(null)
 const nativePrompt = shallowRef<InstallEvent | null>(null)
 const pending = ref(false)
@@ -104,7 +106,7 @@ defineExpose({ open, installed })
     <dialog ref="dialog" class="desktop-install-dialog" aria-labelledby="desktop-install-title" @cancel.prevent="close">
       <div class="desktop-install-body">
         <header>
-          <img src="/pwa-192.png" width="52" height="52" alt="" />
+          <img :src="installIcon" width="52" height="52" alt="" />
           <div>
             <h2 id="desktop-install-title">{{ language === 'zh' ? '安装暖立方' : 'Install Nikki Toolkit' }}</h2>
             <small>{{ language === 'zh' ? '无需下载安装包 · 打开更方便' : 'No app package needed · Easier access' }}</small>

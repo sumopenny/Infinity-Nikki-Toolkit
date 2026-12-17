@@ -1,20 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+  <title>暖立方</title>
   <defs>
-    <linearGradient id="box" x2="1" y2="1">
-      <stop stop-color="#f9d8ee"/>
-      <stop offset=".5" stop-color="#fff2ce"/>
-      <stop offset="1" stop-color="#c9b5f5"/>
+    <linearGradient id="lid" x1="0" y1=".32" x2="1" y2=".6">
+      <stop stop-color="#ffdfdf"/><stop offset=".55" stop-color="#fff1d7"/><stop offset="1" stop-color="#ffedd6"/>
     </linearGradient>
-    <linearGradient id="dress" x2="1" y2=".5">
-      <stop stop-color="#a582dc"/>
-      <stop offset=".6" stop-color="#ed83b4"/>
-      <stop offset="1" stop-color="#ffc49f"/>
+    <linearGradient id="left" x1=".24" y1="0" x2=".78" y2="1">
+      <stop stop-color="#ffcad8"/><stop offset="1" stop-color="#ffe6d2"/>
     </linearGradient>
+    <linearGradient id="right" x1=".12" y1=".05" x2=".75" y2=".95">
+      <stop stop-color="#f8cfe3"/><stop offset="1" stop-color="#c5b6eb"/>
+    </linearGradient>
+    <linearGradient id="silk" x1=".3" y1="0" x2=".6" y2="1">
+      <stop stop-color="#ffcad5"/><stop offset="1" stop-color="#f2a2b3"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".3" y1="0" x2=".6" y2="1">
+      <stop stop-color="#ffdd89"/><stop offset="1" stop-color="#f7b365"/>
+    </linearGradient>
+    <linearGradient id="gown" x1=".02" y1=".65" x2=".92" y2=".33">
+      <stop stop-color="#a68ada"/><stop offset=".5" stop-color="#ed87a1"/><stop offset="1" stop-color="#ffab99"/>
+    </linearGradient>
+    <linearGradient id="bodice" x1="0" y1="0" x2=".95" y2=".4">
+      <stop stop-color="#c38ad5"/><stop offset=".6" stop-color="#ed87a1"/><stop offset="1" stop-color="#fda19f"/>
+    </linearGradient>
+    <path id="box" d="M120 53.5Q128 50 136 53.5L217 90Q226 94 226 104V190Q226 200 217 204L136 240.5Q128 244 120 240.5L39 204Q30 200 30 190V104Q30 94 39 90Z"/>
+    <clipPath id="inside"><use href="#box"/></clipPath>
+    <g id="loop">
+      <path fill="url(#silk)" stroke="#ed87a1" stroke-width="8" stroke-linejoin="round" d="M128 58C116 30 95 10 75 10C58 10 49 23 52 39C55 58 84 69 128 58Z"/>
+      <path fill="#ed87a1" d="M52 41C57 22 86 28 106 46Q116 54 128 58C84 69 55 58 52 41Z"/>
+      <path fill="#d96f93" d="M63 43Q76 34 99 48Q110 55 121 58C99 55 81 62 63 43Z"/>
+    </g>
+    <path id="skirt" d="M112 158C95 164 82 175 73 194Q71 199 77 201Q84 204 92 203C98 209 107 211 115 210Q128 217 141 210C149 211 158 209 164 203Q172 204 179 201Q185 199 183 194C174 175 161 164 144 158Z"/>
+    <clipPath id="hem"><use href="#skirt"/></clipPath>
   </defs>
-  <path d="M24 12C16 11 7 7 11 4c5-4 11 3 13 8Zm0 0C30 2 39 2 38 7c-1 5-9 6-14 5Z" fill="#fb9bad" stroke="#e96991" stroke-width="1.5"/>
-  <path d="m5 19 19-8 19 8v21l-19 7L5 40Z" fill="url(#box)" stroke="#e96991" stroke-width="2" stroke-linejoin="round"/>
-  <path d="m5 19 19 7 19-7M24 26v20" fill="none" stroke="#fff8ef" stroke-width="2"/>
-  <path d="m20 25 4 2 4-2 3 4-4 3 11 10-14 3-13-4 11-9-4-3Z" fill="url(#dress)"/>
-  <path d="m24 8 2 4 4 2-4 2-2 4-2-4-4-2 4-2Z" fill="#ffce82"/>
-  <path d="m35 27 1.5 3.5L40 32l-3.5 1.5L35 37l-1.5-3.5L30 32l3.5-1.5Z" fill="#fff"/>
+  <g clip-path="url(#inside)">
+    <use href="#box" fill="url(#lid)"/>
+    <path fill="url(#left)" d="M24 93L128 140V252H24Z"/>
+    <path fill="url(#right)" d="M232 93L128 140V252H232Z"/>
+    <path stroke="#fffaf5" fill="none" stroke-width="8" d="M24 93L128 140L232 93M128 187V249"/>
+  </g>
+  <use href="#box" fill="none" stroke="#ed87a1" stroke-width="9"/>
+  <g transform="translate(0 2)">
+  <use href="#loop"/>
+  <use href="#loop" transform="translate(256 0) scale(-1 1)"/>
+  <path fill="url(#gold)" stroke="#fff8e6" stroke-width="3" d="M125 37Q128 27 131 37C135 51 139 55 151 58Q161 61 151 64C139 67 135 71 131 85Q128 95 125 85C121 71 117 67 105 64Q95 61 105 58C117 55 121 51 125 37Z"/>
+  </g>
+  <path fill="url(#bodice)" d="M128 134Q119 134 116 126Q115 123 111 123C100 124 93 134 94 144Q94 147 98 148L105 150Q108 151 110 147L112 144Q115 150 112 160H144Q141 150 144 144L146 147Q148 151 151 150L158 148Q162 147 162 144C163 134 156 124 145 123Q141 123 140 126Q137 134 128 134Z"/>
+  <use href="#skirt" fill="url(#gown)"/>
+  <g clip-path="url(#hem)">
+    <path fill="#fff4ec" opacity=".26" d="M119 162Q101 178 91 205L115 213Q111 189 119 162ZM137 162Q155 178 165 205L141 213Q145 189 137 162Z"/>
+  </g>
+  <path fill="none" stroke="#fff0da" stroke-width="3.8" stroke-linecap="round" d="M114 158Q128 161 142 158"/>
+  <path fill="#fffdf8" d="M185 132Q187 125 189 132C191 142 194 146 203 148Q210 150 203 152C194 154 191 158 189 168Q187 175 185 168C183 158 180 154 171 152Q164 150 171 148C180 146 183 142 185 132Z"/>
 </svg>

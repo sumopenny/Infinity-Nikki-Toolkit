@@ -55,23 +55,6 @@ useModalFocus(visible, panel, close, undefined, closeButton)
               <h3>{{ index + 1 }}. {{ title }}</h3>
               <p>{{ text }}</p>
             </section>
-            <nav :aria-label="messages.title">
-              <a
-                href="https://policies.google.com/technologies/partner-sites"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{ messages.googleData }}</a
-              >
-              <a
-                href="https://policies.google.com/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{ messages.googlePrivacy }}</a
-              >
-              <a href="https://myadcenter.google.com/" target="_blank" rel="noopener noreferrer">{{
-                messages.adSettings
-              }}</a>
-            </nav>
           </div>
         </section>
       </div>
@@ -91,13 +74,5 @@ useModalFocus(visible, panel, close, undefined, closeButton)
 }
 .privacy-policy-date {
   color: var(--muted);
-}
-.privacy-policy-body nav {
-  display: grid;
-  gap: 8px;
-}
-.privacy-policy-body a {
-  color: var(--heading);
-  text-underline-offset: 3px;
 }
 </style>

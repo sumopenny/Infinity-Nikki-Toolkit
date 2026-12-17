@@ -124,7 +124,7 @@ export function updatePageMetadata(path: string, language: Language, title: stri
     for (const [key, value] of Object.entries({
       title,
       description,
-      image: SITE_ORIGIN + '/pwa-512.png'
+      image: SITE_ORIGIN + '/pwa-512.png?v=2'
     })) {
       meta(`${prefix}:${key}`, value, prefix === 'og')
     }
