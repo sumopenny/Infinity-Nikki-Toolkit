@@ -1,11 +1,16 @@
 {
   "schemaVersion": 3,
   "source": {
-    "pose": "imagekit-pose-b9d5626e6cc344ae",
+    "pose": "imagekit-pose-121690f8774d8543",
     "clientResourceUpdate": {
       "gameBuild": "3017",
-      "date": "2026-11-27",
-      "method": "TbItemV2 references joined to bilingual TbItem ItemName keys; existing aliases preserved",
+      "date": "2026-12-17",
+      "archives": [
+        "PatchPak_Asset_35_3017_P.pak",
+        "PatchPak_Asset_36_3017_P.pak",
+        "PatchPak_Asset_41_3017_P.pak"
+      ],
+      "method": "TbItemV2 + bilingual TbItem",
       "remoteFilesVerified": false
     }
   },
@@ -200,8 +205,7 @@
         "key": "1090030019",
         "aliases": [
           "1090030019",
-          "VibeLight_006",
-          "VibeLight_007"
+          "VibeLight_006"
         ],
         "zh": "桃雾",
         "en": "Peach Mist",
@@ -211,8 +215,7 @@
         "key": "1090030020",
         "aliases": [
           "1090030020",
-          "VibeLight_007",
-          "VibeLight_008"
+          "VibeLight_007"
         ],
         "zh": "涟光浮影",
         "en": "Ripple Cellar Lights",
@@ -222,8 +225,7 @@
         "key": "1090030021",
         "aliases": [
           "1090030021",
-          "VibeLight_008",
-          "VibeLight_009"
+          "VibeLight_008"
         ],
         "zh": "溟曦",
         "en": "Abyssal Dawn",
@@ -232,7 +234,8 @@
       {
         "key": "1090030022",
         "aliases": [
-          "1090030022"
+          "1090030022",
+          "VibeLight_009"
         ],
         "zh": "白雾",
         "en": "Mist",
@@ -241,7 +244,8 @@
       {
         "key": "1090030023",
         "aliases": [
-          "1090030023"
+          "1090030023",
+          "VibeLight_010"
         ],
         "zh": "寒潭",
         "en": "Cold Depths",
@@ -250,7 +254,8 @@
       {
         "key": "1090030024",
         "aliases": [
-          "1090030024"
+          "1090030024",
+          "VibeLight_Water"
         ],
         "zh": "幻潮",
         "en": "Illusory Tide",
@@ -433,8 +438,7 @@
         "key": "1090020019",
         "aliases": [
           "1090020019",
-          "Vibe_009",
-          "Vibe_010"
+          "Vibe_009"
         ],
         "zh": "夜河",
         "en": "Night River",
@@ -444,8 +448,7 @@
         "key": "1090020020",
         "aliases": [
           "1090020020",
-          "Vibe_011",
-          "Weather_006"
+          "Vibe_011"
         ],
         "zh": "流光盛景",
         "en": "Flowing Radiance",
@@ -474,7 +477,8 @@
       {
         "key": "1090020023",
         "aliases": [
-          "1090020023"
+          "1090020023",
+          "Weather_006"
         ],
         "zh": "流金",
         "en": "Gilded Glow",
@@ -483,7 +487,8 @@
       {
         "key": "1090020024",
         "aliases": [
-          "1090020024"
+          "1090020024",
+          "Vibe_015"
         ],
         "zh": "失序",
         "en": "Disorder",
@@ -492,7 +497,8 @@
       {
         "key": "1090020025",
         "aliases": [
-          "1090020025"
+          "1090020025",
+          "Vibe_014"
         ],
         "zh": "月笼纱",
         "en": "Moonlit Veil",
@@ -501,7 +507,8 @@
       {
         "key": "1090020018",
         "aliases": [
-          "1090020018"
+          "1090020018",
+          "Vibe_010"
         ],
         "zh": "浮光掠影",
         "en": "Fleeting Glimpse",
@@ -902,7 +909,7 @@
           "1340020018"
         ],
         "zh": "挥洒彩带",
-        "en": "Casting Ribbons",
+        "en": "Throw Confetti",
         "image": "poses/T_Icon_Performance_036.png"
       },
       {
@@ -2288,7 +2295,7 @@
           "1090010076"
         ],
         "zh": "舞姿飞扬",
-        "en": "Graceful Dance",
+        "en": "Fluttering Steps",
         "image": "poses/T_Icon_Dance_102305.png"
       },
       {
@@ -7231,6 +7238,15 @@
         "zh": "同频炫舞_接受",
         "en": "Dancing in Sync_Respond",
         "image": "poses/T_Icon_Performance_119_Respond.png"
+      },
+      {
+        "key": "1090060035",
+        "aliases": [
+          "1090060035"
+        ],
+        "zh": "歌与梦之时",
+        "en": "Song and Reverie",
+        "image": "poses/T_Icon_S0239_Scene_01.png"
       }
     ]
   }
