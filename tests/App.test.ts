@@ -92,9 +92,10 @@ vi.mock('../src/utils/file-system/directoryStorage', async (importOriginal) => {
   }
 })
 
-vi.mock('../src/composables/useGameAlbumProfiles', async () => {
+vi.mock('../src/composables/useGameAlbumProfiles', async (importOriginal) => {
   const { reactive } = await import('vue')
   return {
+    ...(await importOriginal<typeof import('../src/composables/useGameAlbumProfiles')>()),
     useGameAlbumProfiles() {
       const profiles = reactive(new Map())
       return {
@@ -689,7 +690,7 @@ describe('App lifecycle coordination', () => {
       messages[language].grid.gameDirectoryTitle
     )
     expect(button.text()).toBe(labels[action])
-    expect(page.get('.empty-album-guidance > p').text()).toContain(button.text())
+    expect(page.get('.album-entry-faq dd').text()).toContain(button.text())
     expect(page.get('.album-entry-recommended .album-authorization-path').text()).toBe(
       labels.authorizationPath
     )
@@ -699,19 +700,25 @@ describe('App lifecycle coordination', () => {
     expect(helpToggle.text()).toBe(messages[language].grid.albumOpeningHelp)
     expect(helpToggle.attributes('aria-expanded')).toBe('false')
     expect(answer.classes()).not.toContain('expanded')
-    await helpToggle.trigger('click')
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    try {
+      await helpToggle.trigger('click')
+      await flushPromises()
+      expect(scroll).toHaveBeenCalledTimes(1)
+    } finally {
+      scroll.mockRestore()
+    }
     expect(helpToggle.attributes('aria-expanded')).toBe('true')
     expect(answer.classes()).toContain('expanded')
     await helpToggle.trigger('click')
     expect(helpToggle.attributes('aria-expanded')).toBe('false')
     expect(answer.classes()).not.toContain('expanded')
-    expect(page.findAll('.recommended-path').map((path) => path.text())).toEqual([
-      labels.authorizationPath,
-      `${messages[language].grid.separateAlbumHint}${messages[language].grid.manualAlbumRecommendation} ${messages[language].grid.manualAlbumPath}`
-    ])
-    expect(page.find('.recommended-path .separate-album-hint + br + strong').exists()).toBe(true)
-    expect(page.get('.hidden-folder-tip').text()).toBe(messages[language].grid.hiddenFolderTip)
-    expect(page.get('.empty-album-reload-hint').text()).toMatch(/只读|read-only/)
+    const grid = messages[language].grid
+    const answers = page.findAll('.album-entry-faq dd').map((item) => item.text())
+    expect(answers).toContain(grid.separateAlbumHint)
+    expect(answers).toContain(`${grid.manualAlbumRecommendation} ${grid.manualAlbumPath}`)
+    expect(answers).toContain(grid.hiddenFolderTip)
+    expect(answers.at(-1)).toMatch(/只读|read-only/)
   })
 
   it('opens the first UID directly and switches from the photo heading without a dialog or another picker', async () => {
@@ -971,18 +978,20 @@ describe('App lifecycle coordination', () => {
     expect(home.get('.home-wallpaper-button').attributes('disabled')).toBeUndefined()
     await home.get('.home-wallpaper-button').trigger('click')
     expect(home.find('.home-wallpaper-drawer').exists()).toBe(true)
-    expect(home.find('.home-overview').classes()).toContain('is-hidden')
+    expect(home.get('.home-bottom-panels').classes()).toContain('is-hidden')
     expect(home.find('.home-wallpaper-drawer').attributes('aria-modal')).toBeUndefined()
     await home.get('.home-wallpaper-close').trigger('click')
     expect(home.find('.home-wallpaper-drawer').exists()).toBe(false)
-    expect(home.find('.home-overview').classes()).not.toContain('is-hidden')
+    expect(home.get('.home-bottom-panels').classes()).not.toContain('is-hidden')
     await home.get('.home-wallpaper-button').trigger('click')
     await home.get('.home-wallpaper-drawer').trigger('click')
     expect(home.find('.home-wallpaper-drawer').exists()).toBe(true)
     await home.get('.desktop-home').trigger('click')
     expect(home.find('.home-wallpaper-drawer').exists()).toBe(false)
     expect(
-      home.findAll('.home-overview button').map((button) => button.attributes('data-view'))
+      home
+        .findAll('.home-overview button[data-view]')
+        .map((button) => button.attributes('data-view'))
     ).toEqual(['all', 'outfits', 'home', 'favorites'])
     const nav = wrapper.getComponent({ name: 'AlbumViewSwitcher' })
     for (const prop of ['allCount', 'outfitsCount', 'homeSchemesCount', 'favoriteCount']) {
@@ -1128,19 +1137,26 @@ describe('App lifecycle coordination', () => {
       expect(top.props('activeView')).toBe('landing')
       expect(wrapper.findComponent({ name: 'DesktopHome' }).exists()).toBe(false)
       expect(wrapper.find('#home-wallpaper-layer').exists()).toBe(false)
-      expect(wrapper.findComponent({ name: 'MobileProfileCard' }).exists()).toBe(true)
+      expect(wrapper.findComponent({ name: 'MobileHomeCover' }).exists()).toBe(true)
       expect(wrapper.findAll('.mobile-import-start')).toHaveLength(1)
       expect(wrapper.findAll('.mobile-navigation button')).toHaveLength(4)
-      expect(wrapper.findAll('.mobile-home-entry')).toHaveLength(4)
+      expect(wrapper.findAll('.mobile-home-tool-grid button')).toHaveLength(4)
       expect(wrapper.get('.mobile-home').text()).not.toContain('打开相册')
       const router = (wrapper.vm as any).$router
+      await wrapper.get('.character').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/profile')
+      expect(wrapper.find('.profile-page form').exists()).toBe(true)
+      expect(wrapper.find('.mobile-home').exists()).toBe(false)
+      await wrapper.get('.profile-page header button').trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'))
       for (const [index, path] of [
         '/outfits',
         '/home',
         '/camera',
         '/archive/resonance'
       ].entries()) {
-        await wrapper.findAll('.mobile-home-entry')[index]!.trigger('click')
+        await wrapper.findAll('.mobile-navigation button')[index]!.trigger('click')
         await flushPromises()
         expect(router.currentRoute.value.path).toBe(path)
         expect(wrapper.find('.mobile-import-start').exists()).toBe(false)

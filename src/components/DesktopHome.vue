@@ -10,7 +10,7 @@ import {
   BookOpen,
   Camera,
   CircleUserRound,
-  Clock,
+  CalendarDays,
   Gift,
   House,
   Image,
@@ -374,7 +374,7 @@ const numberFormat = computed(() => new Intl.NumberFormat(props.language === 'zh
           <span>{{ t('头像框', 'Avatar frames') }}</span>
         </button>
         <button type="button" :disabled="disabled" @click="emit('openFortuneTime')">
-          <span class="home-overview-icon" aria-hidden="true"><Clock /></span>
+          <span class="home-overview-icon" aria-hidden="true"><CalendarDays /></span>
           <span>{{ t('抽卡吉时', 'Fortune time') }}</span>
         </button>
       </nav>

@@ -31,6 +31,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         component: {},
         meta: { view: 'all', photoFavorites: true }
       },
+      { path: '/profile', name: 'profile', component: {}, meta: { view: 'landing' } },
       { path: '/archive', redirect: viewPaths.resonance },
       { path: '/:pathMatch(.*)*', name: 'not-found', component: {} }
     ]

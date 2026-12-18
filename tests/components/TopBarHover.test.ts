@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('retains the mobile More menu while the profile editor owns clicks and Escape', async () => {
+it('opens Home and the profile from More, hiding the current destination', async () => {
   vi.stubGlobal('matchMedia', () => ({
     matches: true,
     addEventListener() {},
@@ -32,30 +32,30 @@ it('retains the mobile More menu while the profile editor owns clicks and Escape
         Teleport: true,
         Transition: true,
         LikeCounter: true,
-        MobileProfileCard: {
-          emits: ['editAvatarFrame'],
-          template:
-            '<button class="edit-profile" @click="$emit(\'editAvatarFrame\', \'123\')">Edit</button>'
-        }
+        ProfileAvatar: true
       }
     }
   })
   try {
     await wrapper.get('.mobile-header-row [aria-label="打开更多菜单"]').trigger('click')
     await flushPromises()
-    await wrapper.get('.edit-profile').trigger('click')
-    expect(wrapper.emitted('editAvatarFrame')).toEqual([['123']])
-    expect(wrapper.find('.more-menu-panel').exists()).toBe(true)
-    await wrapper.setProps({ profileAvatarEditing: true })
-    document.body.click()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.get('.more-home-link').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.more-menu-panel').exists()).toBe(true)
-    await wrapper.setProps({ profileAvatarEditing: false })
-    expect(wrapper.find('.more-menu-panel').exists()).toBe(true)
-    document.body.click()
-    await flushPromises()
+    expect(wrapper.emitted('openHome')).toHaveLength(1)
     expect(wrapper.find('.more-menu-panel').exists()).toBe(false)
+    await wrapper.setProps({ activeView: 'landing' })
+    await wrapper.get('.mobile-header-row [aria-label="打开更多菜单"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.more-home-link').exists()).toBe(false)
+    await wrapper.get('.mobile-profile').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('openProfile')).toHaveLength(1)
+    expect(wrapper.find('.more-menu-panel').exists()).toBe(false)
+    await wrapper.setProps({ profilePage: true })
+    await wrapper.get('.mobile-header-row [aria-label="打开更多菜单"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.mobile-profile').exists()).toBe(false)
+    expect(wrapper.find('.more-home-link').exists()).toBe(true)
   } finally {
     wrapper.unmount()
   }

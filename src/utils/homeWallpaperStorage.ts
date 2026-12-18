@@ -11,8 +11,20 @@ export class WallpaperLimitError extends Error {
 const store = 'local-state'
 const key = 'home-wallpaper-custom'
 const indexKey = 'home-wallpaper-list'
+const mobileCoverKey = 'mobile-home-cover'
 export type CustomWallpaper = { id: string; name: string; thumbnail: Blob }
 const imageKey = (id: string) => (id === 'custom' ? key : `home-wallpaper-image:${id}`)
+
+export function readMobileCover(): Promise<Blob | undefined> {
+  return runStoreRequest(store, 'readonly', (items) => items.get(mobileCoverKey))
+}
+
+export function writeMobileCover(blob?: Blob): Promise<void> {
+  return runStoreRequest(store, 'readwrite', async (items) => {
+    if (blob) await items.put(blob, mobileCoverKey)
+    else await items.delete(mobileCoverKey)
+  })
+}
 
 // 独立外观设置，不参与业务备份或解析缓存清理；完整站点重置会清除。
 export function readCustomWallpaper(id = 'custom'): Promise<Blob | undefined> {

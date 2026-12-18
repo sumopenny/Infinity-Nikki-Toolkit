@@ -198,10 +198,10 @@ describe('mobile navigation and collection controls', () => {
       )
     ).toBe(false)
     expect(document.body.style.overflow).toBe('clip')
-    const homeButton = [...sheet.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === '主页'
+    const homeButton = sheet.querySelector<HTMLButtonElement>(
+      '.mobile-menu-heading .more-home-link'
     )!
-    expect(homeButton).toBeDefined()
+    expect(homeButton.textContent?.trim()).toBe('回主页')
     homeButton.click()
     expect(wrapper.emitted('openHome')).toEqual([[]])
     await flushPromises()

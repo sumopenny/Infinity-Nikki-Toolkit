@@ -311,6 +311,18 @@
     min-height: 0;
     padding: 0 12px 24px;
   }
+  /* 主页由封面下方的圆角面板负责导航留白，让渐变一直延伸到屏幕底部。 */
+  .app-shell:has(.mobile-home),
+  .album-layout:has(.mobile-home),
+  .album-content:has(> .mobile-home) {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .album-layout:has(.mobile-home),
+  .album-content:has(> .mobile-home) {
+    flex: 1 0 auto;
+  }
   .album-layout::before {
     display: none;
   }
@@ -934,6 +946,25 @@
   }
   .more-menu-panel .mobile-menu-heading {
     padding-top: max(12px, env(safe-area-inset-top, 0px));
+  }
+  .more-menu-panel .mobile-menu-heading .more-home-link {
+    width: auto;
+    margin-inline-start: auto;
+    padding-inline: 13px;
+    gap: 6px;
+    border-radius: 999px;
+    height: var(--mobile-compact-control-size);
+    min-height: var(--mobile-compact-control-size);
+    background: var(--primary-button-bg);
+    color: var(--primary-text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .more-menu-panel
+    .mobile-menu-heading
+    .more-home-link:is(:hover, :focus-visible, :active):not(:disabled) {
+    background: var(--primary-button-bg-hover);
+    color: var(--primary-text);
   }
   .more-menu-panel .more-menu-group button,
   .more-menu-panel .more-menu-group a,

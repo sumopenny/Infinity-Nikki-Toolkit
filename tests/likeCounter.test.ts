@@ -37,6 +37,60 @@ describe('LikeCounter', () => {
     expect(wrapper.find('button').exists()).toBe(true)
   })
 
+  it('手机主页换图不触发点赞，离开首页隐藏换图按钮', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ count: 42 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(LikeCounter, { props: { messages, home: true } })
+    await flushPromises()
+    const original = wrapper.get('img').attributes('src')
+    await wrapper.get('.refresh-art').trigger('click')
+    expect(wrapper.get('img').attributes('src')).not.toBe(original)
+    expect(wrapper.get('.like-counter').attributes('aria-label')).toBe('点赞 42')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await wrapper.setProps({ home: false })
+    expect(wrapper.find('.refresh-art').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('手机主页连点飘心，切换布局保留点赞数并清理反馈', async () => {
+    let count = 100
+    const fetchMock = vi.fn(async () => jsonResponse({ count: count++ }))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const wrapper = mount(LikeCounter, { props: { messages, home: true } })
+    await flushPromises()
+    await wrapper.get('img').trigger('click')
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.floating-heart')).toHaveLength(2)
+    expect(wrapper.text()).toContain('收到你的心意啦')
+    await wrapper.setProps({ home: false })
+    expect(wrapper.find('.like-heart').exists()).toBe(true)
+    await wrapper.setProps({ home: true })
+    expect(wrapper.find('.floating-heart').exists()).toBe(false)
+    expect(wrapper.text()).toContain('给暖立方一点鼓励')
+    expect(wrapper.get('button').attributes('aria-label')).toBe('点赞 102')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    wrapper.unmount()
+  })
+
+  it('主页点赞失败时同时撤回计数和感谢语', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse({ count: 10 }))
+        .mockResolvedValueOnce(jsonResponse({}, false))
+    )
+    const wrapper = mount(LikeCounter, { props: { messages, home: true } })
+    await flushPromises()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('button').attributes('aria-label')).toBe('点赞 10')
+    expect(wrapper.text()).toContain('给暖立方一点鼓励')
+    wrapper.unmount()
+  })
+
   it('点击后乐观 +1 并以服务端返回为准', async () => {
     let resolvePost: ((response: Response) => void) | undefined
     const fetchMock = vi
@@ -80,19 +134,23 @@ describe('LikeCounter', () => {
       }
     })
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(jsonResponse({ count: 1299 }))
-      .mockResolvedValueOnce(jsonResponse({ count: 1300 })))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse({ count: 1299 }))
+        .mockResolvedValueOnce(jsonResponse({ count: 1300 }))
+    )
     try {
       const wrapper = mount(LikeCounter, { props: { messages } })
       await flushPromises()
-      const strips = wrapper.findAll('.like-digit-strip').map(node => node.element)
+      const strips = wrapper.findAll('.like-digit-strip').map((node) => node.element)
       expect(calls).toHaveLength(0)
       await wrapper.get('button').trigger('click')
       await flushPromises()
       expect(wrapper.get('.like-counter-number').text()).toBe('1,300')
-      expect(calls.map(call => call.element)).toEqual(strips.slice(1))
-      expect(calls.map(call => call.frames.map(frame => frame.transform))).toEqual([
+      expect(calls.map((call) => call.element)).toEqual(strips.slice(1))
+      expect(calls.map((call) => call.frames.map((frame) => frame.transform))).toEqual([
         ['translateY(-1200%)', 'translateY(-1300%)'],
         ['translateY(-1900%)', 'translateY(-2000%)'],
         ['translateY(-1900%)', 'translateY(-2000%)']

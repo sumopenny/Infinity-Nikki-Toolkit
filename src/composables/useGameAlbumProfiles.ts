@@ -8,6 +8,8 @@ const profileServers = [
   ).values()
 ]
 
+export type ProfileLoader = (uid: string, refresh?: boolean) => Promise<GameAlbumProfile | null>
+
 export interface GameAlbumProfile {
   nickname: string | null
   avatarUrl: string | null
@@ -30,12 +32,17 @@ function readTimestamp(value: unknown): string | null {
   return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null
 }
 
+export function parseProfileUid(uid: string) {
+  const value = Number(uid)
+  return Number.isSafeInteger(value) && value > 0 && String(value) === uid ? value : null
+}
+
 async function requestProfile(
   uid: string,
   { api, clientId }: (typeof profileServers)[number]
 ): Promise<GameAlbumProfile | null> {
-  const queryUid = Number(uid)
-  if (!Number.isSafeInteger(queryUid) || queryUid <= 0 || String(queryUid) !== uid) return null
+  const queryUid = parseProfileUid(uid)
+  if (queryUid === null) return null
 
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 4000)
@@ -89,9 +96,9 @@ export function useGameAlbumProfiles() {
   const profiles = reactive(new Map<string, GameAlbumProfile | null>())
   const pending = new Map<string, Promise<GameAlbumProfile | null>>()
 
-  function loadProfile(uid: string) {
+  const loadProfile: ProfileLoader = (uid, refresh = false) => {
     const cached = profiles.get(uid)
-    if (cached) return Promise.resolve(cached)
+    if (cached && !refresh) return Promise.resolve(cached)
     const current = pending.get(uid)
     if (current) return current
     const request = (async () => {
@@ -101,7 +108,7 @@ export function useGameAlbumProfiles() {
       }
       return null
     })().then((profile) => {
-      profiles.set(uid, profile)
+      if (profile || !profiles.has(uid)) profiles.set(uid, profile)
       pending.delete(uid)
       return profile
     })

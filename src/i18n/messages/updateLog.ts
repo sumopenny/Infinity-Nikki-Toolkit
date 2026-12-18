@@ -6,27 +6,53 @@ export const updateLogZh: FullLocaleMessages['updateLog'] = {
   title: '更新记录',
   helpAbout: '使用帮助',
   currentVersion,
-  currentDate: '2026.12.12 更新',
+  currentDate: '2026.12.18 更新',
   currentItems: [
     {
-      title: '新增喵星图相册模式。',
-      text: '电脑端支持通过喵星图打开游戏高画质相册及独立相册，解决部分浏览器无法直接访问系统文件夹的问题。支持切换游戏账号、自动刷新照片、收藏、备注、回收站管理及定位原图。\n使用前需安装喵星图软件及暖立方相册插件，并保持连接服务运行。可在暖立方左侧栏我的相册中的「喵星图相册」中查看安装与使用指引。该模式暂不支持自动更新游戏搭配码、导入照片及旋转保存原图。'
+      title: '全新手机端主页上线。',
+      text: '重新设计手机端主页，调整角色资料、官方链接、使用帮助及新兑换码提醒的布局。新增参数解析快捷入口，与头像制作、抽卡吉时、兑换码集中展示。搭配码、家园方案、相机参数及暖暖档案可通过底部导航栏进入。'
     },
     {
-      title: '喵星图相册支持专项清理。',
-      text: '喵星图相册模式支持清理当前游戏账号下的低画质图片和截图。\n请注意，清理的文件将直接删除，不会进入系统回收站，操作前请确认无需保留。'
+      title: '手机端主页支持自定义背景。',
+      text: '点击主页背景即可选择喜欢的图片作为封面，支持随时更换或恢复默认背景。'
     },
     {
-      title: '优化云端账号登录与注册。',
-      text: '重新设计云端账号登录与注册窗口样式。'
+      title: '新增独立角色资料页面。',
+      text: '手机端点击主页或「更多」中的角色卡片即可进入角色资料页面。支持查看角色昵称、头像、等级、角色创建时间及更新时间，一键复制 UID、更换头像框，也可输入游戏 UID 切换角色或更新角色资料。'
     },
     {
-      title: '新增网站更新提醒。',
-      text: '使用过程中检测到网站有更新时，页面顶部将显示更新提醒。请在保存当前内容后刷新页面，即可使用最新版本。'
+      title: '全新主页点赞互动。',
+      text: '手机端主页新增 6 张可自由切换的插画，点赞时伴随插画互动、爱心飘动及感谢提示。'
+    },
+    {
+      title: '优化手机端「更多」菜单。',
+      text: '重新设计角色资料卡片，将「回主页」按钮移至菜单顶部，方便随时返回主页。'
     }
   ],
   historyTitle: '历史版本记录',
   history: [
+    {
+      version: 'v3.0.5',
+      date: '2026.12.12',
+      items: [
+        {
+          title: '新增喵星图相册模式。',
+          text: '电脑端支持通过喵星图打开游戏高画质相册及独立相册，解决部分浏览器无法直接访问系统文件夹的问题。支持切换游戏账号、自动刷新照片、收藏、备注、回收站管理及定位原图。\n使用前需安装喵星图软件及暖立方相册插件，并保持连接服务运行。可在暖立方左侧栏我的相册中的「喵星图相册」中查看安装与使用指引。该模式暂不支持自动更新游戏搭配码、导入照片及旋转保存原图。'
+        },
+        {
+          title: '喵星图相册支持专项清理。',
+          text: '喵星图相册模式支持清理当前游戏账号下的低画质图片和截图。\n请注意，清理的文件将直接删除，不会进入系统回收站，操作前请确认无需保留。'
+        },
+        {
+          title: '优化云端账号登录与注册。',
+          text: '重新设计云端账号登录与注册窗口样式。'
+        },
+        {
+          title: '新增网站更新提醒。',
+          text: '使用过程中检测到网站有更新时，页面顶部将显示更新提醒。请在保存当前内容后刷新页面，即可使用最新版本。'
+        }
+      ]
+    },
     {
       version: 'v3.0.4',
       date: '2026.12.07',
@@ -188,27 +214,53 @@ export const updateLogEn: FullLocaleMessages['updateLog'] = {
   title: 'Release history',
   helpAbout: 'Help',
   currentVersion,
-  currentDate: 'Updated 2026.12.12',
+  currentDate: 'Updated 2026.12.18',
   currentItems: [
     {
-      title: 'New MeowStar album mode.',
-      text: ' On desktop, you can use MeowStar to open high-quality game albums and standalone albums, even when your browser restricts access to system folders. Switch game accounts, refresh photos automatically, mark favorites, add notes, manage the recycle bin and locate original files.\nInstall MeowStar and the NikkiCube album plugin, then keep the connection service running. For setup instructions, select My album → MeowStar album in the NikkiCube sidebar. This mode does not yet support automatic outfit code updates, photo imports or saving rotations to original files.'
+      title: 'Redesigned mobile home page.',
+      text: 'The new layout brings your character profile, official links, help and new code alerts together. The new Parse shortcut sits alongside Avatar, Lucky time and Codes. Use the bottom navigation bar to open Outfit codes, Home schemes, Camera parameters and Nikki archive.'
     },
     {
-      title: 'Targeted cleanup for MeowStar albums.',
-      text: ' You can now remove low-quality images and screenshots for the current game account in MeowStar album mode.\nCleanup permanently deletes files without sending them to the system recycle bin. Make sure you no longer need them before proceeding.'
+      title: 'Custom covers on mobile.',
+      text: 'Tap the home page background to choose a photo for your cover. You can change it or restore the default background at any time.'
     },
     {
-      title: 'Updated cloud account forms.',
-      text: ' We redesigned the sign-in and registration windows for cloud accounts.'
+      title: 'New character profile page.',
+      text: 'On mobile, tap the character card on the home page or in More to see your nickname, avatar, level, character creation date and last update time. You can copy your UID, change your avatar frame, or enter a game UID to switch characters or refresh your profile.'
     },
     {
-      title: 'New website update notifications.',
-      text: ' When an update is available, a notice appears at the top of the page. Save your work, then refresh the page to use the latest version.'
+      title: 'New ways to like NikkiCube.',
+      text: 'Choose from six illustrations on the mobile home page. Tap to like and the illustration moves, hearts float up and a thank-you message appears.'
+    },
+    {
+      title: 'Updated More menu on mobile.',
+      text: 'The character card has a new look, and the Home button is now at the top of the menu for quick access.'
     }
   ],
   historyTitle: 'Previous releases',
   history: [
+    {
+      version: 'v3.0.5',
+      date: '2026.12.12',
+      items: [
+        {
+          title: 'New MeowStar album mode.',
+          text: ' On desktop, you can use MeowStar to open high-quality game albums and standalone albums, even when your browser restricts access to system folders. Switch game accounts, refresh photos automatically, mark favorites, add notes, manage the recycle bin and locate original files.\nInstall MeowStar and the NikkiCube album plugin, then keep the connection service running. For setup instructions, select My album → MeowStar album in the NikkiCube sidebar. This mode does not yet support automatic outfit code updates, photo imports or saving rotations to original files.'
+        },
+        {
+          title: 'Targeted cleanup for MeowStar albums.',
+          text: ' You can now remove low-quality images and screenshots for the current game account in MeowStar album mode.\nCleanup permanently deletes files without sending them to the system recycle bin. Make sure you no longer need them before proceeding.'
+        },
+        {
+          title: 'Updated cloud account forms.',
+          text: ' We redesigned the sign-in and registration windows for cloud accounts.'
+        },
+        {
+          title: 'New website update notifications.',
+          text: ' When an update is available, a notice appears at the top of the page. Save your work, then refresh the page to use the latest version.'
+        }
+      ]
+    },
     {
       version: 'v3.0.4',
       date: '2026.12.07',

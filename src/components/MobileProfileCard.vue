@@ -1,162 +1,138 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { ChevronRight } from 'lucide-vue-next'
+import { useManualProfile } from '../composables/useManualProfile'
+import type { ProfileLoader } from '../composables/useGameAlbumProfiles'
 import type { Language } from '../i18n'
-import type { GameAlbumProfile } from '../composables/useGameAlbumProfiles'
-import { readLocalStorage } from '../utils/localStorage'
-import GameAlbumProfileCard from './GameAlbumProfileCard.vue'
-import ProfileUidForm from './ProfileUidForm.vue'
+import ProfileAvatar from './ProfileAvatar.vue'
 
 const props = defineProps<{
-  standalone?: boolean
   language: Language
-  loadProfile: (uid: string) => Promise<GameAlbumProfile | null>
+  loadProfile: ProfileLoader
+  disabled?: boolean
 }>()
-const emit = defineEmits<{ editAvatarFrame: [uid: string] }>()
-const key = 'nikki-manual-profile-uid'
-const validUid = (value: string) =>
-  Number.isSafeInteger(Number(value)) && Number(value) > 0 && String(Number(value)) === value
-const stored = readLocalStorage(key) ?? ''
-const uid = ref(validUid(stored) ? stored : '')
-const draft = ref(uid.value)
-const profile = shallowRef<GameAlbumProfile>()
-const editing = ref(!uid.value)
-const busy = ref(false)
-const error = ref<'invalid' | 'query' | 'storage' | null>(null)
+const emit = defineEmits<{ openProfile: [] }>()
+const { uid, profile } = useManualProfile(props.loadProfile)
 const t = (zh: string, en: string) => (props.language === 'zh' ? zh : en)
-let request = 0
-onBeforeUnmount(() => {
-  request++
-})
-
-function edit() {
-  request++
-  busy.value = false
-  error.value = null
-  draft.value = uid.value
-  editing.value = true
-}
-function cancel() {
-  request++
-  busy.value = false
-  error.value = null
-  editing.value = false
-}
-async function query(save: boolean) {
-  if (busy.value) return
-  const value = save ? draft.value.trim() : uid.value
-  if (!validUid(value)) {
-    error.value = 'invalid'
-    return
-  }
-  const id = ++request
-  busy.value = true
-  error.value = null
-  try {
-    const result = await props.loadProfile(value)
-    if (id !== request) return
-    if (!result) {
-      error.value = 'query'
-      return
-    }
-    if (save) {
-      try {
-        localStorage.setItem(key, value)
-      } catch {
-        error.value = 'storage'
-        return
-      }
-    }
-    uid.value = value
-    profile.value = result
-    editing.value = false
-  } catch {
-    if (id === request) error.value = 'query'
-  } finally {
-    if (id === request) busy.value = false
-  }
-}
-if (uid.value) void query(false)
 </script>
 
 <template>
-  <section
-    class="mobile-profile"
-    :class="{ 'has-uid': !!uid, 'is-standalone': standalone }"
-    :aria-label="t('我的角色', 'My character')"
-  >
-    <GameAlbumProfileCard
-      v-if="uid"
-      :uid="uid"
-      :profile="profile"
-      :language="language"
-      editable-uid
-      @edit-uid="edit"
-      @open-avatar-simulator="emit('editAvatarFrame', uid)"
-    >
-      <template v-if="editing" #uid>
-        <ProfileUidForm
-          v-model="draft"
-          :busy="busy"
-          :invalid="error === 'invalid'"
-          :language="language"
-          @submit="query(true)"
-          @cancel="cancel"
-        />
-      </template>
-    </GameAlbumProfileCard>
-    <ProfileUidForm
-      v-else
-      v-model="draft"
-      initial
-      :busy="busy"
-      :invalid="error === 'invalid'"
-      :language="language"
-      @submit="query(true)"
-    />
-    <p v-if="busy && !editing" role="status">{{ t('正在获取角色资料…', 'Loading character…') }}</p>
-    <p v-if="error" role="alert">{{
-      error === 'invalid'
-        ? t('请输入有效的数字 UID。', 'Enter a valid numeric UID.')
-        : error === 'storage'
-          ? t(
-              '无法保存 UID，请检查浏览器存储设置后重试。',
-              'Unable to save UID. Check browser storage settings and retry.'
-            )
-          : t(
-              '暂未获取到角色，请检查 UID 或重试。',
-              'Unable to load character. Check the UID or retry.'
-            )
-    }}</p>
-    <button
-      v-if="error === 'query' && !editing"
-      type="button"
-      :disabled="busy"
-      @click="query(false)"
-      >{{ t('重试', 'Retry') }}</button
-    >
-  </section>
+  <button type="button" class="mobile-profile" :disabled="disabled" @click="emit('openProfile')">
+    <svg class="ribbon" viewBox="0 0 320 42" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 24 Q60 3 147 27 T320 9 V42 H0Z" fill="currentColor" opacity=".44" />
+      <path d="M0 14 C100 58 220 -10 320 24 V42 H0Z" fill="currentColor" opacity=".36" />
+      <path
+        d="M277 18 Q278 24 283 24 Q278 25 277 31 Q276 25 271 24 Q276 24 277 18Z"
+        fill="currentColor"
+      />
+    </svg>
+    <ProfileAvatar :uid="uid" :profile="profile" />
+    <span class="identity">
+      <span class="name">
+        <strong>{{ profile?.nickname || t('我的角色', 'My character') }}</strong>
+        <span v-if="profile?.level != null" class="level">{{
+          t(profile.level + '级', 'Lv. ' + profile.level)
+        }}</span>
+      </span>
+      <span class="uid">{{
+        uid ? 'UID ' + uid : t('点击添加角色资料', 'Tap to add a character')
+      }}</span>
+    </span>
+    <span class="link">
+      <span>{{ t('角色资料', 'Profile') }}</span>
+      <ChevronRight :size="16" aria-hidden="true" />
+    </span>
+  </button>
 </template>
 
 <style scoped>
-.mobile-profile {
-  margin-bottom: 12px;
-}
-.mobile-profile.is-standalone {
-  margin-bottom: 0;
-}
-.mobile-profile.is-standalone.has-uid {
-  padding: 6px;
-  border: 1px solid var(--line);
+button.mobile-profile {
+  --portrait-size: 50px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 96px;
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 16px 10px 16px 18px;
   border-radius: 16px;
-  background: var(--surface-strong);
+  background: linear-gradient(115deg, #fff2ef, #fff9f9 48%, #fbe4eb);
+  color: var(--heading);
 }
-.mobile-profile.is-standalone :deep(.album-profile) {
-  margin-bottom: 0;
-  border-bottom: 0;
+:root[data-theme='dark'] button.mobile-profile {
+  background: linear-gradient(115deg, #392c32, #30272f 48%, #472f3b);
 }
-.mobile-profile p {
-  padding: 0 10px;
-  font-size: 13px;
+.ribbon {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 38%;
+  z-index: -1;
+  color: var(--surface-strong);
+  pointer-events: none;
+}
+.identity {
+  margin-inline-start: 10px;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.name,
+.link {
+  display: flex;
+  align-items: center;
+}
+.name {
+  gap: 6px;
+}
+strong {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.level,
+.link {
+  color: var(--menu-hover-text);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.level {
+  padding: 1px 6px;
+  line-height: 1.5;
+  background: var(--surface);
+  border: 1px solid var(--accent-border-subtle);
+  border-radius: 999px;
+}
+.uid {
   color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.link {
+  gap: 2px;
+  font-weight: 600;
+}
+@media (max-width: 374px) {
+  button.mobile-profile {
+    --portrait-size: 44px;
+    padding-inline: 15px 8px;
+    gap: 14px;
+  }
+  .link span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .identity {
+    margin-inline-start: 0;
+  }
 }
 </style>

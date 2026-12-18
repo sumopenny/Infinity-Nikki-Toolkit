@@ -12,7 +12,7 @@ import { vSegmentedIndicator } from '../utils/segmentedIndicator'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowDown,
-  Box,
+  House,
   CircleUserRound,
   Ticket,
   CircleCheck,
@@ -41,7 +41,7 @@ import {
   RotateCcw,
   ScanSearch,
   Search,
-  Clock,
+  CalendarDays,
   Sun,
   Trash2,
   X
@@ -56,7 +56,7 @@ import OfficialSiteLink from './OfficialSiteLink.vue'
 import DesktopInstallDialog from './DesktopInstallDialog.vue'
 import GameAlbumProfileCard from './GameAlbumProfileCard.vue'
 import MobileProfileCard from './MobileProfileCard.vue'
-import type { GameAlbumProfile } from '../composables/useGameAlbumProfiles'
+import type { GameAlbumProfile, ProfileLoader } from '../composables/useGameAlbumProfiles'
 // 收款码图片，通过 Vite 打包以保证构建后路径正确
 import wxQrCode from '../../img/wx.jpg'
 import zfbQrCode from '../../img/zfb.jpg'
@@ -83,8 +83,8 @@ const props = defineProps<{
   hasAlbumDirectory: boolean
   gameAlbumUid?: string
   gameAlbumProfile?: GameAlbumProfile
-  loadProfile?: (uid: string) => Promise<GameAlbumProfile | null>
-  profileAvatarEditing?: boolean
+  loadProfile?: ProfileLoader
+  profilePage?: boolean
   canRestoreDirectory?: boolean
   gameDirectoryActionLabel?: string
   thumbnailMode: ThumbnailMode
@@ -104,6 +104,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   meowAction: [action: 'connect' | 'directory' | 'disconnect']
   openHome: []
+  openProfile: []
   chooseDirectory: []
   chooseGameDirectory: []
   restoreDirectoryAccess: []
@@ -112,7 +113,7 @@ const emit = defineEmits<{
   openCleanup: []
   openRedeemCodes: []
   openAvatarSimulator: []
-  editAvatarFrame: [uid?: string]
+  editAvatarFrame: []
   openFortuneTime: []
   openParseTools: []
   clearCache: []
@@ -396,8 +397,6 @@ function openFeedback() {
 
 /** 处理页面外点击和 Esc，关闭当前菜单或打赏/反馈弹窗。参数：event 为鼠标或键盘事件。 */
 function handleDocumentInteraction(event: MouseEvent | KeyboardEvent) {
-  // The profile editor sits above the retained menu and owns outside clicks/Escape.
-  if (props.profileAvatarEditing) return
   if (event instanceof KeyboardEvent) {
     if (event.key !== 'Escape') return
     if (mobileSearchOpen.value) {
@@ -565,6 +564,7 @@ function openDonate() {
       <!-- 移动同一个点赞实例，切换布局时保留计数和未完成请求。 -->
       <Teleport :to="mobileLikeTarget || 'body'" :disabled="!compact || !mobileLikeTarget">
         <LikeCounter
+          :home="compact && activeView === 'landing' && !!mobileLikeTarget"
           :language="language"
           :messages="{ like: messages.like, likeTooltip: messages.likeTooltip }"
         />
@@ -1056,7 +1056,7 @@ function openDonate() {
                 type="button"
                 role="menuitem"
                 @click="runMenuAction(() => emit('openFortuneTime'))"
-                ><Clock :size="17" aria-hidden="true" /><span>{{
+                ><CalendarDays :size="17" aria-hidden="true" /><span>{{
                   messages.fortuneTime
                 }}</span></button
               >
@@ -1114,34 +1114,37 @@ function openDonate() {
               role="dialog"
               :aria-modal="compact || undefined"
             >
-              <header v-if="compact" class="mobile-menu-heading"
-                ><h2>{{ messages.more }}</h2
-                ><button
+              <header v-if="compact" class="mobile-menu-heading">
+                <h2>{{ messages.more }}</h2>
+                <button
+                  v-if="activeView !== 'landing' || profilePage"
+                  type="button"
+                  class="more-home-link"
+                  :disabled="isBusy"
+                  @click="runMenuAction(() => emit('openHome'))"
+                >
+                  <House :size="17" aria-hidden="true" />
+                  {{ language === 'zh' ? '回主页' : 'Home' }}
+                </button>
+                <button
                   type="button"
                   :aria-label="language === 'zh' ? '关闭菜单' : 'Close menu'"
                   @click="closeMenus"
-                  ><X :size="20" /></button
-              ></header>
+                >
+                  <X :size="20" />
+                </button>
+              </header>
               <div
                 ref="scrollableMenuContent"
                 class="more-menu-content"
                 @scroll.passive="updateMenuScroll"
               >
-                <div v-if="compact" class="more-menu-group">
-                  <button
-                    type="button"
-                    :disabled="isBusy"
-                    @click="runMenuAction(() => emit('openHome'))"
-                    ><Box :size="18" aria-hidden="true" /><span>{{
-                      language === 'zh' ? '主页' : 'Home'
-                    }}</span></button
-                  >
-                </div>
                 <MobileProfileCard
-                  v-if="compact && loadProfile && activeView !== 'landing'"
+                  v-if="compact && loadProfile && !profilePage"
                   :language="language"
                   :load-profile="loadProfile"
-                  @edit-avatar-frame="(uid) => emit('editAvatarFrame', uid)"
+                  :disabled="isBusy"
+                  @open-profile="runMenuAction(() => emit('openProfile'))"
                 />
                 <section class="more-menu-group" aria-labelledby="more-backup-heading">
                   <h3 id="more-backup-heading">{{ messages.dataBackup }}</h3>

@@ -201,6 +201,7 @@ const DesktopHome = lazyFeature(
   () => import('./components/DesktopHome.vue'),
   () => language.value
 )
+import MobileProfilePage from './components/MobileProfilePage.vue'
 import MobileHome from './components/MobileHome.vue'
 import CleanupAccountPicker from './components/CleanupAccountPicker.vue'
 import CleanupDialog from './components/CleanupDialog.vue'
@@ -519,6 +520,16 @@ const activeView = computed<AlbumView>({
     void router.push(viewPaths[view])
   }
 })
+const profilePage = computed(
+  () => compactLayout.value && router.currentRoute.value.name === 'profile'
+)
+function openMobileProfile() {
+  void router.push({ name: 'profile' })
+}
+function leaveProfile() {
+  if (router.options.history.state.back) router.back()
+  else void router.replace(viewPaths.landing)
+}
 const routeNotFound = computed(() => router.currentRoute.value.name === 'not-found')
 const isArchiveView = computed(() =>
   ['resonance', 'wardrobe', 'makeup', 'animations'].includes(activeView.value)
@@ -587,6 +598,9 @@ const appShellRef = ref<HTMLElement | null>(null)
 let topBarResizeObserver: ResizeObserver | null = null
 // 派生视图状态
 const mobileText = (zh: string, en: string) => (language.value === 'zh' ? zh : en)
+const landingTitle = computed(() =>
+  profilePage.value ? mobileText('角色资料', 'Character profile') : mobileText('主页', 'Home')
+)
 const photoFavoritesOnly = computed({
   get: () => router.currentRoute.value.meta.photoFavorites === true,
   set: (favorites) => {
@@ -597,7 +611,7 @@ watch(
   () => {
     const nav = locale.value.viewNav
     const titles: Record<AlbumView, string> = {
-      landing: mobileText('主页', 'Home'),
+      landing: landingTitle.value,
       all: photoFavoritesOnly.value ? mobileText('相册收藏', 'Photo favorites') : nav.allPhotos,
       outfits: locale.value.outfit.viewName,
       home: nav.homeSchemes,
@@ -614,7 +628,7 @@ watch(
       : titles[activeView.value]
     const siteTitle = mobileText('暖立方-无限暖暖工具集', 'NikkiCube-Infinity Nikki Toolkit')
     const tabTitle =
-      activeView.value === 'landing' && !routeNotFound.value
+      activeView.value === 'landing' && !routeNotFound.value && !profilePage.value
         ? language.value === 'zh'
           ? HOME_TITLE
           : siteTitle
@@ -1180,7 +1194,7 @@ watch(
         : []
   ],
   (accountLists) => {
-    accountLists.forEach((uids) => uids?.forEach(loadGameAlbumProfile))
+    accountLists.forEach((uids) => uids?.forEach((uid) => loadGameAlbumProfile(uid)))
   }
 )
 
@@ -2846,7 +2860,7 @@ function importAllDataFromMenu() {
       :has-album-directory="hasAlbum"
       :game-album-uid="albumAccountUid"
       :load-profile="loadGameAlbumProfile"
-      :profile-avatar-editing="isAvatarSimulatorVisible && !!profileAvatarEditor"
+      :profile-page="profilePage"
       :game-album-profile="gameAlbumProfile"
       :can-restore-directory="canRestoreDirectory && !isCompatibleAlbum"
       :game-directory-action-label="gameDirectoryActionLabel"
@@ -2876,6 +2890,7 @@ function importAllDataFromMenu() {
       "
       :search-query="searchQuery"
       @open-home="changeAlbumView('landing')"
+      @open-profile="openMobileProfile"
       @choose-directory="chooseDirectory"
       @choose-game-directory="chooseGameDirectory"
       @restore-directory-access="restoreDirectoryAccess"
@@ -3122,16 +3137,23 @@ function importAllDataFromMenu() {
       <section
         v-if="activeView === 'landing' && !routeNotFound"
         class="album-content"
-        :aria-label="mobileText('主页', 'Home')"
+        :aria-label="landingTitle"
       >
+        <MobileProfilePage
+          v-if="profilePage"
+          :language="language"
+          :load-profile="loadGameAlbumProfile"
+          @back="leaveProfile"
+          @edit-avatar-frame="openProfileAvatarEditor"
+        />
         <MobileHome
-          v-if="compactLayout"
+          v-else-if="compactLayout"
           :language="language"
           :disabled="navigationBusy"
           :load-profile="loadGameAlbumProfile"
-          @navigate="changeAlbumView"
+          @open-profile="openMobileProfile"
+          @open-parse-tools="openParseTools"
           @open-help="openHelpAbout"
-          @edit-avatar-frame="openProfileAvatarEditor"
           @open-redeem-codes="isRedeemCodesVisible = true"
           @open-avatar-simulator="openAvatarSimulator"
           @open-fortune-time="isFortuneTimeVisible = true"

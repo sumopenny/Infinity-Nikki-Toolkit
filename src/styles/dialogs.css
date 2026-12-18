@@ -395,6 +395,7 @@
   gap: 8px;
 }
 
+.profile-uid-input,
 .photo-params-uid-form input {
   width: 100%;
   min-width: 0;
@@ -411,6 +412,7 @@
     background var(--motion-base) ease;
 }
 
+.profile-uid-input:focus,
 .photo-params-uid-form input:focus,
 .photo-params-uid-form input:focus-visible {
   border-color: var(--pink-deep);
@@ -435,6 +437,7 @@
   font-size: 13px;
   line-height: 1.6;
 }
+.profile-uid-input[aria-invalid='true'],
 .photo-params-uid-form input[aria-invalid='true'] {
   border-color: var(--notice-error);
 }

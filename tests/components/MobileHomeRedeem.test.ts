@@ -20,7 +20,7 @@ it('shows new codes, opens the shared dialog entry, hides after viewing and show
   wrapper = mount(MobileHome, {
     props: { language: 'zh', disabled: false, loadProfile: async () => null },
     global: {
-      stubs: { MobileProfileCard: true, OfficialSiteLink: true, DataMigrationNotice: true }
+      stubs: { MobileHomeCover: true, OfficialSiteLink: true, DataMigrationNotice: true }
     }
   })
   expect(wrapper.find('.mobile-redeem-notice').exists()).toBe(false)
@@ -45,5 +45,10 @@ it('shows new codes, opens the shared dialog entry, hides after viewing and show
   await shared.load(true)
   await flushPromises()
   expect(wrapper.get('.mobile-redeem-notice').text()).toContain('发现 1 个新兑换码')
-  expect(wrapper.find('.mobile-home-tool-grid button').text()).toBe('兑换码')
+  expect(wrapper.findAll('.mobile-home-tool-grid button').map((b) => b.text())).toEqual([
+    '参数解析',
+    '头像制作',
+    '抽卡吉时',
+    '兑换码'
+  ])
 })
