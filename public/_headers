@@ -4,3 +4,21 @@
 /assets/*
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
+
+/assets/best-friends-*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/butterfly-rest-*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/green-whirl-*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/megaphone-*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/teddy-hug-*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/treasure-chest-*.png
+  Cache-Control: public, max-age=31536000, immutable
