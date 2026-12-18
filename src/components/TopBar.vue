@@ -471,11 +471,8 @@ function openDonate() {
     <div class="brand-lockup">
       <img class="brand-icon" :src="brandIcon" :alt="messages.brandName" />
       <div class="brand-copy">
+        <h1>{{ messages.brandName }}</h1>
         <p class="brand-subtitle">{{ messages.subtitle }}</p>
-        <div class="brand-title-row">
-          <h1>{{ messages.brandName }}</h1>
-          <span class="brand-logo">{{ messages.logo }}</span>
-        </div>
       </div>
     </div>
 

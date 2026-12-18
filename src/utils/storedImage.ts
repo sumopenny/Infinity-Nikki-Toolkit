@@ -1,4 +1,4 @@
-import { convertImageToWebp, MAX_IMAGE_BYTES, validateImageBlob } from './image'
+import { convertImageToWebp, MAX_IMAGE_BYTES, encodeSingleImage, validateImageBlob } from './image'
 
 export const STORED_IMAGE_EXTENSIONS = ['webp', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'avif']
 
@@ -45,10 +45,22 @@ export function matchesStoredImageExtension(path: string, extension: string): bo
   return suffix === extension || (suffix === 'jpeg' && extension === 'jpg')
 }
 
-/** 原生编码优先；编码失败时校验并保留原始字节，不保存浏览器意外输出的 PNG。 */
-export async function convertImageForStorage(file: File): Promise<Blob> {
+/** 优先保存 WebP，失败时按原格式保存。仅指定最长边时尝试缩小原图。 */
+export async function convertImageForStorage(
+  file: File,
+  options?: { maxEdge: number }
+): Promise<Blob> {
+  if (options) {
+    const original = await inspectImageHeader(file).catch(() => undefined)
+    if (original) {
+      const output = await encodeSingleImage(original.blob, options.maxEdge, true)
+      if (output === original.blob) return output
+      const checked = await inspectImageHeader(output).catch(() => undefined)
+      return checked?.blob.type === output.type ? checked.blob : original.blob
+    }
+  }
   try {
-    const output = await convertImageToWebp(file)
+    const output = await convertImageToWebp(file, options)
     const checked = await inspectStoredImage(output, false)
     if (checked.extension === 'webp') return checked.blob
   } catch {

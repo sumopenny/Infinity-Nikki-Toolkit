@@ -5,7 +5,8 @@ import type { Language } from '../i18n'
 import type { ProfileLoader } from '../composables/useGameAlbumProfiles'
 import { useManualProfile } from '../composables/useManualProfile'
 import { readMobileCover, writeMobileCover } from '../utils/homeWallpaperStorage'
-import { convertImageToWebp } from '../utils/image'
+import { snapshotImageFile } from '../utils/image'
+import { convertImageForStorage } from '../utils/storedImage'
 import DesktopMenuTransition from './DesktopMenuTransition.vue'
 import ProfileAvatar from './ProfileAvatar.vue'
 
@@ -70,7 +71,9 @@ async function save(file?: File) {
   busy.value = true
   error.value = false
   try {
-    const blob = file ? await convertImageToWebp(file, { maxEdge: 1920 }) : undefined
+    const blob = file
+      ? await convertImageForStorage(await snapshotImageFile(file), { maxEdge: 1920 })
+      : undefined
     if (disposed) return
     await writeMobileCover(blob)
     modified = true

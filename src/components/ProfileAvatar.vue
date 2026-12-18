@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleUserRound } from 'lucide-vue-next'
+import { CircleUserRound, ContactRound } from 'lucide-vue-next'
 import { computed, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useAnimatedHeadFrame } from '../composables/useAnimatedHeadFrame'
 import { headFrames } from '../utils/animatedHeadFrames'
@@ -115,6 +115,7 @@ function onAvatarError(event: Event) {
       decoding="async"
       @error="onAvatarError"
     />
+    <ContactRound v-else-if="!uid" :size="26" aria-hidden="true" />
     <CircleUserRound v-else :size="26" aria-hidden="true" />
   </span>
 </template>

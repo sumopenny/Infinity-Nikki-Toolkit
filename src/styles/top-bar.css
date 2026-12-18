@@ -56,34 +56,32 @@
 
 .brand-copy {
   min-width: 0;
-}
-
-.brand-title-row {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
   white-space: nowrap;
-}
-
-.brand-lockup p {
-  margin: 0 0 2px;
-  color: var(--pink-deep);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0;
-}
-
-.brand-lockup h1 {
-  margin: 0;
   background: var(--title-gradient);
   background-size: 260% 260%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-size: clamp(17px, 1.6vw, 22px);
+  animation: title-gradient-flow 2s ease-in-out infinite;
+}
+
+.brand-subtitle {
+  margin: 2px 0 0;
+  letter-spacing: -0.01em;
+  font: 600 10.5px/1.2 ui-rounded, system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.brand-subtitle:lang(zh) {
+  letter-spacing: 0.08em;
+}
+
+.brand-lockup h1 {
+  margin: 0;
+  background: none;
+  animation: none;
+  font-size: clamp(16px, 1.5vw, 21px);
   line-height: 1.15;
   letter-spacing: 0;
-  animation: title-gradient-flow 2s ease-in-out infinite;
 }
 
 .header-actions {
@@ -426,7 +424,8 @@
     color var(--motion-fast) ease;
 }
 
-.header-dropdown button:not(.view-toggle-option):hover:not(:disabled),
+.header-dropdown button.mobile-profile,
+.header-dropdown button:not(.view-toggle-option, .mobile-profile):hover:not(:disabled),
 .header-dropdown a:hover,
 .header-dropdown button:not(.view-toggle-option):focus-visible:not(:disabled),
 .header-dropdown a:focus-visible {
@@ -497,15 +496,6 @@
 .view-dropdown .view-toggle-option.active:hover:not(:disabled) {
   background: transparent;
   color: var(--pink-deep);
-}
-
-.brand-lockup .brand-logo {
-  display: block;
-  margin: 0;
-  color: var(--pink-deep);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
 }
 
 .header-menu-chevron {
@@ -622,10 +612,6 @@
 }
 
 @media (max-width: 520px) {
-  .brand-lockup h1 {
-    font-size: 17px;
-  }
-
   .header-icon-button:has(span) {
     padding: 0 10px;
   }
@@ -634,15 +620,6 @@
     width: max-content;
     max-width: calc(100vw - 24px);
   }
-}
-
-.brand-lockup .brand-subtitle {
-  display: block;
-  margin: 0 0 2px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0;
 }
 
 .bilibili-link svg {

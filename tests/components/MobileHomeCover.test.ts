@@ -7,10 +7,14 @@ vi.mock('../../src/utils/file-system/database', () => ({
   runStoreRequest: (_store: string, _mode: string, action: (db: typeof store) => unknown) =>
     action(store)
 }))
-vi.mock('../../src/utils/image', () => ({ convertImageToWebp: async () => new Blob(['new']) }))
+const cover = vi.hoisted(() => ({ snapshot: vi.fn(), convert: vi.fn() }))
+vi.mock('../../src/utils/image', () => ({ snapshotImageFile: cover.snapshot }))
+vi.mock('../../src/utils/storedImage', () => ({ convertImageForStorage: cover.convert }))
 
 let wrapper: ReturnType<typeof mount>
 async function openCover() {
+  cover.snapshot.mockImplementation(async (file: File) => file)
+  cover.convert.mockResolvedValue(new Blob(['new']))
   vi.stubGlobal(
     'URL',
     class extends URL {
@@ -38,9 +42,12 @@ afterEach(() => {
 
 it('replaces the saved cover and restores the default, releasing both previews', async () => {
   store.get.mockResolvedValue(new Blob(['old']))
+  const snapshot = new File(['copy'], 'cover.png')
+  cover.snapshot.mockResolvedValueOnce(snapshot)
   await openCover()
   expect(wrapper.get('img').attributes('src')).toBe('blob:old')
   await chooseFile()
+  expect(cover.convert).toHaveBeenCalledWith(snapshot, { maxEdge: 1920 })
   expect(store.put).toHaveBeenCalledWith(expect.any(Blob), 'mobile-home-cover')
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:old')
   expect(wrapper.get('img').attributes('src')).toBe('blob:new')

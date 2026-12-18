@@ -5,9 +5,10 @@ import {
   inspectImageHeader,
   inspectStoredImage
 } from '../../src/utils/storedImage'
-import { convertImageToWebp, validateImageBlob } from '../../src/utils/image'
+import { convertImageToWebp, encodeSingleImage, validateImageBlob } from '../../src/utils/image'
 vi.mock('../../src/utils/image', () => ({
   convertImageToWebp: vi.fn(),
+  encodeSingleImage: vi.fn(),
   validateImageBlob: vi.fn(),
   MAX_IMAGE_BYTES: 64 * 1024 * 1024
 }))
@@ -49,6 +50,16 @@ it.each(['png-output', 'null-output', 'throws'])(
     expect(validateImageBlob).toHaveBeenCalledOnce()
   }
 )
+it('passes the cover limit and the actual original format to the encoder', async () => {
+  const resized = new Blob([png, 'scaled'], { type: 'image/png' })
+  vi.mocked(encodeSingleImage).mockResolvedValue(resized)
+  expect(await convertImageForStorage(png, { maxEdge: 1920 })).toBe(resized)
+  expect(encodeSingleImage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'image/png' }),
+    1920,
+    true
+  )
+})
 it('keeps successful WebP encoding', async () => {
   const output = new Blob(['RIFF0000WEBPencoded'], { type: 'image/webp' })
   vi.mocked(convertImageToWebp).mockResolvedValue(output)

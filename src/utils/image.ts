@@ -191,10 +191,19 @@ async function convertImageToWebpInternal(
       return webp
     }
   }
+  return encodeSingleImage(file, options?.maxEdge)
+}
+
+/** 只有已核验文件头的封面可以在编码失败时直接保留原图。 */
+export async function encodeSingleImage(
+  file: Blob,
+  maxEdge?: number,
+  allowOriginal = false
+): Promise<Blob> {
   const bitmap = await decodeImage(file)
   try {
     validateImageDimensions(bitmap.width, bitmap.height)
-    return await encodeWebp(bitmap, file, options?.maxEdge)
+    return await encodeImage(bitmap, file, maxEdge, allowOriginal)
   } finally {
     bitmap.release()
   }
@@ -206,8 +215,8 @@ export async function convertWallpaperImages(file: File): Promise<{ blob: Blob; 
   const bitmap = await decodeImage(file)
   try {
     validateImageDimensions(bitmap.width, bitmap.height)
-    const blob = await encodeWebp(bitmap, file, 3840)
-    const thumbnail = await encodeWebp(bitmap, file, 320)
+    const blob = await encodeImage(bitmap, file, 3840)
+    const thumbnail = await encodeImage(bitmap, file, 320)
     if (blob.type !== 'image/webp' || thumbnail.type !== 'image/webp')
       throw new Error('WebP encoder unavailable')
     return { blob, thumbnail }
@@ -218,10 +227,18 @@ export async function convertWallpaperImages(file: File): Promise<{ blob: Blob; 
   }
 }
 
-async function encodeWebp(
+async function exportCanvas(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.9))
+  if (!blob?.size || blob.type !== type)
+    throw new Error(type === 'image/webp' ? 'WebP conversion failed' : 'Image encoding failed')
+  return blob
+}
+
+async function encodeImage(
   bitmap: Awaited<ReturnType<typeof decodeImage>>,
-  file: File,
-  maxEdge?: number
+  file: Blob,
+  maxEdge?: number,
+  allowOriginal = false
 ): Promise<Blob> {
   const canvas = document.createElement('canvas')
   const scale =
@@ -237,22 +254,16 @@ async function encodeWebp(
     } catch (error) {
       throw imageDiagnosticError('canvas:drawImage', file, error)
     }
-    return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (blob) =>
-          blob
-            ? resolve(blob)
-            : reject(
-                imageDiagnosticError(
-                  'canvas:toBlob',
-                  file,
-                  new Error('WebP conversion failed (null output)')
-                )
-              ),
-        'image/webp',
-        0.9
-      )
-    })
+    try {
+      return await exportCanvas(canvas, 'image/webp')
+    } catch (error) {
+      if (!allowOriginal) throw imageDiagnosticError('canvas:toBlob', file, error)
+      if (scale === 1 || !['image/jpeg', 'image/png'].includes(file.type)) return file
+      return await exportCanvas(canvas, file.type)
+    }
+  } catch (error) {
+    if (allowOriginal) return file
+    throw error
   } finally {
     canvas.width = canvas.height = 0
   }

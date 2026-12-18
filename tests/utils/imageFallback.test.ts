@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { convertImageToWebp, snapshotImageFile, validateImageBlob } from '../../src/utils/image'
+import {
+  convertImageToWebp,
+  encodeSingleImage,
+  snapshotImageFile,
+  validateImageBlob
+} from '../../src/utils/image'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -207,5 +212,44 @@ describe('image decoding fallback', () => {
       'WebP conversion failed'
     )
     expect(URL.revokeObjectURL).toHaveBeenCalledOnce()
+  })
+})
+
+describe('original cover fallback', () => {
+  it.each(['image/jpeg', 'image/png'])(
+    'resizes a large %s without changing format',
+    async (type) => {
+      const close = vi.fn()
+      vi.stubGlobal('createImageBitmap', async () => ({ width: 1600, height: 3200, close }))
+      const drawImage = vi.fn()
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        drawImage
+      } as unknown as CanvasRenderingContext2D)
+      const output = new Blob(['scaled'], { type })
+      const encode = vi
+        .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+        .mockImplementation((callback) => callback(null))
+        .mockImplementationOnce((callback) => callback(null))
+        .mockImplementationOnce((callback) => callback(output))
+      const original = new Blob(['original'], { type })
+      await expect(encodeSingleImage(original, 1920, true)).resolves.toBe(output)
+      expect(drawImage).toHaveBeenCalledOnce()
+      expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 960, 1920)
+      expect(encode).toHaveBeenCalledWith(expect.any(Function), type, 0.9)
+      await expect(encodeSingleImage(original, 1920, true)).resolves.toBe(original)
+      expect(close).toHaveBeenCalledTimes(2)
+    }
+  )
+  it('preserves a small original without re-encoding', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 800, height: 600, close: vi.fn() }))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn()
+    } as unknown as CanvasRenderingContext2D)
+    const encode = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+      .mockImplementation((cb) => cb(null))
+    const original = new Blob(['original'], { type: 'image/jpeg' })
+    await expect(encodeSingleImage(original, 1920, true)).resolves.toBe(original)
+    expect(encode).toHaveBeenCalledOnce()
   })
 })

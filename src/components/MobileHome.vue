@@ -58,7 +58,7 @@ onBeforeUnmount(() => {
       </div>
       <section v-if="newCodeCount" class="mobile-redeem-notice" aria-live="polite">
         <button type="button" :disabled="disabled" @click="emit('openRedeemCodes')">
-          <Ticket :size="23" /><strong>{{
+          <Ticket :size="23" color="#6c9f7c" /><strong>{{
             t('发现 ' + newCodeCount + ' 个新兑换码', newCodeCount + ' new redeem codes')
           }}</strong>
           <span>{{ t('去查看', 'View') }}<ChevronRight :size="16" /></span> </button
@@ -99,10 +99,14 @@ onBeforeUnmount(() => {
   align-content: start;
   padding: 16px 16px calc(var(--mobile-nav-height) + 16px);
   border-radius: 20px 20px 0 0;
-  background: linear-gradient(135deg, #f8f7f9, var(--share-paper));
-}
-:root[data-theme='dark'] .panel {
-  background: var(--surface-strong);
+  background:
+    linear-gradient(
+      var(--surface-strong),
+      color-mix(in srgb, var(--surface-strong) 65%, transparent) 34px,
+      color-mix(in srgb, var(--surface-strong) 25%, transparent) 77px,
+      transparent 120px
+    ),
+    var(--page-bg);
 }
 .mobile-home-tool-grid,
 .mobile-redeem-notice,
@@ -132,21 +136,18 @@ onBeforeUnmount(() => {
 .mobile-redeem-notice button {
   background: none;
   border: 0;
+  border-radius: 15px;
+}
+.mobile-home-tool-grid button {
   padding: 14px 0;
   flex-direction: column;
-  border-radius: 15px;
 }
 .mobile-home-tool-grid button:active,
 .mobile-redeem-notice button:active,
 .help:active {
   background: var(--surface-accent-subtle);
 }
-.mobile-redeem-notice svg,
-.mobile-redeem-notice span {
-  color: var(--menu-hover-text);
-}
 .mobile-redeem-notice button {
-  flex-direction: row;
   width: 100%;
   padding: 13px 14px;
   gap: 10px;
@@ -154,6 +155,7 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 .mobile-redeem-notice span {
+  color: var(--menu-hover-text);
   display: flex;
   align-items: center;
   margin-left: auto;
@@ -188,8 +190,8 @@ onBeforeUnmount(() => {
   }
   .links .official-site-link {
     padding-inline: 7px;
-    gap: 4px;
   }
+  .links .official-site-link,
   .help {
     gap: 4px;
   }

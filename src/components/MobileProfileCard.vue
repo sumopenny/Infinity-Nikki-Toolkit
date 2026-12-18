@@ -55,11 +55,6 @@ button.mobile-profile {
   margin-bottom: 18px;
   padding: 16px 10px 16px 18px;
   border-radius: 16px;
-  background: linear-gradient(115deg, #fff2ef, #fff9f9 48%, #fbe4eb);
-  color: var(--heading);
-}
-:root[data-theme='dark'] button.mobile-profile {
-  background: linear-gradient(115deg, #392c32, #30272f 48%, #472f3b);
 }
 .ribbon {
   position: absolute;
@@ -96,7 +91,6 @@ strong {
 }
 .level,
 .link {
-  color: var(--menu-hover-text);
   white-space: nowrap;
   font-size: 12px;
 }

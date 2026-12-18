@@ -97,7 +97,6 @@ export interface FullLocaleMessages {
   }
   topBar: {
     title: string
-    logo: string
     brandName: string
     subtitle: string
     starHint: string

@@ -3,7 +3,6 @@ import type { LocaleMessages } from '../types'
 
 export const topBarZh: LocaleMessages['topBar'] = {
   title: '暖立方',
-  logo: 'Nikki³',
   brandName: '暖立方',
   subtitle: '无限暖暖工具集',
   starHint: '',
@@ -86,7 +85,6 @@ export const topBarZh: LocaleMessages['topBar'] = {
 }
 export const topBarEn: LocaleMessages['topBar'] = {
   title: 'NikkiCube',
-  logo: 'Nikki³',
   brandName: 'NikkiCube',
   subtitle: 'Infinity Nikki Toolkit',
   starHint: '',
